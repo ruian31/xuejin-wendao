@@ -1,0 +1,216 @@
+export function createAudio() {
+  let context;
+  let master;
+  let field;
+  let ambience;
+  let effectBus;
+  let noise;
+  let paused = false;
+  let muted = false;
+  const voices = new Set();
+  const pitch = { frost: 523.25, fire: 329.63, thunder: 392 };
+  try { muted = localStorage.getItem('xuejin-muted') === 'true'; } catch {}
+
+  function unlock() {
+    if (context) {
+      if (context.state === 'suspended') context.resume().catch(() => {});
+      return;
+    }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    context = new Audio();
+    master = context.createGain();
+    master.gain.value = muted ? 0 : 0.43;
+    master.connect(context.destination);
+    field = context.createGain();
+    field.gain.value = paused ? 0.02 : 0.13;
+    field.connect(master);
+    effectBus = context.createGain();
+    effectBus.gain.value = 0.82;
+    effectBus.connect(master);
+    noise = context.createBuffer(1, Math.floor(context.sampleRate * 1.7), context.sampleRate);
+    const samples = noise.getChannelData(0);
+    let seed = 1039;
+    for (let i = 0; i < samples.length; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      samples[i] = seed / 2147483648 - 1;
+    }
+    ambience = context.createBufferSource();
+    ambience.buffer = noise;
+    ambience.loop = true;
+    const wind = context.createBiquadFilter();
+    wind.type = 'lowpass';
+    wind.frequency.value = 215;
+    wind.Q.value = 0.86;
+    ambience.connect(wind).connect(field);
+    const tremolo = context.createOscillator();
+    const swing = context.createGain();
+    tremolo.frequency.value = 0.29;
+    swing.gain.value = 0.048;
+    tremolo.connect(swing).connect(field.gain);
+    ambience.start();
+    tremolo.start();
+    for (const [frequency, amplitude] of [[55.0, 0.035], [82.4, 0.025], [110.25, 0.016]]) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.value = amplitude;
+      oscillator.connect(gain).connect(field);
+      oscillator.start();
+    }
+    context.resume().catch(() => {});
+  }
+
+  function register(source) {
+    voices.add(source);
+    source.onended = () => {
+      source.disconnect();
+      voices.delete(source);
+    };
+  }
+
+  function tone(frequency, duration, level, { type = 'sine', delay = 0, to = frequency, attack = 0.015 } = {}) {
+    if (!context) return;
+    const now = context.currentTime + delay;
+    const source = context.createOscillator();
+    const gain = context.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(frequency, now);
+    source.frequency.exponentialRampToValueAtTime(Math.max(10, to), now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(level, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(gain).connect(effectBus);
+    register(source);
+    source.start(now);
+    source.stop(now + duration + 0.025);
+  }
+
+  function sweep(from, to, duration, volume, type = 'bandpass', delay = 0) {
+    if (!context) return;
+    const now = context.currentTime + delay;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noise;
+    filter.type = type;
+    filter.Q.value = 0.75;
+    filter.frequency.setValueAtTime(from, now);
+    filter.frequency.exponentialRampToValueAtTime(to, now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + Math.min(duration / 3, 0.04));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.connect(filter).connect(gain).connect(effectBus);
+    register(source);
+    source.start(now, 0.019);
+    source.stop(now + duration + 0.025);
+  }
+
+  function chime(root, level, delay = 0) {
+    tone(root, 0.82, level, { delay });
+    tone(root * 2.02, 0.61, level * 0.47, { delay });
+    tone(root * 3.86, 0.25, level * 0.18, { delay });
+  }
+
+  function play(kind, variant) {
+    if (!context || muted) return;
+    switch (kind) {
+      case 'swing':
+        sweep(variant === 3 ? 690 : 1080, variant === 3 ? 2980 : 2140, 0.18, 0.16);
+        tone(140 + variant * 18, 0.12, 0.044, { to: 83, type: 'triangle' });
+        break;
+      case 'wave':
+        if (variant === 'frost') {
+          sweep(4680, 1100, 0.34, 0.16);
+          [826, 1130, 1684].forEach((note, i) => tone(note, .23 - i*.025, .038, { delay: .07 + i*.04, to: note*.68 }));
+          tone(122, .24, .09, { to: 92, type: 'triangle' });
+        } else if (variant === 'fire') {
+          sweep(290, 1730, .39, .21);
+          sweep(160, 72, .52, .14, 'lowpass');
+          tone(91, .40, .12, { to: 44, type: 'triangle' });
+        } else {
+          sweep(4780, 670, .23, .22);
+          sweep(3300, 510, .2, .10, 'bandpass', .13);
+          tone(91, .46, .17, { to: 31, type: 'triangle' });
+        }
+        break;
+      case 'hit':
+      case 'break':
+        tone(kind === 'break' ? 109 : 151, 0.18, 0.18, { to: 54, type: 'triangle' });
+        sweep(1240, 630, 0.09, 0.13, 'lowpass');
+        if (kind === 'break') tone(835, 0.36, 0.05, { to: 450 });
+        break;
+      case 'claw':
+      case 'slam':
+        tone(88, kind === 'slam' ? 0.43 : 0.21, 0.19, { to: 32, type: 'triangle' });
+        sweep(1350, 140, kind === 'slam' ? 0.48 : 0.22, 0.27, 'lowpass');
+        break;
+      case 'hurt':
+        tone(173, 0.22, 0.16, { to: 80, type: 'triangle' });
+        sweep(1000, 340, 0.17, 0.18);
+        break;
+      case 'dash':
+        sweep(536, 2400, 0.22, 0.21);
+        break;
+      case 'frost':
+      case 'fire':
+      case 'thunder':
+        tone(pitch[kind], 0.30, 0.09, { to: pitch[kind] * 1.47, type: 'triangle', attack: 0.04 });
+        sweep(580, kind === 'frost' ? 2800 : 1270, 0.31, 0.13);
+        break;
+      case 'element':
+        chime(pitch[variant] || 440, 0.056);
+        break;
+      case 'warning':
+        tone(68, 0.78, 0.10, { to: 105, type: 'triangle', attack: 0.09 });
+        break;
+      case 'interact':
+        chime(493, 0.075);
+        chime(739, 0.039, 0.13);
+        break;
+      case 'relic':
+        chime(440, 0.17);
+        chime(659, 0.07, 0.12);
+        sweep(723, 125, 0.62, 0.12);
+        break;
+      case 'warden-warning':
+        tone(72, 0.82, 0.12, { to: 116, type: 'triangle', attack: 0.11 });
+        chime(227, .052, .11);
+        chime(201, .038, .36);
+        break;
+      case 'pass':
+        chime(293.7, .085);
+        chime(440, .062, .24);
+        chime(587.3, .05, .43);
+        sweep(820, 247, 0.73, .073);
+        break;
+      case 'victory':
+        [293.7, 440, 587.3, 880].forEach((note, i) => chime(note, 0.13 - i * 0.016, i * 0.17));
+        break;
+      case 'defeat':
+        tone(152, 0.85, 0.18, { to: 45, type: 'triangle' });
+        break;
+    }
+  }
+
+  return {
+    unlock,
+    play,
+    get muted() { return muted; },
+    setMuted(value) {
+      muted = value;
+      try { localStorage.setItem('xuejin-muted', String(value)); } catch {}
+      if (context) master.gain.setTargetAtTime(value ? 0 : 0.43, context.currentTime, 0.045);
+    },
+    setPaused(value) {
+      paused = value;
+      if (context) field.gain.setTargetAtTime(value ? 0.02 : 0.13, context.currentTime, 0.15);
+    },
+    stopTransient() {
+      for (const source of voices) {
+        try { source.stop(); } catch {}
+      }
+    },
+  };
+}

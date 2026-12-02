@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createCampaign } from '../src/campaign.js';
+import { clues } from '../src/story.js';
+
+function memory() {
+  const cache = new Map();
+  return {
+    getItem: (key) => cache.get(key) ?? null,
+    setItem: (key, value) => cache.set(key, value),
+    removeItem: (key) => cache.delete(key),
+  };
+}
+
+test('refresh and retry read the same clean checkpoint while journal arrays stay independent', () => {
+  const storage = memory();
+  const first = createCampaign(() => storage);
+  assert.equal(first.read(), null);
+  first.reach('gate', [clues.altar, clues.gate]);
+  assert.equal(first.status, 'saved');
+
+  const refreshed = createCampaign(() => storage);
+  const journey = refreshed.read();
+  assert.equal(journey.phase, 'crossing');
+  assert.equal(journey.z, -27);
+  assert.deepEqual(journey.journal, [clues.altar, clues.gate]);
+  journey.journal.pop();
+  assert.equal(refreshed.read().journal.length, 2);
+  refreshed.clear();
+  assert.equal(createCampaign(() => storage).read(), null);
+});
+
+test('damaged and unsupported saves do not prevent starting the game', () => {
+  for (const raw of ['{', 'null', '{"version":2,"checkpoint":"gate"}', '{"version":1,"checkpoint":"__proto__"}']) {
+    assert.equal(createCampaign(() => ({ getItem: () => raw })).read(), null);
+  }
+});
+
+test('known saves ignore duplicate or removed journal keys', () => {
+  const data = { version: 1, checkpoint: 'gate', clues: ['not-a-clue', 'altar', 'altar'] };
+  const campaign = createCampaign(() => ({ getItem: () => JSON.stringify(data) }));
+  assert.deepEqual(campaign.read().journal, [clues.altar]);
+});
+
+test('a quota or access failure retains a usable checkpoint in the running game', () => {
+  const campaign = createCampaign(() => ({
+    getItem: () => null,
+    setItem: () => { throw new Error('quota'); },
+  }));
+  campaign.reach('gate', []);
+  assert.equal(campaign.status, 'unavailable');
+  assert.equal(campaign.read().name, '山门');
+});

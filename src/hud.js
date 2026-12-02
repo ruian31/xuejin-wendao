@@ -1,0 +1,546 @@
+import './style.css';
+import { echoSites, finalLamps, northArena, station, trailNote } from './story.js';
+
+const icons = {
+  sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
+  frost: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4.5l3 2.7 3-2.7m-6 15 3-2.7 3 2.7M4 10.5l4-.9-.8-4m9.7 12.9-.8-4 4-.9m-16 .1 4 .9-.8 4m9.7-13-.8 4 4 .9"/>',
+  fire: '<path d="M13 2c1 5.2 6.7 6.5 6.7 12a7.7 7.7 0 1 1-15.4 0c0-2.4 1.6-4.4 3-5.8.1 2.5 1.2 3.7 2.3 4.5C12 9.5 13.1 6.5 13 2Z"/><path d="M12.4 13.4c.1 2 3 2.9 3 5.1a3.4 3.4 0 0 1-6.8 0c0-1.7 2.2-3 3.8-5.1Z"/>',
+  thunder: '<path d="m13 2-8.5 12h6L10 22l9.5-12h-6l.5-8Z"/>',
+  dash: '<path d="M2 9h12m-7 7h10m-4-11 7 4-7 4m4 0 5 3-5 3"/>',
+  relic: '<path d="m12 2 6 3.5v12L12 22l-6-4.5v-12L12 2Z"/><path d="m12 2 2 6v9l-2 5-2-5V8l2-6ZM6 5.5l4 2.5h4l4-2.5M6 17.5l4-.5h4l4 .5M2 8v2m20 4v2"/>',
+  lock: '<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3m-3.5 4v2.8"/>',
+  pause: '<path d="M9 6v12m6-12v12"/>',
+  sound: '<path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1a4.2 4.2 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>',
+  muted: '<path d="M4 10v4h4l5 4V6l-5 4H4Zm12 0 5 5m0-5-5 5"/>',
+  help: '<path d="M9 9a3 3 0 1 1 5.1 2.1C12.8 12.4 12 13 12 15m0 3v.1"/><circle cx="12" cy="12" r="9"/>',
+  map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/>',
+  interact: '<path d="m12 2 3.5 6.5L22 12l-6.5 3.5L12 22l-3.5-6.5L2 12l6.5-3.5L12 2Z"/><path d="M12 8v8m-4-4h8"/>',
+};
+
+function icon(name, modifier = '') {
+  return '<svg class="hud-icon ' + modifier + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
+}
+
+const elements = {
+  frost: { name: '寒霜', key: '1' },
+  fire: { name: '玄火', key: '2' },
+  thunder: { name: '惊雷', key: '3' },
+};
+
+const landmarks = [
+  { x: 0, z: 8.2, label: '寒灯山道', side: 1 },
+  { x: 0, z: -3, label: '镇妖祭坛', side: -1 },
+  { x: 6, z: -10, label: '听雪灯', side: 1 },
+  { x: 0, z: -18, label: '镇妖阵', side: -1 },
+  { x: 0, z: -24, label: '山门', side: 1 },
+  { x: station.x, z: station.z, label: '雪驿', side: 1 },
+  { x: trailNote.x, z: trailNote.z, label: '旧行记', side: -1 },
+  { x: 0, z: -41, label: '断霜桥', side: 1 },
+  ...echoSites.map(({ point, name }) => ({ x: point.x, z: point.z, label: name, side: Math.sign(point.x) })),
+  { x: northArena.x, z: northArena.z, label: '封雪台', side: 1 },
+];
+const mainTrail = 'M-.6 10 L-.6 7 L1 2 L0 -3 L-.5 -8 L.7 -13 L0 -18 L0 -24 L1.1 -27 L2 -31 L.8 -36 L0 -41 L0 -44 L.4 -49 L0 -54 L0 -56';
+const sideTrails = 'M-.5 -8 L2.5 -8.2 L6 -10 M2 -31 L7 -33 L4 -36 L.8 -36 M2 -31 L-2 -33 L-7 -34 L-4 -35 L.8 -36 M0 -44 L-5.5 -47 L-3 -51 L0 -54 M0 -44 L5.6 -48 L2.8 -52 L0 -54';
+const iceRift = 'M-26 -37 L-19 -39 L-16 -38.6 L-12 -40.1 L-7 -39.7 L-2.7 -40.5 L-1.4 -39.8 L1.4 -39.8 L4 -40.7 L8 -39.3 L12 -41.4 L18 -40.5 L24 -43 L24 -46 L19 -43.4 L13 -44.3 L8 -42.2 L4 -43.4 L1.4 -42.2 L-1.4 -42.2 L-3.5 -43.1 L-8 -42.7 L-12 -43.5 L-19 -42.1 L-26 -43.2 Z';
+const terrainContours = [-1, 1].flatMap((side) => Array.from({ length: 8 }, (_, band) => {
+  const vertices = Array.from({ length: 51 }, (_, index) => {
+    const z = -115 + index * 2.7;
+    const edge = 9.3 + 2.2 * Math.sin(z * .27 + side) + 1.15 * Math.cos(z * .58 - side * band * .17);
+    const x = side * (edge + band * 2.75 + .3 * Math.sin(z * .9 + band));
+    return `${x.toFixed(1)} ${z.toFixed(1)}`;
+  });
+  return `<path d="M ${vertices.join(' L ')}"/>`;
+})).join('');
+
+const atlasRegions = {
+  snow: { x: 141, y: 355, scale: 5.12, height: 439, label: '寒灯山与雪线以北', landmarks },
+};
+const localMapScale = 4.9;
+
+function mapGeometry() {
+  return `
+    <g class="map-contours">${terrainContours}</g>
+    <path class="map-rift" d="${iceRift}" />
+    <path class="map-route" d="${mainTrail}" />
+    <path class="map-route side" d="${sideTrails}" />
+    <path class="map-route side map-endings" d="${finalLamps.map(({ point }) => `M0 -54 L${point.x} ${point.z}`).join(' ')}" />
+    <g class="map-fixed-points">${landmarks.map(({ x, z }) => `<circle cx="${x}" cy="${z}" r=".51"/>`).join('')}</g>
+    <g data-points></g>`;
+}
+
+function minimap() {
+  return `<svg class="terrain-map" viewBox="0 0 160 160" aria-hidden="true">
+    <defs><clipPath id="hud-mini-disk"><circle cx="80" cy="80" r="69"/></clipPath>
+      <radialGradient id="hud-mini-fog"><stop offset="0" stop-color="#526881" stop-opacity=".28"/><stop offset="1" stop-color="#0e1728" stop-opacity=".94"/></radialGradient>
+    </defs>
+    <circle cx="80" cy="80" r="73" class="map-rim"/>
+    <g clip-path="url(#hud-mini-disk)">
+      <circle cx="80" cy="80" r="69" fill="url(#hud-mini-fog)"/>
+      <path class="map-axis" d="M80 4v152M4 80h152" />
+      <g data-map-view>${mapGeometry()}</g>
+      <path data-map-player class="map-player" d="m0-7 5 10L0 1-5 3Z"/>
+      <path data-map-direction class="map-offscreen" d="m0-4 4 7-4-1-4 1Z" hidden/>
+    </g>
+    <circle cx="80" cy="80" r="69" class="map-inner"/>
+    <path class="map-cardinals" d="M80 4v7m0 138v7M4 80h7m138 0h7"/>
+    <text x="80" y="24" text-anchor="middle" class="map-north">北</text>
+  </svg>`;
+}
+
+function atlasLabel(region, { x, z, label, side }, className = '') {
+  const a = region.x + x * region.scale;
+  const b = region.y + z * region.scale;
+  return `<g class="${className}"><path class="atlas-leader" d="M${a} ${b}h${side * 12}"/><text x="${a + side * 17}" y="${b + 3.75}" text-anchor="${side < 0 ? 'end' : 'start'}" class="atlas-place">${label}</text></g>`;
+}
+
+function routeSheet(id) {
+  const region = atlasRegions[id];
+  const prefix = 'hud-atlas-' + id;
+  return `<svg class="terrain-map route-sheet route-sheet--${id}" data-map-page="${id}" viewBox="0 0 282 ${region.height}" aria-label="${region.label}地形图" role="img" ${id === 'tide' ? 'hidden' : ''}>
+    <defs>
+      <clipPath id="${prefix}-clip"><rect x="7" y="7" width="268" height="${region.height - 14}" rx="2"/></clipPath>
+      <radialGradient id="${prefix}-fog"><stop stop-color="${id === 'tide' ? '#294854' : '#2a3c54'}"/><stop offset="1" stop-color="#111c2f"/></radialGradient>
+    </defs>
+    <rect class="atlas-frame" x="7" y="7" width="268" height="${region.height - 14}" rx="2" fill="url(#${prefix}-fog)"/>
+    <g clip-path="url(#${prefix}-clip)">
+      <path class="atlas-grid" d="M8 55h266M8 105h266M8 155h266M8 205h266M8 255h266M8 305h266M8 355h266M8 405h266M41 7v425M91 7v425M141 7v425M191 7v425M241 7v425" />
+      <g transform="translate(${region.x} ${region.y}) scale(${region.scale})" data-map-view>${mapGeometry()}</g>
+      ${id === 'snow' ? `<path d="M15 224.5h250" class="atlas-chapter-line" />
+      <text x="17" y="215" class="atlas-region">雪线以北</text>
+      <text x="17" y="242" class="atlas-region">寒灯山</text>` : `<text x="19" y="247" class="atlas-region route-west">引潮水道</text><text x="263" y="247" text-anchor="end" class="atlas-region route-east">风铃栈道</text>`}
+      ${region.landmarks.map((landmark) => atlasLabel(region, landmark)).join('')}
+      ${id === 'snow' ? finalLamps.map(({ id, point }) => atlasLabel(region, {
+        x: point.x, z: point.z, label: id === 'rest' ? '留灯' : '携灯', side: Math.sign(point.x),
+      }, 'map-endings')).join('') : ''}
+      <path data-map-player class="map-player" d="m0-6 4.4 9L0 1-4.4 3Z"/>
+    </g>
+    <g transform="translate(29 32)">
+      <path class="map-cardinals" d="m0-8 4 13L0 3-4 5Zm-7 1h14"/>
+      <text x="0" y="-13" text-anchor="middle" class="map-north">北</text>
+    </g>
+  </svg>`;
+}
+
+function utility(action, glyph, label) {
+  return `<button type="button" class="utility-button" data-action="${action}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
+}
+
+function slot(action, glyph, label, key) {
+  return `<button type="button" class="action-slot ${action}" data-action="${action}" aria-label="${label}（${key}）" title="${label}（${key}）">
+    <span class="slot-face"><span class="slot-art">${icon(glyph)}</span><span class="slot-count" hidden></span><kbd>${key}</kbd></span>
+    <span class="slot-label">${label}</span>
+  </button>`;
+}
+
+const screens = {
+  pause: { glyph: 'pause', title: '暂歇', text: '到达检查点时自动保存进度。', actions: [['resume', '继续游历'], ['help', '操作说明'], ['restart', '从第一章重走']] },
+  help: { glyph: 'help', title: '行走要诀', text: '', actions: [['resume', '返回雪境']] },
+  map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
+  win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['restart', '从第一章重走']] },
+  death: { glyph: 'sword', title: '道身已陨', text: '留意妖物出手前的预警，及时闪避。', actions: [['restart', '从第一章重走']] },
+};
+
+function checkpointHint(state) {
+  if (state.saveStatus === 'unavailable') return '当前浏览器无法保存进度。此页面内仍可从已到达的检查点重试。';
+  if (state.checkpoint && state.saveStatus === 'saved') return `已保存至${state.checkpointName || '山门'}，重新打开游戏可继续。`;
+  return screens.pause.text;
+}
+
+const chapterNames = [
+  ['第一章', '寒灯引'],
+  ['第二章', '雪线以北'],
+];
+const endings = {
+  rest: { title: '送亡者归家', choice: '留灯' },
+  carry: { title: '续未竟之路', choice: '携灯' },
+};
+const markerShapes = {
+  objective: 'M0-.95 .95 0 0 .95-.95 0Z',
+  story: 'M0-.78 .78 0 0 .78-.78 0Z',
+  echo: 'M0-.73 .73 0 0 .73-.73 0Z M-.25 0h.5',
+  checked: 'M-.68 0-.18 .48 .68-.53',
+  enemy: 'M-.48 .46 0-.5 .48 .46Z',
+  boss: 'M-.67-.67h1.34v1.34h-1.34Z',
+  lantern: 'M-.49-.59h.98v1.18h-.98Z',
+  relic: 'M-.49-.59h.98v1.18h-.98Z',
+};
+
+const guide = [
+  ['WASD / ↑↓←→', '移动'],
+  ['J / 鼠标左键', '连斩'],
+  ['E', '释放当前元素术法'],
+  ['Space', '滑步闪避'],
+  ['Q', '使用已拾取的法宝'],
+  ['F', '交互 / 继续对话'],
+  ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
+  ['Tab / Esc', '地图与线索 / 暂停'],
+];
+
+function setText(node, message) {
+  const value = String(message ?? '');
+  if (node.textContent !== value) node.textContent = value;
+}
+
+function setAttribute(node, name, value) {
+  const text = String(value);
+  if (node.getAttribute(name) !== text) node.setAttribute(name, text);
+}
+
+function updateMap(map, position, heading, markers) {
+  const worldX = position?.x ?? 0;
+  const worldZ = position?.z ?? 0;
+  const rotation = 180 - (heading ?? 0) * 180 / Math.PI;
+  const x = map.direction ? 80 : map.region.x + worldX * map.region.scale;
+  const y = map.direction ? 80 : map.region.y + worldZ * map.region.scale;
+  setAttribute(map.player, 'transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${rotation.toFixed(1)})`);
+  if (map.direction) {
+    const shiftX = x - worldX * localMapScale;
+    const shiftY = y - worldZ * localMapScale;
+    setAttribute(map.view, 'transform', `translate(${shiftX.toFixed(2)} ${shiftY.toFixed(2)}) scale(${localMapScale})`);
+    const target = markers.find((mark) => mark.kind === 'objective');
+    const dx = ((target?.x ?? worldX) - worldX) * localMapScale;
+    const dy = ((target?.z ?? worldZ) - worldZ) * localMapScale;
+    const distance = Math.hypot(dx, dy);
+    map.direction.toggleAttribute('hidden', distance <= 64);
+    if (distance > 64) {
+      const pointerX = x + dx * 61 / distance;
+      const pointerY = y + dy * 61 / distance;
+      const angle = 90 + Math.atan2(dy, dx) * 180 / Math.PI;
+      setAttribute(map.direction, 'transform', `translate(${pointerX.toFixed(2)} ${pointerY.toFixed(2)}) rotate(${angle.toFixed(1)})`);
+    }
+  }
+  const registry = JSON.stringify(markers);
+  if (map.registry === registry) return;
+  map.registry = registry;
+  const points = document.createDocumentFragment();
+  const objectives = document.createDocumentFragment();
+  for (const marker of markers) {
+    if (!Number.isFinite(marker.x) || !Number.isFinite(marker.z)) continue;
+    const pin = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const kind = Object.hasOwn(markerShapes, marker.kind) ? marker.kind : 'objective';
+    pin.setAttribute('d', markerShapes[kind]);
+    pin.setAttribute('transform', `translate(${marker.x} ${marker.z})`);
+    pin.setAttribute('class', `map-point ${kind}`);
+    (kind === 'objective' ? objectives : points).append(pin);
+  }
+  points.append(objectives);
+  map.points.replaceChildren(points);
+}
+
+export function createHud(root, onAction) {
+  root.innerHTML = `
+    <div class="hud-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <section class="story-rail" aria-label="章节与任务">
+      <header class="game-brand">
+        <div class="game-wordmark"><h1>雪烬问道</h1><span class="game-seal" aria-hidden="true">照<br>雪</span></div>
+        <div class="wordmark-foot">SNOWBOUND DAO</div>
+      </header>
+      <div class="chapter-label"><span class="chapter-glyph" aria-hidden="true">◇</span><span data-ref="chapterNumber">第一章</span><span class="chapter-divider"></span><span data-ref="chapterName">寒灯引</span></div>
+      <article class="objective-panel">
+        <div class="objective-crest" aria-hidden="true">${icon('interact')}</div>
+        <div>
+          <span class="objective-caption">当前指引</span>
+          <h2 data-ref="objective"></h2>
+          <p data-ref="objectiveDetail"></p>
+        </div>
+      </article>
+    </section>
+    <aside class="map-rail" aria-label="地图与设置">
+      <button type="button" class="minimap" data-action="map" aria-label="打开山行图与线索（Tab）" title="山行图与线索（Tab）">${minimap()}</button>
+      <div class="map-label"><span data-ref="mapZone">寒灯山道</span><kbd>Tab</kbd></div>
+      <div class="utilities">
+        ${utility('mute', 'sound', '切换声音（M）')}
+        ${utility('help', 'help', '操作说明（H）')}
+        ${utility('pause', 'pause', '暂停（Esc）')}
+      </div>
+    </aside>
+    <div class="boss-banner" data-ref="boss" hidden>
+      <div class="boss-name" data-ref="bossName"></div>
+      <div class="boss-track"><div class="boss-fill" data-ref="bossFill"></div></div>
+      <div class="boss-warning" data-ref="warning" role="status" hidden></div>
+    </div>
+    <div class="hud-notice" data-ref="notice" role="status" hidden></div>
+    <div class="story-prompts">
+      <button type="button" class="interact-prompt" data-ref="prompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
+      <button type="button" class="dialogue-panel" data-ref="dialogue" data-action="dialogue" hidden>
+        <span class="dialogue-speaker" data-ref="speaker"></span>
+        <span class="dialogue-text" data-ref="dialogueText"></span>
+        <span class="dialogue-next"><kbd data-ref="dialogueKey">F</kbd><span data-ref="dialogueCaption">继续 ↓</span></span>
+      </button>
+    </div>
+    <div class="survival" aria-label="人物状态">
+      <div class="spirit-seal" aria-hidden="true">
+        <div class="spirit-seal-inner"><span>炼</span><span>气</span></div>
+      </div>
+      <div class="vitals">
+        <div class="vital health">
+          <span class="vital-name">气血</span><div class="vital-track" role="meter" aria-label="气血"><span></span></div><span class="vital-value" data-ref="healthValue"></span>
+        </div>
+        <div class="vital spirit">
+          <span class="vital-name">灵力</span><div class="vital-track" role="meter" aria-label="灵力"><span></span></div><span class="vital-value" data-ref="spiritValue"></span>
+        </div>
+      </div>
+    </div>
+    <div class="arts-rail" aria-label="术法与战斗">
+      <div class="element-picker" aria-label="当前元素">
+        ${Object.entries(elements).map(([id, element]) => `<button type="button" class="element-button ${id}" data-action="element:${id}" title="${element.name}（${element.key}）" aria-label="${element.name}（${element.key}）" aria-pressed="false">${icon(id)}<span>${element.name}</span><kbd>${element.key}</kbd></button>`).join('')}
+      </div>
+      <div class="action-bar">
+        ${slot('attack', 'sword', '剑击', 'J')}
+        ${slot('skill', 'frost', '灵诀', 'E')}
+        ${slot('dash', 'dash', '闪避', 'Space')}
+        ${slot('relic', 'lock', '法宝', 'Q')}
+      </div>
+    </div>
+    <div class="keyboard-hint" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span><i></i><kbd>F</kbd><span>交互</span></div>
+    <div class="touch-move" data-ui-surface aria-label="方向摇杆"><div></div></div>
+    <section class="game-overlay" data-ref="overlay" hidden>
+      <div class="overlay-sheet" data-ref="sheet" role="dialog" aria-modal="true" aria-labelledby="overlay-title" data-ui-surface>
+        <div class="overlay-crest" data-ref="screenGlyph"></div>
+        <div class="ending-choice" data-ref="endingChoice" hidden></div>
+        <h2 id="overlay-title" data-ref="screenTitle"></h2>
+        <p data-ref="screenText"></p>
+        <dl class="controls-list" data-ref="guide" hidden>${guide.map(([key, action]) => `<div><dt>${action}</dt><dd><kbd>${key}</kbd></dd></div>`).join('')}</dl>
+        <div class="overlay-map" data-ref="largeMap" tabindex="0" aria-label="山行图与沿途拾记" hidden>
+          <div class="map-page">
+            <div class="map-position"><span>当前位置</span><strong data-ref="atlasZone"></strong></div>
+            ${routeSheet('snow')}
+            <div class="map-legend"><span>◆ 路引</span><span>▲ 你的方向</span><span>✓ 已调查</span></div>
+          </div>
+          <section class="map-journal" aria-labelledby="journal-title">
+            <h3 id="journal-title">沿途拾记</h3>
+            <p data-ref="journalEmpty">调查发光的遗物，拾得的线索会记在这里。</p>
+            <ul data-ref="journal"></ul>
+          </section>
+        </div>
+        <div class="overlay-actions" data-ref="screenActions"></div>
+      </div>
+    </section>`;
+
+  const query = (selector) => root.querySelector(selector);
+  const refs = Object.fromEntries(Array.from(root.querySelectorAll('[data-ref]'), (node) => [node.dataset.ref, node]));
+  const utilities = { mute: query('.utility-button[data-action=mute]') };
+  const actionSlots = Object.fromEntries(['attack', 'skill', 'dash', 'relic'].map((action) => {
+    const button = query('.action-slot.' + action);
+    return [action, { button, art: button.querySelector('.slot-art'), count: button.querySelector('.slot-count'), label: button.querySelector('.slot-label') }];
+  }));
+  const meters = Object.fromEntries(['health', 'spirit'].map((stat) => {
+    const track = query(`.vital.${stat} .vital-track`);
+    return [stat, { track, fill: track.firstElementChild }];
+  }));
+  const maps = Object.fromEntries(Array.from(root.querySelectorAll('.terrain-map'), (svg) => {
+    const id = svg.dataset.mapPage || 'mini';
+    return [id, {
+      svg, region: atlasRegions[id],
+      view: svg.querySelector('[data-map-view]'),
+      direction: svg.querySelector('[data-map-direction]'),
+      player: svg.querySelector('[data-map-player]'),
+      points: svg.querySelector('[data-points]'),
+      registry: null,
+    }];
+  }));
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-action]');
+    if (!button || button.disabled) return;
+    if (event.detail > 0) button.blur();
+    onAction(button.dataset.action);
+  });
+  refs.overlay.addEventListener('keydown', (event) => {
+    const scrollKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp', ' '];
+    if (event.target === refs.largeMap && scrollKeys.includes(event.key)) {
+      event.stopPropagation();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    event.stopPropagation();
+    const actions = refs.screenActions.children;
+    const first = !refs.largeMap.hidden ? refs.largeMap : actions[0];
+    const last = actions[actions.length - 1];
+    if (event.shiftKey && event.target === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  const pad = query('.touch-move');
+  const handle = pad.firstElementChild;
+  let movePointer = null;
+  function move(event) {
+    const bounds = pad.getBoundingClientRect();
+    const radius = bounds.width * .34;
+    const dx = event.clientX - bounds.left - bounds.width / 2;
+    const dy = event.clientY - bounds.top - bounds.height / 2;
+    const magnitude = Math.max(radius, Math.hypot(dx, dy));
+    const moveX = dx / magnitude;
+    const moveY = dy / magnitude;
+    handle.style.transform = `translate(${moveX * radius}px,${moveY * radius}px)`;
+    pad.classList.add('is-held');
+    onAction({ moveX, moveY });
+  }
+  function release(event) {
+    if (movePointer === null || (event?.pointerId !== undefined && event.pointerId !== movePointer)) return;
+    const previous = movePointer;
+    movePointer = null;
+    if (pad.hasPointerCapture(previous)) pad.releasePointerCapture(previous);
+    pad.classList.remove('is-held');
+    handle.style.transform = '';
+    onAction({ moveX: 0, moveY: 0 });
+  }
+  pad.addEventListener('pointerdown', (event) => {
+    if (movePointer !== null) return;
+    event.preventDefault();
+    movePointer = event.pointerId;
+    pad.setPointerCapture(event.pointerId);
+    move(event);
+  });
+  pad.addEventListener('pointermove', (event) => {
+    if (movePointer === event.pointerId) move(event);
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(event, release);
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) release();
+  });
+
+  function meter(stat, value, maximum) {
+    const data = meters[stat];
+    data.fill.style.transform = `scaleX(${Math.max(0, Math.min(1, value / (maximum || 1)))})`;
+    setAttribute(data.track, 'aria-valuenow', Math.ceil(value));
+    setAttribute(data.track, 'aria-valuemax', maximum);
+    setAttribute(data.track, 'aria-valuemin', 0);
+    setText(refs[stat + 'Value'], `${Math.ceil(value)}/${maximum}`);
+  }
+  function cooldown(action, seconds) {
+    const { button, count } = actionSlots[action];
+    const active = seconds > 0.05;
+    button.classList.toggle('is-cooling', active);
+    count.hidden = !active;
+    if (active) setText(count, seconds < 1 ? seconds.toFixed(1) : Math.ceil(seconds));
+  }
+
+  let previousElement;
+  let previousRelic;
+  let previousMute;
+  let previousScreen;
+  let previousFocus;
+  let previousNotice;
+  let previousJournal;
+  return {
+    update(state) {
+      const element = elements[state.element] ? state.element : 'frost';
+      const screen = screens[state.screen] ? state.screen : 'play';
+      const isPlaying = screen === 'play';
+      root.dataset.screen = screen;
+      setAttribute(root, 'data-phase', state.phase || 'approach');
+      const chapter = state.chapter === 2 ? 2 : 1;
+      const [chapterNumber, chapterName] = chapterNames[chapter - 1];
+      setText(refs.chapterNumber, chapterNumber);
+      setText(refs.chapterName, chapterName);
+      setAttribute(root, 'data-chapter', chapter);
+      if (previousElement !== element) {
+        previousElement = element;
+        root.dataset.element = element;
+        for (const button of root.querySelectorAll('.element-button')) setAttribute(button, 'aria-pressed', button.dataset.action === 'element:' + element);
+        actionSlots.skill.art.innerHTML = icon(element);
+      }
+      if (previousRelic !== Boolean(state.relicUnlocked)) {
+        previousRelic = Boolean(state.relicUnlocked);
+        actionSlots.relic.art.innerHTML = icon(previousRelic ? 'relic' : 'lock');
+        actionSlots.relic.button.classList.toggle('is-locked', !previousRelic);
+        actionSlots.relic.button.title = previousRelic ? '法宝（Q）' : '法宝尚未获得';
+      }
+      actionSlots.relic.button.classList.toggle('is-ready', Boolean(state.relicReady && previousRelic));
+      cooldown('skill', state.skillCooldown || 0);
+      cooldown('dash', state.dashCooldown || 0);
+      cooldown('relic', state.relicCooldown || 0);
+      meter('health', state.health ?? 100, state.maxHealth ?? 100);
+      meter('spirit', state.spirit ?? 100, state.maxSpirit ?? 100);
+
+      setText(refs.mapZone, state.zone || '寒灯山道');
+      setText(refs.objective, state.objective);
+      setText(refs.objectiveDetail, state.objectiveDetail);
+      refs.prompt.hidden = !state.prompt || !isPlaying;
+      if (state.prompt) setText(refs.prompt.lastElementChild, state.prompt);
+      refs.dialogue.hidden = !state.dialogue || !isPlaying;
+      if (state.dialogue) {
+        setText(refs.speaker, state.dialogue.speaker);
+        setText(refs.dialogueText, state.dialogue.text);
+        refs.dialogueKey.hidden = Boolean(state.prompt);
+        setText(refs.dialogueCaption, state.prompt ? '收起 ×' : '继续 ↓');
+      }
+      const warning = state.boss && isPlaying ? state.warning : '';
+      refs.notice.hidden = !state.notice || !isPlaying || Boolean(warning);
+      refs.warning.hidden = !warning;
+      setText(refs.warning, warning);
+      if (state.notice !== previousNotice) {
+        previousNotice = state.notice;
+        setText(refs.notice, state.notice);
+      }
+      refs.boss.hidden = !state.boss || !isPlaying;
+      if (state.boss) {
+        setText(refs.bossName, state.boss.name);
+        refs.bossFill.style.transform = `scaleX(${Math.max(0, Math.min(1, state.boss.health / state.boss.maxHealth))})`;
+      }
+      updateMap(maps.mini, state.position, state.heading, state.markers ?? []);
+      if (screen === 'map') {
+        updateMap(maps.snow, state.position, state.heading, state.markers ?? []);
+        setText(refs.atlasZone, state.zone || '寒灯山道');
+        const journal = state.journal ?? [];
+        const registry = JSON.stringify(journal);
+        if (previousJournal !== registry) {
+          previousJournal = registry;
+          refs.journalEmpty.hidden = journal.length > 0;
+          refs.journal.replaceChildren(...journal.map(({ title, text }) => {
+            const entry = document.createElement('li');
+            const heading = document.createElement('h4');
+            const passage = document.createElement('p');
+            heading.textContent = title;
+            passage.textContent = text;
+            entry.append(heading, passage);
+            return entry;
+          }));
+        }
+      }
+
+      if (previousMute !== Boolean(state.muted)) {
+        previousMute = Boolean(state.muted);
+        utilities.mute.innerHTML = icon(previousMute ? 'muted' : 'sound');
+        setAttribute(utilities.mute, 'aria-pressed', previousMute);
+      }
+      if (previousScreen !== screen) {
+        if (previousScreen === 'play' && !isPlaying) previousFocus = document.activeElement;
+        previousScreen = screen;
+        refs.overlay.hidden = isPlaying;
+        refs.sheet.classList.toggle('is-map', screen === 'map');
+        if (isPlaying) {
+          if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
+          previousFocus = undefined;
+        } else {
+          release();
+          const data = screens[screen];
+          refs.screenGlyph.innerHTML = icon(data.glyph);
+          const ending = screen === 'win' ? endings[state.ending] : null;
+          setText(refs.screenTitle, ending?.title || data.title);
+          if (ending) setText(refs.endingChoice, `结局 · ${ending.choice}`);
+          refs.endingChoice.hidden = !ending;
+          const screenText = screen === 'pause' ? checkpointHint(state) : screen === 'win' && state.dialogue ? state.dialogue.text : data.text;
+          setText(refs.screenText, screenText);
+          refs.screenText.hidden = !screenText;
+          refs.guide.hidden = screen !== 'help';
+          refs.largeMap.hidden = screen !== 'map';
+          const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
+          const screenActions = data.actions.map(([action, label]) => [
+            action,
+            action === 'restart' && resumable ? `从${state.checkpointName || '山门'}重来` : label,
+          ]);
+          refs.screenActions.innerHTML = screenActions.map(([action, label]) => `<button type="button" data-action="${action}">${label}</button>`).join('');
+          if (screen === 'map') refs.largeMap.scrollTop = 0;
+          refs.screenActions.firstElementChild.focus({ preventScroll: true });
+        }
+      }
+    },
+  };
+}

@@ -1,0 +1,803 @@
+{
+  "url": "http://127.0.0.1:5231/",
+  "milestones": {
+    "desktop_open": {
+      "phase": "approach",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": -0.6,
+        "z": 8.2,
+        "heading": 3.141592653589793
+      },
+      "element": "frost",
+      "relic": false,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [],
+      "enemies": [],
+      "drawCalls": 161,
+      "triangles": 197330,
+      "geometries": 149,
+      "textures": 7,
+      "frameCount": 36,
+      "frameMs": 66,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "",
+      "invulnerable": 0
+    },
+    "trial_started": {
+      "phase": "trial",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": -1.1694628672426344,
+        "z": 0.568848725412343,
+        "heading": 2.725105582012754
+      },
+      "element": "frost",
+      "relic": false,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 50,
+          "stage": "walk",
+          "x": -4.462604010656697,
+          "z": -2.062543491472968
+        },
+        {
+          "kind": "ember",
+          "hp": 54,
+          "stage": "idle",
+          "x": 4.1,
+          "z": -1.2
+        },
+        {
+          "kind": "frost",
+          "hp": 50,
+          "stage": "idle",
+          "x": -2.7,
+          "z": -7.5
+        }
+      ],
+      "drawCalls": 201,
+      "triangles": 201256,
+      "geometries": 179,
+      "textures": 7,
+      "frameCount": 167,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "",
+      "invulnerable": 0
+    },
+    "fire_weakness": {
+      "phase": "trial",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 79.91824639999994,
+      "player": {
+        "x": -1.0961454821869352,
+        "z": 0.40421765246158575,
+        "heading": 3.8806516659347294
+      },
+      "element": "fire",
+      "relic": false,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 54,
+          "stage": "walk",
+          "x": 3.7224514216035467,
+          "z": -1.0101247956630353
+        },
+        {
+          "kind": "frost",
+          "hp": 50,
+          "stage": "idle",
+          "x": -2.7,
+          "z": -7.5
+        }
+      ],
+      "drawCalls": 238,
+      "triangles": 208012,
+      "geometries": 209,
+      "textures": 7,
+      "frameCount": 185,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 1.9460160000000009,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "切换 · 离火龙卷",
+      "invulnerable": 0
+    },
+    "dash": {
+      "phase": "trial",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 79.95672319999994,
+      "player": {
+        "x": -1.0961125598359618,
+        "z": 0.40414372672131715,
+        "heading": 4.038226131924089
+      },
+      "element": "fire",
+      "relic": false,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 54,
+          "stage": "walk",
+          "x": 3.7098607484014976,
+          "z": -1.0039231399873954
+        },
+        {
+          "kind": "frost",
+          "hp": 50,
+          "stage": "idle",
+          "x": -2.7,
+          "z": -7.5
+        }
+      ],
+      "drawCalls": 238,
+      "triangles": 208012,
+      "geometries": 209,
+      "textures": 7,
+      "frameCount": 207,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 1.9420080000000008,
+        "dash": 0.85,
+        "relic": 0
+      },
+      "notice": "切换 · 离火龙卷",
+      "invulnerable": 0.34
+    },
+    "trial_cleared": {
+      "phase": "aftermath",
+      "screen": "play",
+      "prompt": "拾取镇魂铃",
+      "health": 75,
+      "spirit": 92.15074560000028,
+      "player": {
+        "x": -0.2240599729385607,
+        "z": 0.2988054905353189,
+        "heading": 3.8299600064265285
+      },
+      "element": "frost",
+      "relic": false,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        }
+      ],
+      "drawCalls": 216,
+      "triangles": 205006,
+      "geometries": 245,
+      "textures": 7,
+      "frameCount": 449,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0.5818560000000016,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "祭坛已净化",
+      "invulnerable": 0
+    },
+    "relic_found": {
+      "phase": "aftermath",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": -1.992749388592878,
+        "z": -0.4636576262862504,
+        "heading": 4.2766444350958865
+      },
+      "element": "frost",
+      "relic": true,
+      "lantern": false,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        }
+      ],
+      "drawCalls": 212,
+      "triangles": 202664,
+      "geometries": 245,
+      "textures": 7,
+      "frameCount": 490,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "获得法宝 · 镇魂铃",
+      "invulnerable": 0
+    },
+    "lantern_used": {
+      "phase": "aftermath",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 4.895151599776223,
+        "z": -8.326243724292535,
+        "heading": 2.6920614111794654
+      },
+      "element": "frost",
+      "relic": true,
+      "lantern": true,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        }
+      ],
+      "drawCalls": 230,
+      "triangles": 206492,
+      "geometries": 263,
+      "textures": 7,
+      "frameCount": 662,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "气血与灵力已恢复",
+      "invulnerable": 0
+    },
+    "boss_started": {
+      "phase": "boss",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 1.5901195685046032,
+        "z": -13.961721791821391,
+        "heading": 4.099363294038378
+      },
+      "element": "thunder",
+      "relic": true,
+      "lantern": true,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        },
+        {
+          "kind": "boss",
+          "hp": 238,
+          "stage": "idle",
+          "x": 0,
+          "z": -20
+        }
+      ],
+      "drawCalls": 251,
+      "triangles": 217610,
+      "geometries": 276,
+      "textures": 9,
+      "frameCount": 746,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "切换 · 惊雷剑气",
+      "invulnerable": 0
+    },
+    "relic_interrupted": {
+      "phase": "boss",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 0.5718329526001947,
+        "z": -16.347597637636934,
+        "heading": 3.5058318187565174
+      },
+      "element": "thunder",
+      "relic": true,
+      "lantern": true,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        },
+        {
+          "kind": "boss",
+          "hp": 194,
+          "stage": "recover",
+          "x": -0.004463814871288968,
+          "z": -19.04383287040761
+        }
+      ],
+      "drawCalls": 299,
+      "triangles": 225966,
+      "geometries": 312,
+      "textures": 12,
+      "frameCount": 858,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 9.846016000000002
+      },
+      "notice": "镇魂铃打断了敌人的蓄势",
+      "invulnerable": 0
+    },
+    "boss_cleared": {
+      "phase": "return",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 79.63031040000058,
+      "player": {
+        "x": 0.6695158057687265,
+        "z": -15.959708400636188,
+        "heading": 3.3882409406305576
+      },
+      "element": "thunder",
+      "relic": true,
+      "lantern": true,
+      "chapter": 1,
+      "checkpoint": false,
+      "saveStatus": "",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信",
+        "守印石傀的记忆"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        },
+        {
+          "kind": "boss",
+          "hp": 0,
+          "stage": "dead",
+          "x": -0.2043840116885302,
+          "z": -19.429880722644405
+        }
+      ],
+      "drawCalls": 324,
+      "triangles": 232330,
+      "geometries": 330,
+      "textures": 12,
+      "frameCount": 1061,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 1.951484,
+        "dash": 0,
+        "relic": 7.176192000000021
+      },
+      "notice": "封印已解",
+      "invulnerable": 0.39478399999999886
+    },
+    "gate_transition": {
+      "phase": "crossing",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 0.2130637788916131,
+        "z": -22.08008200815109,
+        "heading": 3.3470556496121593
+      },
+      "element": "thunder",
+      "relic": true,
+      "lantern": true,
+      "chapter": 2,
+      "checkpoint": true,
+      "saveStatus": "saved",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信",
+        "守印石傀的记忆"
+      ],
+      "enemies": [
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -4.333059136152789,
+          "z": -1.828040342185896
+        },
+        {
+          "kind": "ember",
+          "hp": 0,
+          "stage": "dead",
+          "x": 0.008471783333704809,
+          "z": -0.6900155349251489
+        },
+        {
+          "kind": "frost",
+          "hp": 0,
+          "stage": "dead",
+          "x": -1.6788624292312675,
+          "z": -1.4618731168108603
+        },
+        {
+          "kind": "boss",
+          "hp": 0,
+          "stage": "dead",
+          "x": -0.2043840116885302,
+          "z": -19.429880722644405
+        }
+      ],
+      "drawCalls": 274,
+      "triangles": 224234,
+      "geometries": 323,
+      "textures": 13,
+      "frameCount": 1157,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0.3514839999999994,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "第二章 · 雪线以北",
+      "invulnerable": 0
+    },
+    "restored_after_refresh": {
+      "phase": "crossing",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 0,
+        "z": -27,
+        "heading": 3.141592653589793
+      },
+      "element": "frost",
+      "relic": true,
+      "lantern": true,
+      "chapter": 2,
+      "checkpoint": true,
+      "saveStatus": "saved",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": null,
+      "warning": "",
+      "journal": [
+        "祭坛上的刻痕",
+        "许青砚的镇魂铃",
+        "听雪灯下的信",
+        "守印石傀的记忆"
+      ],
+      "enemies": [],
+      "drawCalls": 236,
+      "triangles": 220642,
+      "geometries": 196,
+      "textures": 14,
+      "frameCount": 13,
+      "frameMs": 270,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "",
+      "invulnerable": 0
+    }
+  },
+  "screenshots": [
+    "desktop-opening",
+    "desktop-fire",
+    "desktop-boss-one"
+  ],
+  "errors": [],
+  "requests": [],
+  "result": "PASS"
+}

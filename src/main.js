@@ -1,0 +1,1133 @@
+import * as THREE from 'three';
+import { createWorld } from './world.js';
+import { createHero, createMonster, createRelayKeeper } from './actors.js';
+import { createHud } from './hud.js';
+import { createEffects } from './effects.js';
+import { createAudio } from './sound.js';
+import { createCampaign } from './campaign.js';
+import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story.js';
+
+const game = document.querySelector('#game');
+const elementData = {
+  frost: { name: '霜', skill: '寒魄新星', weak: 'ember', color: 0x83d9ff },
+  fire: { name: '火', skill: '离火龙卷', weak: 'frost', color: 0xffa267 },
+  thunder: { name: '雷', skill: '惊雷剑气', weak: 'boss', color: 0xcbb2ff },
+};
+
+const shrine = new THREE.Vector3(0, 0, -3);
+const lantern = new THREE.Vector3(6, 0, -10);
+const circle = new THREE.Vector3(0, 0, -16.5);
+const gate = new THREE.Vector3(0, 0, -24);
+const cameraOffset = new THREE.Vector3(8, 17, 21);
+const right = new THREE.Vector3(cameraOffset.z, 0, -cameraOffset.x).normalize();
+const back = new THREE.Vector3(cameraOffset.x, 0, cameraOffset.z).normalize();
+const forward = back.clone().negate();
+const north = new THREE.Vector3(0, 0, -1);
+const work = new THREE.Vector3();
+const aim = new THREE.Vector3();
+const clamp = THREE.MathUtils.clamp;
+const tau = Math.PI * 2;
+const maximumHealth = 100;
+const maximumSpirit = 100;
+const castContact = 0.21;
+const castDuration = 0.57;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (error) {
+  const message = document.createElement('p');
+  message.textContent = '无法绘制寒灯山，请在支持 WebGL 2 的浏览器中打开。';
+  message.style.cssText = 'padding:3rem;color:#e4dfce;font:18px system-ui';
+  game.append(message);
+  throw error;
+}
+renderer.domElement.setAttribute('aria-label', '寒灯山实时画面');
+game.append(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.20;
+const gl = renderer.getContext();
+const graphicsInfo = gl.getExtension('WEBGL_debug_renderer_info');
+const graphicsName = graphicsInfo ? gl.getParameter(graphicsInfo.UNMASKED_RENDERER_WEBGL) : '';
+const softwareGraphics = /swiftshader|llvmpipe|software rasterizer/i.test(graphicsName);
+renderer.shadowMap.enabled = !softwareGraphics;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.setClearColor(0x15253b);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x182b46);
+const southFog = new THREE.Color(0x1d2f48);
+const northFog = new THREE.Color(0x24324b);
+scene.fog = new THREE.FogExp2(southFog, 0.017);
+scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
+const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
+moon.position.set(-10, 19, 9);
+moon.target.position.set(0, 0, -7);
+moon.castShadow = true;
+moon.shadow.camera.left = -24;
+moon.shadow.camera.right = 24;
+moon.shadow.camera.top = 24;
+moon.shadow.camera.bottom = -24;
+moon.shadow.camera.near = 1;
+moon.shadow.camera.far = 78;
+moon.shadow.mapSize.set(1536, 1536);
+moon.shadow.normalBias = 0.035;
+moon.shadow.bias = -0.00013;
+scene.add(moon, moon.target);
+const rim = new THREE.DirectionalLight(0x6f95e9, 0.62);
+rim.position.set(3, 4, -10);
+scene.add(rim);
+
+const camera = new THREE.OrthographicCamera(-16, 16, 9, -9, 0.1, 170);
+const focus = new THREE.Vector3(0, 0.15, 1);
+const cameraTarget = new THREE.Vector3();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let baseHeight = 18.7;
+let zoom = 0;
+const world = createWorld(scene);
+const fx = createEffects(scene, camera, game, { groundHeight: world.groundHeight });
+const sound = createAudio();
+const hero = createHero();
+const heroShadow = fx.contactShadow(0.66);
+scene.add(hero.object);
+const player = hero.object.position;
+const relayKeeper = createRelayKeeper();
+relayKeeper.object.position.set(6.35, world.groundHeight(6.35, -31.0), -31.0);
+relayKeeper.object.rotation.y = -0.65;
+relayKeeper.object.visible = false;
+scene.add(relayKeeper.object);
+world.obstacles.push({ x: relayKeeper.object.position.x, z: relayKeeper.object.position.z, r: .31 });
+const heading = north.clone();
+const velocity = new THREE.Vector3();
+const enemies = [];
+const keys = new Set();
+const touch = new THREE.Vector2();
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04);
+const pointer = new THREE.Vector2();
+const state = {};
+const campaign = createCampaign();
+let clock = 0;
+let hitstop = 0;
+let trauma = 0;
+let queuedAttack = false;
+let relicPulse = 0;
+let relicEffect = false;
+let freezeForCapture = false;
+let lastHint = -100;
+let noticeExpiry = 0;
+let dialogueExpiry = 0;
+let dialogueQueue = [];
+let attack = null;
+let skill = null;
+let spell = null;
+let dash = 0;
+let invulnerable = 0;
+let flash = 0;
+let combo = 0;
+let comboTimer = 0;
+let lastHudAt = -1;
+let boss;
+let currentPrompt;
+let worldPhase;
+const hud = createHud(document.querySelector('#hud'), handleAction);
+
+function reset(saved = null) {
+  const fromCheckpoint = Boolean(saved);
+  for (const enemy of enemies) {
+    scene.remove(enemy.actor.object);
+    enemy.actor.dispose();
+    enemy.shadow.removeFromParent();
+  }
+  enemies.length = 0;
+  boss = undefined;
+  fx.clear();
+  sound.stopTransient();
+  Object.assign(state, {
+    health: maximumHealth, maxHealth: maximumHealth, spirit: maximumSpirit, maxSpirit: maximumSpirit,
+    element: 'frost', relicUnlocked: fromCheckpoint, relicReady: fromCheckpoint, skillCooldown: 0, dashCooldown: 0,
+    relicCooldown: 0, phase: saved?.phase ?? 'approach', screen: 'play', dialogue: null, notice: '', boss: null,
+    muted: sound.muted, lanternUsed: saved?.journal.includes(clues.lantern) ?? false,
+    objective: '', objectiveDetail: '', zone: '寒灯山道', chapter: saved?.chapter ?? 1,
+    checkpoint: fromCheckpoint, checkpointName: saved?.name ?? '', saveStatus: campaign.status, journal: saved?.journal ?? [], echoes: [false, false],
+    ending: null, warning: '', riftActive: false,
+  });
+  const x = saved?.x ?? -0.6;
+  const z = saved?.z ?? 8.2;
+  player.set(x, world.groundHeight(x, z), z);
+  heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  hero.object.rotation.set(0, Math.PI, 0);
+  heading.copy(north);
+  hero.update(0, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: false, element: state.element, combo: 0 });
+  velocity.set(0, 0, 0);
+  focus.copy(player).addScaledVector(forward, 3.4);
+  focus.y = 0.4;
+  keys.clear();
+  touch.set(0, 0);
+  attack = skill = spell = null;
+  flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
+  relicPulse = 0;
+  relicEffect = queuedAttack = false;
+  lastHint = -100;
+  if (fromCheckpoint) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
+  else speak('无名剑修', '师父许青砚的传音断在寒灯山。他只来得及说「先念他们的名字」。', 8.5);
+  updateGoal();
+  worldPhase = state.phase;
+  world.update(0, clock, worldPhase, state);
+  refreshHud();
+}
+
+function showDialogue(speaker, text, duration = 7) {
+  state.dialogue = { speaker, text };
+  dialogueExpiry = clock + duration;
+  lastHudAt = -1;
+}
+
+function speak(speaker, text, duration) {
+  dialogueQueue = [];
+  showDialogue(speaker, text, duration);
+}
+
+function converse(first, ...others) {
+  dialogueQueue = others;
+  showDialogue(...first);
+}
+
+function advanceDialogue() {
+  const line = dialogueQueue.shift();
+  if (line) showDialogue(...line);
+  else state.dialogue = null;
+}
+
+function remember(id) {
+  const clue = clues[id];
+  if (!state.journal.includes(clue)) state.journal.push(clue);
+}
+
+function notify(text, duration = 2.5) {
+  state.notice = text;
+  noticeExpiry = clock + duration;
+  lastHudAt = -1;
+}
+
+function updateGoal() {
+  const remaining = enemies.filter((enemy) => enemy.hp > 0).length;
+  const objectives = {
+    approach: ['调查镇妖祭坛', '循山道上的灯火前进，靠近浮石后调查。'],
+    trial: ['清剿破封妖物', `尚有 ${remaining} 只妖物 · 霜魈畏火，烬魈畏霜。`],
+    aftermath: state.relicUnlocked
+      ? ['深入北面的镇妖阵', '可先到东侧听雪灯恢复体力，镇魂铃能打断蓄势。']
+      : ['拾取镇魂铃', '回到祭坛，收取残阵中心的法宝。'],
+    boss: ['击败守印石傀', '留意地面预警，以雷克石，摇铃可断其蓄势。'],
+    return: ['开启山门', '向北经过石傀倒下的位置，调查山门。'],
+  };
+  [state.objective, state.objectiveDetail] = objectives[state.phase] ?? northernObjective(state.phase, state.echoes, remaining);
+  state.enemiesLeft = remaining;
+  lastHudAt = -1;
+}
+
+function activeLandmark() {
+  if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
+  if (state.phase === 'aftermath') return circle;
+  if (state.phase === 'return') return gate;
+  if (state.phase === 'crossing') return station;
+  if (state.phase === 'echoes') return echoSites
+    .filter((site, index) => !state.echoes[index])
+    .sort((a, b) => player.distanceToSquared(a.point) - player.distanceToSquared(b.point))[0]?.point ?? null;
+  if (state.phase === 'rift' && state.enemiesLeft === 0) return northArena;
+  if (state.phase === 'resolve') return finalLamps.find((lamp) => lamp.point.x * player.x >= 0)?.point ?? finalLamps[0].point;
+  return null;
+}
+
+function promptAtPlayer() {
+  if (state.screen !== 'play') return null;
+  if (state.phase === 'approach' && player.distanceTo(shrine) < 4.25) return { id: 'shrine', text: '调查镇妖祭坛' };
+  if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
+  if (!state.lanternUsed && ['aftermath', 'return'].includes(state.phase) && player.distanceTo(lantern) < 2.55) return { id: 'lantern', text: '点亮听雪灯' };
+  if (state.phase === 'aftermath' && state.relicUnlocked && player.distanceTo(circle) < 3.6) return { id: 'circle', text: '进入镇妖阵' };
+  if (state.phase === 'return' && player.distanceTo(gate) < 3.4) return { id: 'gate', text: '开启山门' };
+  if (state.phase === 'crossing' && player.distanceTo(station) < 2.7) return { id: 'station', text: '和雪驿的阿芒交谈' };
+  if (state.chapter === 2 && !state.journal.includes(clues.note) && player.distanceTo(trailNote) < 2.5) return { id: 'note', text: '查看雪地里的旧行记' };
+  if (state.phase === 'echoes' && state.journal.includes(clues.note) && !state.journal.includes(clues.promise)
+      && player.distanceTo(station) < 2.7) return { id: 'promise', text: '把旧行记带给阿芒' };
+  if (state.phase === 'echoes') {
+    const ready = echoSites.find((site, index) => !state.echoes[index] && player.distanceTo(site.point) < 2.7);
+    if (ready) return { id: ready.id, text: `调查${ready.name}` };
+  }
+  if (state.phase === 'rift' && state.enemiesLeft === 0 && player.distanceTo(northArena) < 3.6) return { id: 'north-arena', text: '摇铃唤回执灯人' };
+  if (state.phase === 'resolve') {
+    const nearby = finalLamps.find((lamp) => player.distanceTo(lamp.point) < 2.9);
+    if (nearby) return nearby;
+  }
+  return null;
+}
+
+function interact() {
+  const nearby = promptAtPlayer();
+  if (!nearby) {
+    if (state.dialogue) {
+      advanceDialogue();
+      return;
+    }
+    if (clock - lastHint > 2) {
+      notify('靠近发光的遗迹再调查。', 1.55);
+      lastHint = clock;
+    }
+    return;
+  }
+
+  sound.play('interact');
+  switch (nearby.id) {
+    case 'shrine':
+      state.phase = 'trial';
+      addEnemy('frost', -4.5, -2.1, 0);
+      addEnemy('ember', 4.1, -1.2, 0.2);
+      addEnemy('frost', -2.7, -7.5, 0.48);
+      remember('altar');
+      speak('祭坛残响', '三十七人过山门，我只点了三十六盏。许青砚，你把最后一盏藏在哪儿？', 7);
+      fx.burst(shrine, elementData.frost.color, 35, 4.4);
+      trauma = 0.52;
+      break;
+    case 'relic':
+      state.relicUnlocked = true;
+      state.health = Math.min(maximumHealth, state.health + 36);
+      state.spirit = maximumSpirit;
+      remember('bell');
+      converse(
+        ['师父的残音', '那石傀记得关门，忘了是替谁关门。等它要挥拳时，摇响这枚铃。'],
+        ['无名剑修', '铃舌上刻着「先听其名，再引其归」。师父一直在给这些人找路。'],
+      );
+      notify('获得法宝 · 镇魂铃', 4.5);
+      fx.relic(player, 0xf8d9a0);
+      sound.play('relic');
+      break;
+    case 'lantern':
+      state.lanternUsed = true;
+      state.health = maximumHealth;
+      state.spirit = maximumSpirit;
+      remember('lantern');
+      speak('灯下的信 · 许青砚', '我把旧灯留在驿窗，回来前，由你替我写完名册。', 7);
+      notify('气血与灵力已恢复');
+      fx.burst(lantern, 0xf8d9a0, 30, 3.2);
+      break;
+    case 'circle':
+      state.phase = 'boss';
+      boss = addEnemy('boss', 0, -20, 1.1);
+      speak('守印石傀', '山中有人未归。擅开山门者，留在这里。', 6);
+      fx.relic(boss.actor.object.position, 0x91caff);
+      trauma = 0.6;
+      break;
+    case 'gate':
+      state.phase = 'crossing';
+      state.chapter = 2;
+      const saved = campaign.reach('gate', state.journal);
+      state.checkpoint = true;
+      state.checkpointName = saved.name;
+      state.saveStatus = campaign.status;
+      state.health = maximumHealth;
+      state.spirit = maximumSpirit;
+      state.relicCooldown = 0;
+      speak('无名剑修', '山门开了。雪线外真有炊烟……裴照等着回家的那个人，也许还在那里。');
+      notify('第二章 · 雪线以北', 4.3);
+      fx.relic(gate, 0xaadffa);
+      sound.play('pass');
+      break;
+    case 'station':
+      state.phase = 'echoes';
+      state.health = maximumHealth;
+      state.spirit = maximumSpirit;
+      remember('station');
+      converse(
+        ['阿芒', '你带着许先生的铃。前夜他把旧灯交给我，答应下山时带我爹一起回来。'],
+        ['阿芒', '过断霜桥。西碑用火融冰，东盘用雷接路。等爹能听见名字，你替我问一句，粥还要不要热。', 10],
+      );
+      break;
+    case 'note':
+      remember('note');
+      speak('旧行记', '三十七人分食一袋谷子。最后折回风雪的是裴照，他说家里还热着粥。', 9);
+      fx.burst(trailNote, 0xf6c98c, 23, 1.3);
+      break;
+    case 'promise':
+      remember('promise');
+      speak('阿芒', '那碗粥一直留着。你见到他，就说这次换我走到桥上接他。', 9);
+      fx.burst(station, 0xf6c98c, 20, 1.3);
+      break;
+    case 'frost-echo':
+    case 'thunder-echo':
+      activateEcho(nearby.id);
+      break;
+    case 'north-arena':
+      state.phase = 'warden';
+      state.health = Math.max(75, state.health);
+      state.spirit = maximumSpirit;
+      state.relicCooldown = 0;
+      boss = addEnemy('warden', 0, -57, 0.9);
+      speak('执灯人·裴照', '我没有丢下他们。我只是忘了路。你拿的是谁的铃？', 7);
+      fx.relic(boss.actor.object.position, 0xc8a9ff);
+      sound.play('pass');
+      trauma = 0.6;
+      break;
+    case 'rest':
+    case 'carry':
+      resolveEnding(nearby.id);
+      break;
+  }
+  updateGoal();
+}
+
+function activateEcho(id) {
+  const index = echoSites.findIndex((site) => site.id === id);
+  const site = echoSites[index];
+  if (state.element !== site.element) {
+    speak(site.name, site.hint, 7);
+    notify(index === 0 ? '切换玄火后调查' : '切换惊雷后调查', 2.5);
+    return;
+  }
+  state.echoes[index] = true;
+  remember(index === 0 ? 'names' : 'route');
+  speak(site.name, index === 0
+    ? '……第三十七，裴照。阿芒，粥不用等我了。'
+    : '盘中亮起旧驿道，一条向南渡口，一条向雪线更北。', 8);
+  notify(`${site.name}已唤醒`, 3);
+  fx.relic(site.point, site.color);
+  sound.play('pass');
+  if (!state.echoes.every(Boolean)) return;
+
+  state.phase = 'rift';
+  state.riftActive = true;
+  addEnemy('frost', -2.8, -51.5, 0.25);
+  addEnemy('ember', 3.8, -51.8, 0.62);
+  notify('两份回声齐备 · 有妖物循声而来', 3.5);
+}
+
+function resolveEnding(choice) {
+  state.ending = choice;
+  state.phase = 'win';
+  state.screen = 'win';
+  sound.setPaused(true);
+  const lamp = finalLamps.find((item) => item.id === choice);
+  fx.relic(lamp.point, choice === 'rest' ? 0xf8d9a0 : 0xadcfff);
+  speak('尾声', choice === 'rest'
+    ? '灯留在封雪台。那夜阿芒家的门响了三声，她盛了一碗粥。北行的石阶上，师父留着一道剑痕。'
+    : '阿芒把旧灯递给你。裴照守着写完的名册。风雪之外，灯火照见了师父未走完的路。', 12);
+  sound.play('victory');
+  keys.clear();
+  touch.set(0, 0);
+}
+
+const enemyStats = {
+  frost: { hp: 50, speed: 3.15, radius: 0.55, range: 2.10, windup: 0.62, recover: 0.86, damage: 12, color: 0x79d3ff },
+  ember: { hp: 54, speed: 3.45, radius: 0.59, range: 2.13, windup: 0.54, recover: 0.82, damage: 13, color: 0xff9467 },
+  boss: { hp: 238, speed: 2.40, radius: 1.04, range: 3.50, windup: 0.98, recover: 1.08, damage: 23, color: 0xb290ff },
+  warden: { hp: 294, speed: 3.05, radius: 0.92, range: 4.60, windup: 1.03, recover: 0.98, damage: 25, color: 0xc2a2ff },
+};
+
+function addEnemy(kind, x, z, delay) {
+  const stats = enemyStats[kind];
+  const large = kind === 'boss' || kind === 'warden';
+  const actor = createMonster(kind);
+  const shadow = fx.contactShadow(stats.radius * 1.45);
+  actor.object.position.set(x, world.groundHeight(x, z), z);
+  shadow.position.copy(actor.object.position).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  shadow.visible = delay === 0;
+  actor.object.rotation.y = Math.atan2(player.x - x, player.z - z);
+  scene.add(actor.object);
+  const enemy = {
+    actor, kind, shadow, large, ...stats, maxHealth: stats.hp, cooldown: 0.6, hit: 0, delay,
+    stage: 'idle', t: 0, stun: 0, deadFor: 0, chain: 0, chilled: 0,
+    destination: new THREE.Vector3(), direction: new THREE.Vector3(), pattern: 'mark',
+    marker: fx.telegraph(stats.color), lifeBar: fx.healthBar(large),
+    secondary: kind === 'warden' ? { destination: new THREE.Vector3(), marker: fx.telegraph(0xe88e8c), radius: 1.65 } : null,
+  };
+  actor.object.visible = delay === 0;
+  enemies.push(enemy);
+  return enemy;
+}
+
+function rotateActor(object, direction, factor) {
+  const target = Math.atan2(direction.x, direction.z);
+  const delta = THREE.MathUtils.euclideanModulo(target - object.rotation.y + Math.PI, tau) - Math.PI;
+  object.rotation.y += delta * factor;
+}
+
+function moveActor(position, x, z, radius) {
+  const fromZ = position.z;
+  position.x += x;
+  position.z += z;
+  for (const obstacle of world.obstacles) {
+    const dx = position.x - obstacle.x;
+    const dz = position.z - obstacle.z;
+    const min = radius + obstacle.r;
+    if (dx * dx + dz * dz < min * min) {
+      const dist = Math.max(0.001, Math.hypot(dx, dz));
+      position.x = obstacle.x + (dist > 0.001 ? dx / dist : 1) * min;
+      position.z = obstacle.z + (dist > 0.001 ? dz / dist : 0) * min;
+    }
+  }
+  position.x = clamp(position.x, -13.5, 13.5);
+  let northLimit = -25.1;
+  if (state.chapter === 2) northLimit = -62;
+  else if (state.phase === 'approach' || state.phase === 'trial') northLimit = -11.2;
+  else if (state.phase === 'aftermath') northLimit = -21;
+  position.z = clamp(position.z, northLimit, 13);
+  if (position.z < -38.95 && position.z > -43.05) {
+    const lane = Math.max(1.1, 2.72 - radius);
+    if (Math.abs(position.x) > lane) {
+      if (fromZ >= -38.95) position.z = -38.95;
+      else if (fromZ <= -43.05) position.z = -43.05;
+      else position.x = clamp(position.x, -lane, lane);
+    }
+  }
+  position.y = world.groundHeight(position.x, position.z);
+}
+
+function inputDirection() {
+  const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + touch.x;
+  const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + touch.y;
+  return work.copy(right).multiplyScalar(x).addScaledVector(back, z).clampLength(0, 1);
+}
+
+function faceTarget(range, preferred) {
+  let best;
+  let bestScore = -Infinity;
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0 || enemy.delay > 0) continue;
+    const offset = aim.copy(enemy.actor.object.position).sub(player).setY(0);
+    const distance = offset.length();
+    if (distance > range || distance < 0.001) continue;
+    const alignment = offset.divideScalar(distance).dot(preferred || heading);
+    if (preferred && alignment < 0.65) continue;
+    const score = alignment * 1.9 - distance * 0.44;
+    if (score > bestScore) {
+      bestScore = score;
+      best = enemy;
+    }
+  }
+  if (preferred) heading.copy(preferred);
+  if (best) heading.subVectors(best.actor.object.position, player).setY(0).normalize();
+  if (heading.lengthSq() < 0.01) heading.copy(north);
+  rotateActor(hero.object, heading, 0.88);
+}
+
+function startAttack(preferred) {
+  if (dash > 0 || skill || relicPulse > 0) return;
+  if (attack) {
+    if (attack.t > 0.11) queuedAttack = true;
+    return;
+  }
+  combo = comboTimer > 0 ? (combo % 3) + 1 : 1;
+  comboTimer = 0.86;
+  faceTarget(3.55, preferred);
+  attack = { t: 0, duration: combo === 3 ? 0.46 : 0.33, contact: combo === 3 ? 0.17 : 0.105, applied: false, direction: heading.clone() };
+  sound.play('swing', combo);
+}
+
+function startSkill() {
+  if (state.skillCooldown > 0 || dash > 0 || skill || (relicPulse > 0 && !relicEffect)) return;
+  if (state.spirit < 23) {
+    notify('灵力不足', 1.35);
+    return;
+  }
+  attack = null;
+  queuedAttack = false;
+  relicPulse = 0;
+  state.spirit -= 23;
+  state.skillCooldown = 2.25;
+  faceTarget(7.3);
+  skill = { t: 0, released: false, element: state.element, direction: heading.clone() };
+  fx.charge(player, elementData[state.element].color);
+  sound.play(state.element);
+}
+
+function startDash() {
+  if (state.dashCooldown > 0 || dash > 0) return;
+  const movement = inputDirection();
+  if (movement.lengthSq() > 0.05) heading.copy(movement).normalize();
+  attack = skill = null;
+  queuedAttack = false;
+  dash = 0.25;
+  invulnerable = 0.34;
+  state.dashCooldown = 0.85;
+  rotateActor(hero.object, heading, 1);
+  fx.dash(player, heading, elementData[state.element].color);
+  sound.play('dash');
+}
+
+function ringRelic() {
+  if (!state.relicUnlocked) {
+    notify('镇魂铃仍封在阵中。', 1.6);
+    return;
+  }
+  if (state.relicCooldown > 0 || dash > 0) return;
+  attack = skill = null;
+  queuedAttack = false;
+  state.relicCooldown = 10;
+  relicPulse = 0.57;
+  relicEffect = false;
+  sound.play('relic');
+  fx.charge(player, 0xffd994);
+}
+
+function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制') {
+  if (enemy.hp <= 0) return;
+  const position = enemy.actor.object.position;
+  enemy.hp = Math.max(0, enemy.hp - amount);
+  enemy.hit = 0.27;
+  if (!enemy.large) {
+    enemy.stun = Math.max(enemy.stun, 0.16);
+    if (enemy.stage === 'windup' && enemy.t > 0.2) {
+      enemy.stage = 'recover';
+      enemy.t = 0.27;
+      enemy.marker.hide();
+    }
+  }
+  if (push) {
+    aim.subVectors(position, player).setY(0).normalize();
+    moveActor(position, aim.x * push, aim.z * push, enemy.radius);
+  }
+  const point = position.clone().add(new THREE.Vector3(0, enemy.large ? 2.45 : 1, 0));
+  if (fx.impact) fx.impact(point, color, weakness, heading);
+  else fx.burst(point, color, weakness ? 17 : 8, weakness ? 2.3 : 1.55);
+  fx.label(point, weakness ? `${amount} ${reaction}` : `${amount}`, color, weakness);
+  sound.play(weakness ? 'break' : 'hit', amount);
+  trauma = Math.min(0.8, trauma + (weakness ? 0.28 : 0.17));
+  hitstop = Math.max(hitstop, weakness ? 0.064 : 0.035);
+  if (enemy.hp > 0) return;
+
+  enemy.stage = 'dead';
+  hideMarks(enemy);
+  enemy.lifeBar.visible = false;
+  fx.burst(position.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 0.8), enemy.color, enemy.large ? 75 : 26, enemy.large ? 5 : 2.9);
+  if (enemy.kind === 'warden') {
+    state.phase = 'resolve';
+    state.health = maximumHealth;
+    remember('warden');
+    speak('执灯人·裴照', '阿芒还记得把粥热着啊。把灯留给乡亲，或带它去找许先生。如今两条路我都认得。', 10);
+    notify('裴照记起了归途', 3.8);
+    sound.play('pass');
+    trauma = 0.85;
+  } else if (enemy.kind === 'boss') {
+    state.phase = 'return';
+    state.health = Math.min(maximumHealth, state.health + 24);
+    remember('gate');
+    speak('守印石傀', '……裴照。我叫裴照。你师父替我留了一盏灯在雪驿，说阿芒还等着我回去。', 9);
+    notify('封印已解', 4);
+    sound.play('break', 45);
+    trauma = 0.85;
+  } else if (state.phase === 'trial' && enemies.every((item) => item.hp <= 0)) {
+    state.phase = 'aftermath';
+    speak('祭坛残响', '有铃自雪下响起。那是你师父留下的镇魂铃。', 6);
+    notify('祭坛已净化', 3.6);
+  } else if (state.phase === 'rift' && enemies.every((item) => item.hp <= 0)) {
+    state.riftActive = false;
+    notify('回声稳住了 · 登上封雪台', 3.5);
+  }
+  updateGoal();
+}
+
+function damageHero(amount, source) {
+  if (invulnerable > 0 || state.screen !== 'play') return;
+  state.health = Math.max(0, state.health - amount);
+  invulnerable = 0.51;
+  flash = 0.37;
+  trauma = 0.55;
+  hitstop = 0.058;
+  const position = player.clone().add(new THREE.Vector3(0, 1.3, 0));
+  fx.burst(position, 0xff987f, 12, 1.8);
+  fx.label(position, `−${amount}`, 0xffa398, false);
+  sound.play('hurt');
+  if (source) {
+    aim.subVectors(player, source).setY(0).normalize();
+    moveActor(player, aim.x * 0.4, aim.z * 0.4, 0.38);
+  }
+  if (state.health > 0) return;
+  state.screen = 'death';
+  sound.setPaused(true);
+  sound.play('defeat');
+  keys.clear();
+  touch.set(0, 0);
+  hero.update(0.016, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 1, dead: true, element: state.element, combo });
+  refreshHud();
+}
+
+function updateSkill(dt) {
+  if (skill) {
+    skill.t += dt;
+    if (skill.t >= castContact && !skill.released) {
+      skill.released = true;
+      spell = { age: 0, origin: player.clone(), element: skill.element, direction: skill.direction, hits: new Set() };
+      fx.elementAttack(spell.origin, spell.direction, spell.element, elementData[spell.element].color);
+      sound.play('wave', spell.element);
+    }
+    if (skill.t >= castDuration) skill = null;
+  }
+  if (!spell) return;
+
+  spell.age += dt;
+  const { element, direction, hits, origin, age } = spell;
+  const data = elementData[element];
+  const maxReach = 6.6;
+  let reach;
+  if (element === 'thunder') {
+    reach = age < .025 ? 0 : age < .103 ? 2.85 : age < .181 ? 4.5 : maxReach;
+  } else {
+    const fire = element === 'fire';
+    reach = THREE.MathUtils.lerp(fire ? 2.0 : 1.38, maxReach, THREE.MathUtils.smoothstep(age, 0, fire ? .32 : .30));
+  }
+
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0 || enemy.delay > 0 || hits.has(enemy)) continue;
+    const delta = aim.subVectors(enemy.actor.object.position, origin).setY(0);
+    const length = delta.length();
+    if (reach === 0 || length > reach + enemy.radius || (length > 0.4 && delta.divideScalar(length).dot(direction) < 0.42)) continue;
+    hits.add(enemy);
+    const exposed = enemy.kind === 'warden' && element === 'thunder' && enemy.stage === 'recover';
+    const weak = data.weak === enemy.kind || exposed;
+    if (element === 'frost') enemy.chilled = 2.2;
+    if (element === 'thunder') enemy.stun = Math.max(enemy.stun, enemy.large ? 0.2 : 0.6);
+    damageEnemy(enemy, exposed ? 65 : weak ? 59 : 34, data.color, weak, element === 'fire' ? 0.65 : 0.15);
+  }
+  if (age >= .35) spell = null;
+}
+
+function updateActions(dt) {
+  if (attack) {
+    attack.t += dt;
+    if (!attack.applied && attack.t >= attack.contact) {
+      attack.applied = true;
+      const damage = [0, 17, 21, 32][combo];
+      const distance = combo === 3 ? 3.0 : 2.48;
+      fx.slash(player, attack.direction, combo, elementData[state.element].color);
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0 || enemy.delay > 0) continue;
+        const delta = aim.subVectors(enemy.actor.object.position, player).setY(0);
+        const length = Math.max(0.001, delta.length());
+        if (length < distance + enemy.radius && delta.divideScalar(length).dot(attack.direction) > (combo === 3 ? -0.06 : 0.17)) {
+          damageEnemy(enemy, damage, elementData[state.element].color, false, combo === 3 ? 0.35 : 0.12);
+        }
+      }
+    }
+    if (attack.t >= attack.duration) {
+      attack = null;
+      if (queuedAttack) {
+        queuedAttack = false;
+        startAttack();
+      }
+    }
+  }
+
+  if (skill || spell) updateSkill(dt);
+
+  if (relicPulse > 0) {
+    relicPulse = Math.max(0, relicPulse - dt);
+    if (!relicEffect && relicPulse <= 0.42) {
+      relicEffect = true;
+      fx.relic(player, 0xffd798);
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0 || enemy.delay > 0 || enemy.actor.object.position.distanceTo(player) > 6.15) continue;
+        const interrupted = enemy.stage === 'windup' || enemy.stage === 'strike';
+        enemy.stage = 'recover';
+        enemy.t = enemy.large ? 0.70 : 0.44;
+        enemy.stun = enemy.large ? 0.55 : 1.15;
+        hideMarks(enemy);
+        damageEnemy(enemy, enemy.large && interrupted ? 44 : 25, 0xfed69a, interrupted, 0.22, '破势');
+        if (interrupted) notify('镇魂铃打断了敌人的蓄势', 2.4);
+      }
+    }
+  }
+}
+
+function hideMarks(enemy) {
+  enemy.marker.hide();
+  enemy.secondary?.marker.hide();
+}
+
+function markEnemyStrike(enemy, position, delta) {
+  enemy.stage = 'windup';
+  enemy.chain += 1;
+  enemy.direction.copy(delta);
+  const ring = enemy.large && enemy.chain % 3 === (enemy.kind === 'warden' ? 2 : 0);
+  const split = enemy.kind === 'warden' && !ring;
+  enemy.pattern = ring ? 'ring' : split ? 'split' : 'mark';
+  enemy.zoneRadius = ring ? (enemy.kind === 'warden' ? 4.35 : 3.65) : split ? 1.94 : enemy.large ? 2.20 : 1.46;
+  enemy.duration = ring ? 1.27 : enemy.windup;
+  enemy.destination.copy(ring ? position : player);
+  enemy.t = enemy.duration;
+  enemy.cooldown = enemy.large ? 1.75 : 1.2;
+  enemy.marker.show(enemy.destination, enemy.zoneRadius, 0);
+  if (split) {
+    enemy.secondary.destination.copy(enemy.destination).addScaledVector(right, enemy.chain % 2 === 0 ? -2.8 : 2.8);
+    enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, 0);
+  }
+  if (enemy.large) sound.play(enemy.kind === 'warden' ? 'warden-warning' : 'warning');
+}
+
+function strikeMark(enemy, point, radius, heavy) {
+  fx.enemyStrike(point, radius, enemy.color, heavy);
+  if (player.distanceTo(point) < radius + 0.21) damageHero(enemy.damage, enemy.actor.object.position);
+}
+
+function updateEnemy(enemy, dt) {
+  const actor = enemy.actor;
+  const position = actor.object.position;
+  if (enemy.hp <= 0) {
+    enemy.deadFor += dt;
+    if (enemy.deadFor > (enemy.large ? 3.8 : 1.35)) actor.object.visible = enemy.shadow.visible = false;
+    if (actor.object.visible) actor.update(dt, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: true, combo: 0, element: state.element });
+    return;
+  }
+  if (enemy.delay > 0) {
+    enemy.delay -= dt;
+    if (enemy.delay > 0) return;
+    actor.object.visible = enemy.shadow.visible = true;
+    fx.burst(position, enemy.color, 16, 2.4);
+    enemy.marker.hide();
+  }
+  enemy.hit = Math.max(0, enemy.hit - dt);
+  enemy.chilled = Math.max(0, enemy.chilled - dt);
+  enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+  const delta = work.subVectors(player, position).setY(0);
+  const dist = Math.max(0.0001, delta.length());
+  delta.divideScalar(dist);
+  if (enemy.stage === 'idle' || enemy.stage === 'walk') rotateActor(actor.object, delta, 1 - Math.exp(-dt * 13));
+
+  let motion = 0;
+  let attackProgress = 0;
+  if (enemy.stun > 0) {
+    enemy.stun -= dt;
+  } else if (enemy.stage === 'windup') {
+    enemy.t -= dt;
+    attackProgress = 0.45 * (1 - Math.max(0, enemy.t) / enemy.duration);
+    const progress = clamp(1 - enemy.t / enemy.duration, 0, 1);
+    enemy.marker.show(enemy.destination, enemy.zoneRadius, progress);
+    if (enemy.pattern === 'split') enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, progress);
+    if (enemy.t <= 0) {
+      enemy.stage = 'strike';
+      enemy.t = enemy.large ? 0.24 : 0.18;
+      hideMarks(enemy);
+      strikeMark(enemy, enemy.destination, enemy.zoneRadius, enemy.large);
+      if (enemy.pattern === 'split') strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
+      sound.play(enemy.large ? 'slam' : 'claw');
+    }
+  } else if (enemy.stage === 'strike') {
+    enemy.t -= dt;
+    attackProgress = 0.52 + (1 - Math.max(0, enemy.t) / 0.24) * 0.46;
+    if (!enemy.large) {
+      moveActor(position, enemy.direction.x * dt * 4.4, enemy.direction.z * dt * 4.4, enemy.radius);
+    }
+    if (enemy.t <= 0) {
+      enemy.stage = 'recover';
+      enemy.t = enemy.recover;
+    }
+  } else if (enemy.stage === 'recover') {
+    enemy.t -= dt;
+    if (enemy.t <= 0) enemy.stage = 'idle';
+  } else if (dist < enemy.range && enemy.cooldown === 0) {
+    markEnemyStrike(enemy, position, delta);
+  } else if (dist > enemy.range * 0.73 && dist < 17) {
+    const speed = enemy.speed * (enemy.chilled ? 0.58 : 1);
+    const tangent = dt * (enemy.kind === 'ember' ? -0.6 : 0.35);
+    moveActor(position, delta.x * dt * speed - delta.z * tangent, delta.z * dt * speed + delta.x * tangent, enemy.radius);
+    enemy.stage = 'walk';
+    motion = speed / enemy.speed;
+  }
+
+  for (const other of enemies) {
+    if (other === enemy || other.hp <= 0 || other.delay > 0) continue;
+    const near = aim.subVectors(position, other.actor.object.position).setY(0);
+    const length = near.length();
+    const minimum = enemy.radius + other.radius;
+    if (length < minimum && length > 0.001) {
+      near.multiplyScalar((minimum - length) * Math.min(dt * 4.0, 0.5) / length);
+      moveActor(position, near.x, near.z, enemy.radius);
+    }
+  }
+  enemy.shadow.position.copy(position).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  enemy.lifeBar.visible = !enemy.large && (enemy.hit > 0 || dist < 5.5);
+  if (enemy.lifeBar.visible) fx.positionHealth(enemy.lifeBar, position, enemy.hp / enemy.maxHealth, enemy.kind === 'ember' ? 0xdb886e : 0x8bcee8);
+  actor.update(dt, clock, {
+    moving: motion, attack: attackProgress, skill: 0, dash: 0, hit: enemy.hit / 0.27, dead: false,
+    combo: enemy.chain, element: enemy.kind === 'ember' ? 'fire' : enemy.kind === 'warden' ? 'thunder' : 'frost',
+  });
+}
+
+function refreshHud() {
+  currentPrompt = promptAtPlayer();
+  state.prompt = currentPrompt?.text || '';
+  state.position = { x: player.x, z: player.z };
+  state.heading = hero.object.rotation.y;
+  const objective = activeLandmark();
+  state.markers = [
+    ...(objective ? [{ x: objective.x, z: objective.z, kind: 'objective' }] : []),
+    ...(!state.lanternUsed && state.relicUnlocked ? [{ x: lantern.x, z: lantern.z, kind: 'lantern' }] : []),
+    ...enemies.filter((enemy) => enemy.hp > 0 && enemy.delay <= 0).map((enemy) => ({ x: enemy.actor.object.position.x, z: enemy.actor.object.position.z, kind: enemy.large ? 'boss' : 'enemy' })),
+  ];
+  if (state.chapter === 2) {
+    state.markers.push(
+      { x: station.x, z: station.z, kind: state.journal.includes(clues.station) ? 'checked' : 'story' },
+      ...echoSites.map((site, index) => ({ x: site.point.x, z: site.point.z, kind: state.echoes[index] ? 'checked' : 'echo' })),
+    );
+    state.markers.push({ x: trailNote.x, z: trailNote.z, kind: state.journal.includes(clues.note) ? 'checked' : 'story' });
+    if (state.phase === 'resolve') state.markers.push(...finalLamps.map((lamp) => ({ x: lamp.point.x, z: lamp.point.z, kind: 'story' })));
+  }
+  if (player.z < -51) state.zone = '雪线 · 封雪台';
+  else if (player.z < -43) state.zone = '北岸 · 回声谷';
+  else if (player.z < -38.6) state.zone = '北线 · 断霜桥';
+  else if (player.z < -28.5) state.zone = player.x > 3 ? '北线 · 雪驿' : '北线 · 旧驿道';
+  else if (player.z < -21) state.zone = '界口 · 寒灯山门';
+  else state.zone = player.z < -12.5 ? '北麓 · 镇妖阵' : player.x > 4 && player.z < -5 ? '东麓 · 听雪灯' : player.z < 1 ? '山腹 · 镇妖祭坛' : '南麓 · 寒灯山道';
+  state.boss = boss && boss.hp > 0 ? { name: boss.kind === 'warden' ? '执灯人·裴照' : '守印石傀', health: boss.hp, maxHealth: boss.maxHealth } : null;
+  state.warning = state.boss && boss.stage === 'windup'
+    ? boss.pattern === 'split' ? '双重落印 · 离开两个光圈' : boss.pattern === 'ring' ? '震地 · 拉开距离' : '蓄势 · 可摇铃打断'
+    : '';
+  state.relicReady = state.relicUnlocked && state.relicCooldown <= 0;
+  hud.update(state);
+  lastHudAt = clock;
+}
+
+function step(dt) {
+  clock += dt;
+  state.skillCooldown = Math.max(0, state.skillCooldown - dt);
+  state.dashCooldown = Math.max(0, state.dashCooldown - dt);
+  state.relicCooldown = Math.max(0, state.relicCooldown - dt);
+  state.spirit = Math.min(maximumSpirit, state.spirit + dt * 9.6);
+  comboTimer = Math.max(0, comboTimer - dt);
+  invulnerable = Math.max(0, invulnerable - dt);
+  flash = Math.max(0, flash - dt);
+  if (state.dialogue && clock >= dialogueExpiry) advanceDialogue();
+  if (state.notice && clock >= noticeExpiry) state.notice = '';
+
+  const wish = inputDirection();
+  const movingSpeed = wish.length();
+  if (dash > 0) {
+    dash = Math.max(0, dash - dt);
+    velocity.copy(heading).multiplyScalar(13.4);
+  } else {
+    const speed = skill || relicPulse > 0 ? 0.76 : attack ? 2.35 : 5.05;
+    velocity.lerp(wish.multiplyScalar(speed), 1 - Math.exp(-dt * 17));
+    if (movingSpeed > 0.1 && !attack && !skill && relicPulse === 0) {
+      heading.copy(wish).normalize();
+      rotateActor(hero.object, heading, 1 - Math.exp(-dt * 16));
+    }
+  }
+  moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
+  heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  updateActions(dt);
+  for (const enemy of enemies) updateEnemy(enemy, dt);
+  hero.update(dt, clock, {
+    moving: clamp(velocity.length() / 5.05, 0, 1),
+    attack: attack ? clamp(attack.t / attack.duration, 0.001, 1) : 0,
+    skill: skill ? clamp(skill.t / castDuration, 0.001, 1) : relicPulse ? 1 - relicPulse / 0.57 : 0,
+    dash: dash ? 1 - dash / 0.25 : 0, hit: flash / 0.37, dead: state.health === 0, element: state.element, combo,
+  });
+  if (clock - lastHudAt > 0.08 || currentPrompt?.id !== promptAtPlayer()?.id) refreshHud();
+}
+
+function setScreen(screen) {
+  state.screen = screen;
+  keys.clear();
+  touch.set(0, 0);
+  sound.setPaused(screen !== 'play');
+  refreshHud();
+}
+
+function handleAction(action) {
+  if (typeof action === 'object' && action) {
+    touch.set(action.moveX || 0, action.moveY || 0);
+    if (touch.lengthSq() > 0.01) sound.unlock();
+    return;
+  }
+  sound.unlock();
+  switch (action) {
+    case 'restart': {
+      const saved = ['death', 'pause'].includes(state.screen) ? campaign.read() : null;
+      if (!saved && state.screen === 'win') campaign.clear();
+      reset(saved);
+      sound.setPaused(false);
+      return;
+    }
+    case 'mute': sound.setMuted(!sound.muted); state.muted = sound.muted; refreshHud(); return;
+    case 'resume': if (state.screen !== 'win' && state.screen !== 'death') setScreen('play'); return;
+    case 'pause':
+    case 'help':
+    case 'map': {
+      if (state.screen === 'win' || state.screen === 'death') return;
+      const current = state.screen;
+      setScreen(current === action || (action === 'pause' && current !== 'play') ? 'play' : action);
+      return;
+    }
+    case 'dialogue': advanceDialogue(); refreshHud(); return;
+  }
+  if (state.screen !== 'play') return;
+  switch (action) {
+    case 'attack': startAttack(); break;
+    case 'skill': startSkill(); break;
+    case 'dash': startDash(); break;
+    case 'interact': interact(); break;
+    case 'relic': ringRelic(); break;
+    default:
+      if (typeof action === 'string' && action.startsWith('element:')) {
+        const selected = action.slice(8);
+        if (elementData[selected] && selected !== state.element) {
+          state.element = selected;
+          sound.play('element', selected);
+          fx.burst(player.clone().setY(1.1), elementData[selected].color, 12, 1.35);
+          notify(`切换 · ${elementData[selected].skill}`, 1.45);
+        }
+      }
+  }
+  refreshHud();
+}
+
+const keyActions = {
+  KeyJ: 'attack', KeyE: 'skill', Space: 'dash', KeyQ: 'relic', KeyF: 'interact',
+  Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
+  Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute',
+};
+const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+addEventListener('keydown', (event) => {
+  if (event.altKey || event.metaKey || event.ctrlKey || (event.code === 'Tab' && state.screen !== 'play' && event.target.closest?.('button'))) return;
+  const action = keyActions[event.code];
+  if (!action && !movementKeys.has(event.code)) return;
+  if (event.code === 'Space' && event.target.closest?.('button')) return;
+  event.preventDefault();
+  if (movementKeys.has(event.code)) {
+    if (state.screen === 'play') {
+      keys.add(event.code);
+      sound.unlock();
+    }
+    return;
+  }
+  if (!event.repeat || (action === 'attack' && state.screen === 'play')) handleAction(action);
+});
+addEventListener('keyup', (event) => keys.delete(event.code));
+addEventListener('blur', () => {
+  keys.clear();
+  touch.set(0, 0);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.screen === 'play') setScreen('pause');
+});
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || event.pointerType === 'touch' || state.screen !== 'play') return;
+  sound.unlock();
+  pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
+  raycaster.setFromCamera(pointer, camera);
+  const target = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
+  if (target) target.sub(player).setY(0).normalize();
+  startAttack(target && target.lengthSq() > 0 ? target : undefined);
+});
+
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  baseHeight = aspect < 0.85 ? 19.2 : 18.7;
+  renderer.setPixelRatio(softwareGraphics ? 0.72 : Math.min(devicePixelRatio, aspect < 0.85 ? 1.22 : 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  setProjection();
+}
+function setProjection() {
+  const half = (baseHeight + zoom) / 2;
+  const aspect = innerWidth / innerHeight;
+  camera.left = -half * aspect;
+  camera.right = half * aspect;
+  camera.top = half;
+  camera.bottom = -half;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+function updateCamera(dt) {
+  const terminal = state.phase === 'win';
+  const lead = terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
+  cameraTarget.copy(player).addScaledVector(forward, lead);
+  const landmark = activeLandmark();
+  if (landmark && state.phase === 'approach' && player.distanceTo(shrine) < 14) {
+    cameraTarget.x = THREE.MathUtils.lerp(player.x, landmark.x, 0.18);
+  }
+  cameraTarget.y = 0.42;
+  focus.lerp(cameraTarget, 1 - Math.exp(-dt * 3.6));
+  trauma = Math.max(0, trauma - dt * 2.0);
+  const shake = reducedMotion.matches ? 0 : trauma * trauma * 0.47;
+  camera.position.copy(focus).add(cameraOffset);
+  camera.position.addScaledVector(right, Math.sin(clock * 73) * shake);
+  camera.position.y += Math.cos(clock * 91) * shake * 0.5;
+  camera.lookAt(focus);
+  const northernAir = THREE.MathUtils.smoothstep(-focus.z, 24, 50);
+  const shadowZ = Math.min(-7, focus.z);
+  moon.target.position.z = shadowZ;
+  moon.position.z = shadowZ + 16;
+  scene.fog.color.copy(southFog).lerp(northFog, northernAir);
+  const desired = state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
+  zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
+  setProjection();
+}
+
+reset(campaign.read());
+resize();
+updateCamera(1);
+renderer.render(scene, camera);
+
+let lastFrame = performance.now();
+let worldClock = 0;
+let frameCount = 0;
+let recentFrame = 0;
+function frame(now) {
+  const raw = Math.max(0, (now - lastFrame) / 1000);
+  const dt = Math.min(raw, 0.14);
+  lastFrame = now;
+  recentFrame = recentFrame ? recentFrame * 0.94 + raw * 0.06 : raw;
+  frameCount += 1;
+  if (!freezeForCapture) {
+    const playing = state.screen === 'play';
+    const animating = playing || state.screen === 'death' || state.screen === 'win';
+    if (playing) {
+      const steps = Math.max(1, Math.ceil(dt / 0.035));
+      for (let index = 0; index < steps && state.screen === 'play'; index++) {
+        const slice = dt / steps;
+        const slow = hitstop > 0;
+        hitstop = Math.max(0, hitstop - slice);
+        step(slice * (slow ? 0.24 : 1));
+      }
+    }
+    if (state.screen === 'death') {
+      hero.update(dt, worldClock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: true, element: state.element, combo });
+    }
+    if (animating) worldClock += dt;
+    if (worldPhase !== state.phase) {
+      worldPhase = state.phase;
+      world.update(0, worldClock, state.phase, state);
+    }
+    world.update(animating ? dt : 0, worldClock, state.phase, state);
+    relayKeeper.object.visible = player.z < -20;
+    if (relayKeeper.object.visible) {
+      const nearRelay = player.distanceToSquared(relayKeeper.object.position) < 13;
+      relayKeeper.update(animating ? dt : 0, worldClock, nearRelay);
+    }
+    fx.landmark(activeLandmark(), worldClock, !!currentPrompt);
+    fx.update(animating ? dt : 0, worldClock);
+    updateCamera(dt);
+  }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+
+if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
+  window.__SNOWBOUND_QA__ = {
+    read: () => ({
+      phase: state.phase, screen: state.screen, prompt: state.prompt, health: state.health, spirit: state.spirit,
+      player: { x: player.x, z: player.z, heading: hero.object.rotation.y },
+      element: state.element, relic: state.relicUnlocked, lantern: state.lanternUsed,
+      chapter: state.chapter, checkpoint: state.checkpoint, saveStatus: state.saveStatus, echoes: [...state.echoes],
+      ending: state.ending, warning: state.warning, journal: state.journal.map((entry) => entry.title),
+      enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, stage: enemy.stage, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
+      drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+      frameCount, frameMs: Math.round(recentFrame * 1000), dpr: renderer.getPixelRatio(), graphics: graphicsName, softwareGraphics,
+      cooldowns: { skill: state.skillCooldown, dash: state.dashCooldown, relic: state.relicCooldown },
+      notice: state.notice, invulnerable,
+    }),
+    freeze: (frozen) => { freezeForCapture = frozen; },
+  };
+}
