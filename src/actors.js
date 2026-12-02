@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSaltKeeper, buildTideGuardian, buildTideSentinel } from './tide-actors.js';
 
 const sphere = new THREE.SphereGeometry(1, 12, 8);
 const stone = new THREE.IcosahedronGeometry(1, 0);
@@ -652,6 +653,8 @@ function buildWarden(object) {
   };
 }
 
+const tideKit = { pivot, model, sections, stone, beveledStone, sphere, thread, plate, cloth, painted, glow, ease };
+
 function disposeModel(object) {
   const materials = new Set();
   object.traverse((mesh) => {
@@ -664,11 +667,22 @@ function disposeModel(object) {
 
 export function createMonster(kind) {
   const object = new THREE.Group();
-  const names = { frost: '霜魈', ember: '烬魈', boss: '守印石傀', warden: '执灯人·裴照' };
+  const names = { frost: '霜魈', ember: '烬魈', boss: '守印石傀', warden: '执灯人·裴照', sentinel: '潮卫', tideboss: '听潮使·无晦' };
+  const tideBuilder = { sentinel: buildTideSentinel, tideboss: buildTideGuardian }[kind];
   object.name = names[kind];
-  const update = kind === 'warden' ? buildWarden(object) : kind === 'boss' ? buildGuardian(object) : buildBeast(object, kind === 'ember');
+  const update = tideBuilder ? tideBuilder(object, tideKit)
+    : kind === 'warden' ? buildWarden(object) : kind === 'boss' ? buildGuardian(object) : buildBeast(object, kind === 'ember');
   batch(object);
   update(1, 0, {});
+  return { object, update, dispose: () => disposeModel(object) };
+}
+
+export function createTideKeeper() {
+  const object = new THREE.Group();
+  object.name = '听潮驿·盐九';
+  const update = buildSaltKeeper(object, tideKit);
+  batch(object);
+  update(1, 0, false);
   return { object, update, dispose: () => disposeModel(object) };
 }
 

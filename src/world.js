@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createNorthPass, northGroundHeight } from './north-pass.js';
+import { createTidePass, tideGroundHeight } from './tide-pass.js';
 
 const TAU = Math.PI * 2;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -16,7 +17,7 @@ function groundHeight(x, z) {
   const rise = THREE.MathUtils.smoothstep(Math.abs(x), 3, 15);
   const base = -.16 + Math.sin(z * .72 + x * .34) * .045 + Math.sin(x * .83 - z * .48) * .042
     + rise * (.45 + .24 * Math.sin(z * .37 + x * .29) + .2 * Math.cos(x * .73 + z * .23));
-  return northGroundHeight(x, z, base);
+  return tideGroundHeight(x, z, northGroundHeight(x, z, base));
 }
 
 function textureFromCanvas(size, draw) {
@@ -981,11 +982,13 @@ export function createWorld(scene) {
   const mist = createLowMist(root, random);
   const snow = makeSnow(root, random);
   let gateOpen = 0;
+  let tide;
 
   function update(dt, time, phase, state) {
-    const farSide = phase === 'crossing' || phase === 'echoes' || phase === 'rift' || phase === 'warden' || phase === 'resolve' || phase === 'win';
+    const coastal = state?.chapter === 3 || phase.startsWith('tide-') || phase === 'complete';
+    const farSide = coastal || phase === 'crossing' || phase === 'echoes' || phase === 'rift' || phase === 'warden' || phase === 'resolve' || phase === 'win';
     snow.time.value = time;
-    snow.weight.value = farSide ? .67 : .91;
+    snow.weight.value = coastal ? .23 : farSide ? .67 : .91;
     const awake = phase === 'trial';
     const completed = farSide || phase === 'aftermath' || phase === 'boss' || phase === 'return';
     const wave = Math.sin(time * (awake ? 3.1 : 1.3));
@@ -1027,7 +1030,15 @@ export function createWorld(scene) {
     for (const { leaf, sign } of gate.doors) leaf.rotation.y = sign * 1.46 * gateOpen;
     gate.glow.material.opacity = (phase === 'return' || farSide) ? .32 + wave * .069 : .06;
     updateNorth(dt, time, phase, state);
-
+    if (coastal) {
+      tide ??= createTidePass(root, groundHeight, obstacles, glow, {
+        createBatches, makeRock, createRandom, textureFromCanvas, addStone, makeRoof, spiritGlow, groundGlow,
+      });
+      tide.coast.visible = true;
+      tide.update(dt, time, phase, state);
+    } else if (tide) {
+      tide.coast.visible = false;
+    }
   }
 
   return { root, obstacles, groundHeight, update };
