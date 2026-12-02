@@ -206,6 +206,7 @@ function reset(saved = null) {
   worldPhase = state.phase;
   world.update(0, clock, worldPhase, state);
   if (state.chapter === 3) prepareTideKeeper();
+  sound.setCoast(state.chapter === 3);
   sound.setPaused(state.screen !== 'play');
   refreshHud();
 }
@@ -481,7 +482,7 @@ function signalTide(point, text, color, kind) {
   if (kind === 'tide-discover') fx.burst(at.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, .7), color, 22, 2.2);
   else fx.relic(at, color);
   notify(text, 3.4);
-  sound.play('pass');
+  sound.play(kind === 'tide-discover' ? 'pass' : kind);
 }
 
 function startTideBoss() {
@@ -512,6 +513,8 @@ function traverseCoast(fromZ) {
   if (player.x < 4.5 || player.z >= tideChannelNear || player.z <= tideChannelFar || windHitCooldown > clock) return;
   if (state.tideGust < .76 || dash > 0) return;
   windHitCooldown = clock + 1.6;
+  fx.burst(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, .67), 0xbce3db, 19, 2.8, back);
+  sound.play('tide-gust');
   moveActor(player, .32, .82, .38);
   damageHero(8);
   notify('阵风将你推回 · 等风落或回去敲铃', 2.2);
@@ -926,7 +929,13 @@ function markEnemyStrike(enemy, position, delta) {
 }
 
 function strikeMark(enemy, point, radius, heavy) {
-  fx.enemyStrike(point, radius, enemy.color, heavy);
+  if (enemy.kind === 'tideboss' || enemy.kind === 'sentinel') {
+    const returning = enemy.pattern === 'undertow' && point === enemy.secondary.destination;
+    fx.tideWave(point, radius, returning);
+    sound.play(returning ? 'tide-return' : 'tide-hit');
+  } else {
+    fx.enemyStrike(point, radius, enemy.color, heavy);
+  }
   const touches = player.distanceTo(point) < radius + 0.21;
   if (!perfectSpent && isPerfectEvade(dashAge, dashOrigin, point, radius, touches)) {
     perfectSpent = true;
@@ -983,7 +992,7 @@ function updateEnemy(enemy, dt) {
       if (enemy.pattern !== 'undertow') enemy.secondary?.marker.hide();
       strikeMark(enemy, enemy.destination, enemy.zoneRadius, enemy.large);
       if (enemy.pattern === 'split') strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
-      sound.play(enemy.large ? 'slam' : 'claw');
+      if (enemy.kind !== 'tideboss' && enemy.kind !== 'sentinel') sound.play(enemy.large ? 'slam' : 'claw');
     }
   } else if (enemy.stage === 'strike') {
     enemy.t -= dt;
@@ -1000,7 +1009,6 @@ function updateEnemy(enemy, dt) {
       if (enemy.pattern === 'undertow') {
         enemy.secondary.marker.hide();
         strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
-        sound.play('wave', 'frost');
       }
       enemy.stage = 'recover';
       enemy.t = enemy.recover;
@@ -1032,7 +1040,8 @@ function updateEnemy(enemy, dt) {
   enemy.lifeBar.visible = !enemy.large && (enemy.hit > 0 || dist < 5.5);
   if (enemy.lifeBar.visible) fx.positionHealth(enemy.lifeBar, position, enemy.hp / enemy.maxHealth, enemy.kind === 'ember' ? 0xdb886e : 0x8bcee8);
   actor.update(dt, clock, {
-    moving: motion, attack: attackProgress, skill: 0, dash: 0, hit: enemy.hit / 0.27, dead: false,
+    moving: motion, attack: attackProgress, skill: enemy.kind === 'tideboss' && enemy.stage === 'windup' ? attackProgress : 0,
+    dash: 0, hit: enemy.hit / 0.27, dead: false,
     combo: enemy.chain, element: enemy.kind === 'ember' ? 'fire' : enemy.kind === 'warden' ? 'thunder' : 'frost',
   });
 }

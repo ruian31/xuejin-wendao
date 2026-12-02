@@ -2,6 +2,9 @@ export function createAudio() {
   let context;
   let master;
   let field;
+  let shore;
+  let mountain;
+  let coast = false;
   let ambience;
   let effectBus;
   let noise;
@@ -42,7 +45,23 @@ export function createAudio() {
     wind.type = 'lowpass';
     wind.frequency.value = 215;
     wind.Q.value = 0.86;
-    ambience.connect(wind).connect(field);
+    mountain = context.createGain();
+    mountain.gain.value = coast ? .32 : 1;
+    ambience.connect(wind).connect(mountain).connect(field);
+
+    shore = context.createGain();
+    shore.gain.value = coast ? .88 : 0;
+    const surf = context.createBiquadFilter();
+    surf.type = 'bandpass';
+    surf.frequency.value = 640;
+    surf.Q.value = .39;
+    ambience.connect(surf).connect(shore).connect(field);
+    const swell = context.createOscillator();
+    const variance = context.createGain();
+    swell.frequency.value = .135;
+    variance.gain.value = 155;
+    swell.connect(variance).connect(surf.frequency);
+    swell.start();
     const tremolo = context.createOscillator();
     const swing = context.createGain();
     tremolo.frequency.value = 0.29;
@@ -194,6 +213,32 @@ export function createAudio() {
         chime(587.3, .05, .43);
         sweep(820, 247, 0.73, .073);
         break;
+      case 'tide-drain':
+        sweep(1120, 178, .87, .16);
+        tone(101, .46, .11, { to: 61, type: 'triangle' });
+        break;
+      case 'tide-bell':
+        chime(352, .145);
+        chime(527, .067, .17);
+        chime(704, .037, .37);
+        break;
+      case 'tide-gust':
+        sweep(530, 2100, .48, .15);
+        break;
+      case 'tide-hit':
+      case 'tide-return': {
+        const backward = kind === 'tide-return';
+        sweep(backward ? 1620 : 675, backward ? 382 : 2960, .31, .165);
+        tone(backward ? 103 : 73, .43, .14, { to: 38, type: 'triangle' });
+        break;
+      }
+      case 'tide-foe':
+        chime(244, .095);
+        sweep(209, 1050, .65, .09, 'lowpass');
+        break;
+      case 'tide-mirror':
+        [349, 523, 698].forEach((note, index) => chime(note, .095 - index * .016, index * .19));
+        break;
       case 'victory':
         [293.7, 440, 587.3, 880].forEach((note, i) => chime(note, 0.13 - i * 0.016, i * 0.17));
         break;
@@ -211,6 +256,13 @@ export function createAudio() {
       muted = value;
       try { localStorage.setItem('xuejin-muted', String(value)); } catch {}
       if (context) master.gain.setTargetAtTime(value ? 0 : 0.43, context.currentTime, 0.045);
+    },
+    setCoast(value) {
+      coast = value;
+      if (context) {
+        mountain.gain.setTargetAtTime(value ? .32 : 1, context.currentTime, .22);
+        shore.gain.setTargetAtTime(value ? .88 : 0, context.currentTime, .22);
+      }
     },
     setPaused(value) {
       paused = value;

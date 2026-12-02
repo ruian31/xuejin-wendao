@@ -253,7 +253,7 @@ export function createEffects(scene, camera, game, { groundHeight } = {}) {
     landmarkGroup.visible = !!position;
     if (!position) return;
     landmarkGroup.position.copy(position);
-    landmarkGroup.position.y += 0.102;
+    landmarkGroup.position.y = (groundHeight?.(position.x, position.z) ?? position.y) + .102;
     const localScale = near ? 1.11 : 0.94;
     glyph.scale.setScalar(localScale * (0.53 + (Math.sin(time * 1.85) + 1) * 0.064));
     innerGlyph.scale.setScalar(localScale * 0.35);

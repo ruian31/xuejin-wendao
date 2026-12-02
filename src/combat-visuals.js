@@ -52,6 +52,29 @@ const strokeFragment = `
   }
 `;
 
+const tideFragment = `
+  varying vec2 coord;
+  uniform vec3 tint;
+  uniform float clock,head,alpha,mode;
+  ${proceduralNoise}
+  void main(){
+    vec2 p=coord*2.0-1.0;
+    float r=length(p);
+    if(r>1.0) discard;
+    float a=atan(p.y,p.x);
+    float drift=noise(p*14.0+vec2(clock*1.8,-clock*.63));
+    float chop=noise(p*63.0+clock*.93);
+    float edge=head + .024*sin(a*13.0+clock*11.0) + (drift-.5)*.054;
+    float roll=line(r-edge,.037+.02*mode);
+    float lace=line(r-edge+.093+(noise(p*24.0)-.5)*.074,.057);
+    float white=roll*.87*mix(.68,1.,chop)+lace*.39*smoothstep(.28,.72,drift);
+    float tail=exp(-pow((r-edge+.11)*6.8,2.0))*.39;
+    vec3 color=mix(tint,vec3(.82,1.,.95),clamp(white*.93,0.,1.));
+    gl_FragColor=vec4(color,(white+tail)*alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
 const radialFragment = `
   varying vec2 coord;
   uniform vec3 tint;
@@ -713,6 +736,27 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     }
   }
 
+  function tideWave(position, radius, returning = false) {
+    const sea = returning ? 0x3a90a5 : 0x69beb4;
+    const crest = new THREE.Mesh(floorQuad, visualMaterial(tideFragment, sea, { clock: 0, head: .12, alpha: 0, mode: returning ? 1 : 0 }));
+    crest.position.copy(atGround(position, .087));
+    crest.scale.setScalar(radius * 1.31);
+    crest.renderOrder = 4;
+    sceneAdd(crest, returning ? .71 : .77, (mesh, p, time) => {
+      const start = returning ? .78 : .11;
+      const end = returning ? .19 : .88;
+      styleStroke(mesh, time, mix(start, end, grow(p)), (1 - p) ** 1.3 * .88);
+    });
+    const rotation = random() * tau;
+    for (let arc = 0; arc < 5; arc++) {
+      const angle = rotation + arc * tau / 5;
+      const vector = new THREE.Vector3(Math.cos(angle), .05, Math.sin(angle));
+      const offset = atGround(position.clone().addScaledVector(vector, radius * (returning ? .76 : .48)), .32);
+      burst(offset, arc % 2 ? 0xa4ebde : 0xf0f6dd, returning ? 4 : 6, 2.3, vector, { variant: 'slash' });
+      if (!returning && arc % 2 === 0) bladeFlare(offset, sea, radius * .42, .59, .42, .04 + arc * .016, .64);
+    }
+  }
+
   function dash(position, direction, hex) {
     for (let i = 0; i < 4; i++) {
       burst(position.clone().addScaledVector(direction, i * .72).addScaledVector(upward, .28), hex, 8, 1.48, direction, { variant: 'slash' });
@@ -728,5 +772,5 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     else if (kind === 'thunder') thunder(position, direction, hex);
     else frost(position, direction, hex);
   }
-  return { slash, charge, dash, relic, impact, enemyStrike, elementAttack };
+  return { slash, charge, dash, relic, impact, enemyStrike, tideWave, elementAttack };
 }
