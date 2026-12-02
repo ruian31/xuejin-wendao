@@ -1,0 +1,592 @@
+{
+  "mobile": false,
+  "route": "west",
+  "states": {
+    "coastal-arrival": {
+      "time": 1.353,
+      "state": {
+        "phase": "tide-arrival",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0,
+          "z": -65,
+          "heading": 3.141592653589793
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": null,
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定"
+        ],
+        "enemies": [],
+        "drawCalls": 189,
+        "triangles": 209072,
+        "geometries": 236,
+        "textures": 15,
+        "frameCount": 32,
+        "frameMs": 102,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "",
+        "invulnerable": 0
+      }
+    },
+    "salt-charm": {
+      "time": 4.637,
+      "state": {
+        "phase": "tide-routes",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": -4.722352312221571,
+          "z": -69.85374614465994,
+          "heading": 0.821652031374185
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": null,
+        "tideLow": false,
+        "tideGust": 1,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符"
+        ],
+        "enemies": [],
+        "drawCalls": 194,
+        "triangles": 205544,
+        "geometries": 239,
+        "textures": 16,
+        "frameCount": 229,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "获得盐纹符 · 抵挡一次重击",
+        "invulnerable": 0
+      }
+    },
+    "west-causeway": {
+      "time": 10.598,
+      "state": {
+        "phase": "tide-routes",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": -7.042943241399863,
+          "z": -81.60493475961133,
+          "heading": 3.415402284528229
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": null,
+        "tideLow": true,
+        "tideGust": 1,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符"
+        ],
+        "enemies": [],
+        "drawCalls": 200,
+        "triangles": 193102,
+        "geometries": 250,
+        "textures": 16,
+        "frameCount": 586,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "西线引潮水道已露出",
+        "invulnerable": 0
+      }
+    },
+    "perfect": {
+      "time": 15.005,
+      "state": {
+        "phase": "tide-trial",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 2.4474605417904125,
+          "z": -90.86822937275747,
+          "heading": 1.1493771199070926
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": "west",
+        "tideLow": true,
+        "tideGust": 0.7295238095237617,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 1.5,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "sentinel",
+            "hp": 68,
+            "stage": "strike",
+            "timer": 0.18,
+            "x": -1.7725112153366878,
+            "z": -91.75784586246199
+          },
+          {
+            "kind": "sentinel",
+            "hp": 68,
+            "stage": "windup",
+            "timer": 0.5101000000000006,
+            "x": 1.7383540740336385,
+            "z": -92.73235469305021
+          }
+        ],
+        "drawCalls": 206,
+        "triangles": 144094,
+        "geometries": 300,
+        "textures": 17,
+        "frameCount": 850,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0.65,
+          "relic": 0
+        },
+        "notice": "完美闪避 · 接剑击可反击",
+        "invulnerable": 0.14000000000000007
+      }
+    },
+    "tide-counter": {
+      "time": 15.171,
+      "state": {
+        "phase": "tide-trial",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 3.5028285352372213,
+          "z": -90.67620399789001,
+          "heading": 3.443097112421115
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": "west",
+        "tideLow": true,
+        "tideGust": 0.8762209523809037,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "sentinel",
+            "hp": 26,
+            "stage": "strike",
+            "timer": 0.04659999999999853,
+            "x": -1.3003331873752757,
+            "z": -91.73072210062418
+          },
+          {
+            "kind": "sentinel",
+            "hp": 26,
+            "stage": "recover",
+            "timer": 0.27,
+            "x": 1.510650237584173,
+            "z": -92.99815718150018
+          }
+        ],
+        "drawCalls": 218,
+        "triangles": 149608,
+        "geometries": 304,
+        "textures": 17,
+        "frameCount": 860,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0.12596799999999958,
+          "relic": 0
+        },
+        "notice": "完美闪避 · 接剑击可反击",
+        "invulnerable": 0
+      }
+    },
+    "tide-warden": {
+      "time": 19.597,
+      "state": {
+        "phase": "tide-warden",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0.3001266856682136,
+          "z": -95.92488305704617,
+          "heading": 3.039436058144084
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": "west",
+        "tideLow": true,
+        "tideGust": 0.40314285714285397,
+        "tideWard": true,
+        "warning": "潮声两落 · 留意第二圈",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 310,
+            "stage": "windup",
+            "timer": 1.1033000000000002,
+            "x": 0,
+            "z": -99.4
+          }
+        ],
+        "drawCalls": 167,
+        "triangles": 141376,
+        "geometries": 192,
+        "textures": 11,
+        "frameCount": 160,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "",
+        "invulnerable": 0
+      }
+    },
+    "tide-bell-and-thunder": {
+      "time": 20.42,
+      "state": {
+        "phase": "tide-warden",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 79.23399679999996,
+        "player": {
+          "x": 0.30012668566996814,
+          "z": -95.9248830570606,
+          "heading": 3.2051464915100265
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": "west",
+        "tideLow": true,
+        "tideGust": 1,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 201,
+            "stage": "recover",
+            "timer": 0.7,
+            "x": -0.031836349220316196,
+            "z": -99.76862778906144
+          }
+        ],
+        "drawCalls": 196,
+        "triangles": 147952,
+        "geometries": 202,
+        "textures": 11,
+        "frameCount": 209,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 2.0172920000000003,
+          "dash": 0,
+          "relic": 9.596683999999993
+        },
+        "notice": "镇魂铃打断了敌人的蓄势",
+        "invulnerable": 0
+      }
+    },
+    "conclusion": {
+      "time": 32.955,
+      "state": {
+        "phase": "complete",
+        "screen": "win",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0.23239961955579172,
+          "z": -100.15803597410367,
+          "heading": -16.038590177114965
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": true,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "rest",
+        "route": "west",
+        "tideLow": true,
+        "tideGust": 0.03371182795706952,
+        "tideWard": true,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "祭坛上的刻痕",
+          "许青砚的镇魂铃",
+          "听雪灯下的信",
+          "守印石傀的记忆",
+          "阿芒的灯",
+          "雪地里的旧行记",
+          "鸣霜碑 · 三十七个名字",
+          "回雷盘 · 南归的路",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "盐九哥哥的信",
+          "盐九的盐纹符",
+          "听潮洞门的刻度",
+          "听潮使的承诺",
+          "澄潮镜中的传音"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 0,
+            "stage": "dead",
+            "timer": 0.7,
+            "x": -0.13857287738680552,
+            "z": -99.81783014054956
+          }
+        ],
+        "drawCalls": 159,
+        "triangles": 136724,
+        "geometries": 196,
+        "textures": 11,
+        "frameCount": 961,
+        "frameMs": 17,
+        "dpr": 1,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 8.284092000000024
+        },
+        "notice": "澄潮镜复明",
+        "invulnerable": 0
+      }
+    }
+  },
+  "errors": []
+}

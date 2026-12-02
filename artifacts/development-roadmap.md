@@ -20,3 +20,5 @@
 - 阶段 2 已验证键盘完美闪避、42 点行云印反击，以及刷新保留镇岳印和摇铃护身。见 [阶段 2 记录](evidence/campaign/stage-two.json)。
 
 - 阶段 3 已接通两条路线、旧结局续进、漂流信、盐纹符、潮卫和听潮使。西线退潮后实际过河入观，东线以触控完成首领战、结尾及刷新恢复。见 [西线记录](evidence/campaign/stage-three-west.json) 与 [东线记录](evidence/campaign/stage-three-east.json)。
+
+- 阶段 4 已完成潮浪、回潮和阵风的预警与反馈，并分块裁剪三章地形。桌面从新档打通三章，竖屏触控东线通关，首领阵亡后从听潮洞门续玩。见 [三章扩展验收](expansion-evidence.md)。

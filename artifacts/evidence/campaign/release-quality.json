@@ -1,0 +1,229 @@
+{
+  "url": "http://127.0.0.1:5234/",
+  "milestones": {
+    "court_death": {
+      "phase": "tide-warden",
+      "screen": "death",
+      "prompt": "",
+      "health": 0,
+      "spirit": 100,
+      "player": {
+        "x": -0.15145099840199513,
+        "z": -94.04918676590421,
+        "heading": 3.5052277327258525
+      },
+      "element": "frost",
+      "relic": true,
+      "lantern": false,
+      "chapter": 3,
+      "checkpoint": true,
+      "saveStatus": "saved",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": "rest",
+      "route": "west",
+      "tideLow": true,
+      "tideGust": 0,
+      "tideWard": false,
+      "warning": "回潮将至 · 避开第二个光圈",
+      "training": "guard",
+      "counterReady": 0,
+      "guardReady": 0,
+      "journal": [
+        "许青砚的镇魂铃"
+      ],
+      "enemies": [
+        {
+          "kind": "tideboss",
+          "hp": 310,
+          "stage": "strike",
+          "timer": 0.57,
+          "x": -0.007150825742185556,
+          "z": -99.35409246052984
+        }
+      ],
+      "drawCalls": 180,
+      "triangles": 143782,
+      "geometries": 192,
+      "textures": 11,
+      "frameCount": 1049,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "",
+      "invulnerable": 0.51
+    },
+    "court_retry": {
+      "phase": "tide-trial",
+      "screen": "play",
+      "prompt": "",
+      "health": 100,
+      "spirit": 100,
+      "player": {
+        "x": 0,
+        "z": -92.2,
+        "heading": 3.141592653589793
+      },
+      "element": "frost",
+      "relic": true,
+      "lantern": false,
+      "chapter": 3,
+      "checkpoint": true,
+      "saveStatus": "saved",
+      "echoes": [
+        false,
+        false
+      ],
+      "ending": "rest",
+      "route": "west",
+      "tideLow": true,
+      "tideGust": 0,
+      "tideWard": false,
+      "warning": "",
+      "training": "guard",
+      "counterReady": 0,
+      "guardReady": 0,
+      "journal": [
+        "许青砚的镇魂铃"
+      ],
+      "enemies": [],
+      "drawCalls": 180,
+      "triangles": 143782,
+      "geometries": 155,
+      "textures": 11,
+      "frameCount": 1053,
+      "frameMs": 17,
+      "dpr": 1,
+      "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+      "softwareGraphics": false,
+      "cooldowns": {
+        "skill": 0,
+        "dash": 0,
+        "relic": 0
+      },
+      "notice": "",
+      "invulnerable": 0
+    }
+  },
+  "screenshots": [
+    "tide-impact"
+  ],
+  "errors": [],
+  "requests": [],
+  "baseline": {
+    "phase": "tide-trial",
+    "screen": "play",
+    "prompt": "",
+    "health": 100,
+    "spirit": 100,
+    "player": {
+      "x": 0,
+      "z": -92.2,
+      "heading": 3.141592653589793
+    },
+    "element": "frost",
+    "relic": true,
+    "lantern": false,
+    "chapter": 3,
+    "checkpoint": true,
+    "saveStatus": "saved",
+    "echoes": [
+      false,
+      false
+    ],
+    "ending": "rest",
+    "route": "west",
+    "tideLow": true,
+    "tideGust": 0,
+    "tideWard": false,
+    "warning": "",
+    "training": "guard",
+    "counterReady": 0,
+    "guardReady": 0,
+    "journal": [
+      "许青砚的镇魂铃"
+    ],
+    "enemies": [],
+    "drawCalls": 139,
+    "triangles": 175262,
+    "geometries": 140,
+    "textures": 11,
+    "frameCount": 119,
+    "frameMs": 17,
+    "dpr": 1,
+    "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+    "softwareGraphics": false,
+    "cooldowns": {
+      "skill": 0,
+      "dash": 0,
+      "relic": 0
+    },
+    "notice": "",
+    "invulnerable": 0
+  },
+  "optimized": {
+    "phase": "tide-trial",
+    "screen": "play",
+    "prompt": "",
+    "health": 100,
+    "spirit": 100,
+    "player": {
+      "x": 0,
+      "z": -92.2,
+      "heading": 3.141592653589793
+    },
+    "element": "frost",
+    "relic": true,
+    "lantern": false,
+    "chapter": 3,
+    "checkpoint": true,
+    "saveStatus": "saved",
+    "echoes": [
+      false,
+      false
+    ],
+    "ending": "rest",
+    "route": "west",
+    "tideLow": true,
+    "tideGust": 0,
+    "tideWard": false,
+    "warning": "",
+    "training": "guard",
+    "counterReady": 0,
+    "guardReady": 0,
+    "journal": [
+      "许青砚的镇魂铃"
+    ],
+    "enemies": [],
+    "drawCalls": 147,
+    "triangles": 138022,
+    "geometries": 148,
+    "textures": 11,
+    "frameCount": 119,
+    "frameMs": 17,
+    "dpr": 1,
+    "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+    "softwareGraphics": false,
+    "cooldowns": {
+      "skill": 0,
+      "dash": 0,
+      "relic": 0
+    },
+    "notice": "",
+    "invulnerable": 0
+  },
+  "audio": {
+    "state": "running",
+    "filters": 5,
+    "oscillators": 23
+  },
+  "result": "PASS"
+}

@@ -1,0 +1,522 @@
+{
+  "mobile": true,
+  "route": "east",
+  "states": {
+    "coastal-arrival": {
+      "time": 2.642,
+      "state": {
+        "phase": "tide-arrival",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0,
+          "z": -65,
+          "heading": 3.141592653589793
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": null,
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定"
+        ],
+        "enemies": [],
+        "drawCalls": 156,
+        "triangles": 197584,
+        "geometries": 222,
+        "textures": 12,
+        "frameCount": 34,
+        "frameMs": 95,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "",
+        "invulnerable": 0
+      }
+    },
+    "wind-bell": {
+      "time": 5.782,
+      "state": {
+        "phase": "tide-routes",
+        "screen": "play",
+        "prompt": "敲响止风铃",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 6.474900190609539,
+          "z": -75.60299745811419,
+          "heading": 2.575816753972315
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": null,
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路"
+        ],
+        "enemies": [],
+        "drawCalls": 138,
+        "triangles": 172464,
+        "geometries": 232,
+        "textures": 15,
+        "frameCount": 216,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "东线阵风暂歇 · 现在过桥",
+        "invulnerable": 0
+      }
+    },
+    "east-bridge": {
+      "time": 7.744,
+      "state": {
+        "phase": "tide-routes",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 6.989196977600634,
+          "z": -81.75613107172282,
+          "heading": 3.0955932545225906
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": null,
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路"
+        ],
+        "enemies": [],
+        "drawCalls": 131,
+        "triangles": 154236,
+        "geometries": 242,
+        "textures": 15,
+        "frameCount": 329,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "东线阵风暂歇 · 现在过桥",
+        "invulnerable": 0
+      }
+    },
+    "perfect": {
+      "time": 12.022,
+      "state": {
+        "phase": "tide-trial",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": -0.0793194800299692,
+          "z": -94.05807705676429,
+          "heading": 3.197372386444886
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": "east",
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 1.5,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "sentinel",
+            "hp": 68,
+            "stage": "strike",
+            "timer": 0.18,
+            "x": -1.8084153030007515,
+            "z": -91.79399767597651
+          },
+          {
+            "kind": "sentinel",
+            "hp": 68,
+            "stage": "windup",
+            "timer": 0.5266000000000004,
+            "x": 1.6575338804156794,
+            "z": -92.76621797851597
+          }
+        ],
+        "drawCalls": 185,
+        "triangles": 136754,
+        "geometries": 293,
+        "textures": 16,
+        "frameCount": 580,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0.6666000000000003,
+          "relic": 0
+        },
+        "notice": "完美闪避 · 接剑击可反击",
+        "invulnerable": 0.15660000000000038
+      }
+    },
+    "tide-counter": {
+      "time": 12.193,
+      "state": {
+        "phase": "tide-trial",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": -0.160650092751321,
+          "z": -95.5146319908233,
+          "heading": 0.987268979695378
+        },
+        "element": "frost",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": "east",
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "sentinel",
+            "hp": 26,
+            "stage": "strike",
+            "timer": 0.03010000000000035,
+            "x": -0.9581623372736482,
+            "z": -91.34836621959028
+          },
+          {
+            "kind": "sentinel",
+            "hp": 26,
+            "stage": "recover",
+            "timer": 0.27,
+            "x": 1.8510495253245207,
+            "z": -92.47458174075476
+          }
+        ],
+        "drawCalls": 191,
+        "triangles": 139712,
+        "geometries": 297,
+        "textures": 16,
+        "frameCount": 591,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0.1260159999999999,
+          "relic": 0
+        },
+        "notice": "完美闪避 · 接剑击可反击",
+        "invulnerable": 0
+      }
+    },
+    "tide-warden": {
+      "time": 17.075,
+      "state": {
+        "phase": "tide-warden",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0.3435725759405957,
+          "z": -96.17090472716828,
+          "heading": 3.1198235548001225
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": "east",
+        "tideLow": false,
+        "tideGust": 0.49838095238094926,
+        "tideWard": false,
+        "warning": "潮声两落 · 留意第二圈",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 310,
+            "stage": "windup",
+            "timer": 1.1532999999999995,
+            "x": 0,
+            "z": -99.4
+          }
+        ],
+        "drawCalls": 153,
+        "triangles": 134130,
+        "geometries": 186,
+        "textures": 9,
+        "frameCount": 166,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 0
+        },
+        "notice": "",
+        "invulnerable": 0
+      }
+    },
+    "tide-bell-and-thunder": {
+      "time": 17.763,
+      "state": {
+        "phase": "tide-warden",
+        "screen": "play",
+        "prompt": "",
+        "health": 100,
+        "spirit": 79.31640319999995,
+        "player": {
+          "x": 0.34357257594313373,
+          "z": -96.17090472729019,
+          "heading": 3.232260556021364
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": "east",
+        "tideLow": false,
+        "tideGust": 1,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "听潮洞门的刻度"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 201,
+            "stage": "recover",
+            "timer": 0.7,
+            "x": -0.03914667649432607,
+            "z": -99.76792327694704
+          }
+        ],
+        "drawCalls": 182,
+        "triangles": 140706,
+        "geometries": 196,
+        "textures": 9,
+        "frameCount": 201,
+        "frameMs": 18,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 2.008708000000001,
+          "dash": 0,
+          "relic": 9.600691999999993
+        },
+        "notice": "镇魂铃打断了敌人的蓄势",
+        "invulnerable": 0
+      }
+    },
+    "conclusion": {
+      "time": 30.784,
+      "state": {
+        "phase": "complete",
+        "screen": "win",
+        "prompt": "",
+        "health": 100,
+        "spirit": 100,
+        "player": {
+          "x": 0.3091893618742363,
+          "z": -100.29854392311354,
+          "heading": -3.096010114033442
+        },
+        "element": "thunder",
+        "relic": true,
+        "lantern": false,
+        "chapter": 3,
+        "checkpoint": true,
+        "saveStatus": "saved",
+        "echoes": [
+          false,
+          false
+        ],
+        "ending": "carry",
+        "route": "east",
+        "tideLow": false,
+        "tideGust": 0,
+        "tideWard": false,
+        "warning": "",
+        "training": "flow",
+        "counterReady": 0,
+        "guardReady": 0,
+        "journal": [
+          "许青砚的镇魂铃",
+          "封雪台 · 原来的约定",
+          "潮生观的分路",
+          "听潮洞门的刻度",
+          "听潮使的承诺",
+          "澄潮镜中的传音"
+        ],
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 0,
+            "stage": "dead",
+            "timer": 0.7,
+            "x": -0.12780036550462576,
+            "z": -98.99476078094038
+          }
+        ],
+        "drawCalls": 152,
+        "triangles": 132584,
+        "geometries": 189,
+        "textures": 9,
+        "frameCount": 976,
+        "frameMs": 17,
+        "dpr": 1.22,
+        "graphics": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)",
+        "softwareGraphics": false,
+        "cooldowns": {
+          "skill": 0,
+          "dash": 0,
+          "relic": 8.134016000000027
+        },
+        "notice": "澄潮镜复明",
+        "invulnerable": 0
+      }
+    }
+  },
+  "errors": []
+}

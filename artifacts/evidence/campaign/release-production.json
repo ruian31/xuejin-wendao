@@ -1,0 +1,32 @@
+{
+  "url": "http://127.0.0.1:5218/",
+  "errors": [],
+  "externalRequests": [],
+  "hits": [
+    "59 克制",
+    "17",
+    "17",
+    "−13",
+    "17",
+    "−13",
+    "21",
+    "−13",
+    "21",
+    "21",
+    "32"
+  ],
+  "production": {
+    "title": "雪烬问道 · 寒灯引",
+    "qaExposed": false,
+    "buffer": [
+      1280,
+      800
+    ],
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4050 Laptop GPU/PCIe/SSE2, OpenGL ES 3.2)"
+  },
+  "audio": {
+    "state": "running",
+    "oscillators": 27
+  },
+  "result": "PASS"
+}
