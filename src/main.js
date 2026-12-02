@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { createHero, createMonster, createRelayKeeper } from './actors.js';
+import { createHero, createMonster, createRelayKeeper, createTideKeeper } from './actors.js';
 import { createHud } from './hud.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './sound.js';
 import { createCampaign } from './campaign.js';
 import { combatRules, isPerfectEvade, isTraining } from './combat-rules.js';
+import { constrainTideChannel, createTideStory, secondEndingLine, thirdEndingLine, tideChannelFar, tideChannelNear, tideGustAt, tideLandmarks, zoneAtCoast } from './tide-story.js';
 import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story.js';
 
 const game = document.querySelector('#game');
@@ -60,6 +61,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x182b46);
 const southFog = new THREE.Color(0x1d2f48);
 const northFog = new THREE.Color(0x24324b);
+const tideFog = new THREE.Color(0x173943);
 scene.fog = new THREE.FogExp2(southFog, 0.017);
 scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
 const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
@@ -99,6 +101,7 @@ relayKeeper.object.rotation.y = -0.65;
 relayKeeper.object.visible = false;
 scene.add(relayKeeper.object);
 world.obstacles.push({ x: relayKeeper.object.position.x, z: relayKeeper.object.position.z, r: .31 });
+let tideKeeper;
 const heading = north.clone();
 const velocity = new THREE.Vector3();
 const enemies = [];
@@ -136,6 +139,13 @@ let lastHudAt = -1;
 let boss;
 let currentPrompt;
 let worldPhase;
+let windQuietUntil = 0;
+let windHitCooldown = 0;
+const tide = createTideStory(state, {
+  speak, converse, remember, signal: signalTide, spawn: addEnemy,
+  startBoss: startTideBoss, finish: finishTide, restore: restorePlayer,
+  quenchWind: () => { windQuietUntil = clock + 14; state.tideGust = 0; },
+});
 const hud = createHud(document.querySelector('#hud'), handleAction);
 
 function reset(saved = null) {
@@ -152,11 +162,13 @@ function reset(saved = null) {
   Object.assign(state, {
     health: maximumHealth, maxHealth: maximumHealth, spirit: maximumSpirit, maxSpirit: maximumSpirit,
     element: 'frost', relicUnlocked: fromCheckpoint, relicReady: fromCheckpoint, skillCooldown: 0, dashCooldown: 0,
-    relicCooldown: 0, phase: saved?.phase ?? 'approach', screen: 'play', dialogue: null, notice: '', boss: null,
+    relicCooldown: 0, phase: saved?.phase ?? 'approach', screen: saved?.screen ?? 'play', dialogue: null, notice: '', boss: null,
     muted: sound.muted, lanternUsed: saved?.journal.includes(clues.lantern) ?? false,
     objective: '', objectiveDetail: '', zone: '寒灯山道', chapter: saved?.chapter ?? 1,
     checkpoint: fromCheckpoint, checkpointName: saved?.name ?? '', saveStatus: campaign.status, journal: saved?.journal ?? [], echoes: [false, false],
-    ending: null, warning: '', riftActive: false, counterReady: 0, guardReady: 0,
+    ending: saved?.ending ?? null, warning: '', riftActive: false, counterReady: 0, guardReady: 0,
+    route: saved?.route ?? null, tideLow: saved?.tideLow ?? false, tideLetter: saved?.tideLetter ?? false,
+    tideReward: saved?.tideReward ?? false, tideWard: saved?.tideWard ?? false, tideGust: 0,
     training: saved?.training ?? null, trainingAvailable: fromCheckpoint,
   });
   const x = saved?.x ?? -0.6;
@@ -178,11 +190,23 @@ function reset(saved = null) {
   perfectSpent = true;
   relicEffect = queuedAttack = queuedCounter = false;
   lastHint = -100;
-  if (fromCheckpoint) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
+  windQuietUntil = clock + 1;
+  windHitCooldown = 0;
+  if (state.phase === 'complete') speak('曲终', thirdEndingLine(state.ending), 13);
+  else if (state.screen === 'chapter-end') speak('尾声', secondEndingLine(state.ending), 12);
+  else if (state.chapter === 3) {
+    const line = saved.id === 'court' ? '潮声还在前方。再进潮生庭，这次我会听清两道落点。'
+      : state.ending === 'rest' ? '旧灯留在山里，我仍看得见北路。海声里混着师父的剑鸣。'
+      : '把阿芒给我的旧灯抬高些。海对岸有座观，灯火指着那里。';
+    speak('无名剑修', line, 8);
+  }
+  else if (fromCheckpoint) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
   else speak('无名剑修', '师父许青砚的传音断在寒灯山。他只来得及说「先念他们的名字」。', 8.5);
   updateGoal();
   worldPhase = state.phase;
   world.update(0, clock, worldPhase, state);
+  if (state.chapter === 3) prepareTideKeeper();
+  sound.setPaused(state.screen !== 'play');
   refreshHud();
 }
 
@@ -230,12 +254,15 @@ function updateGoal() {
     boss: ['击败守印石傀', '留意地面预警，以雷克石，摇铃可断其蓄势。'],
     return: ['开启山门', '向北经过石傀倒下的位置，调查山门。'],
   };
-  [state.objective, state.objectiveDetail] = objectives[state.phase] ?? northernObjective(state.phase, state.echoes, remaining);
+  [state.objective, state.objectiveDetail] = state.chapter === 3
+    ? tide.objective(remaining)
+    : objectives[state.phase] ?? northernObjective(state.phase, state.echoes, remaining);
   state.enemiesLeft = remaining;
   lastHudAt = -1;
 }
 
 function activeLandmark() {
+  if (state.chapter === 3) return tide.landmark(player);
   if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
   if (state.phase === 'aftermath') return circle;
   if (state.phase === 'return') return gate;
@@ -250,6 +277,7 @@ function activeLandmark() {
 
 function promptAtPlayer() {
   if (state.screen !== 'play') return null;
+  if (state.chapter === 3) return tide.prompt(player);
   if (state.phase === 'approach' && player.distanceTo(shrine) < 4.25) return { id: 'shrine', text: '调查镇妖祭坛' };
   if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
   if (!state.lanternUsed && ['aftermath', 'return'].includes(state.phase) && player.distanceTo(lantern) < 2.55) return { id: 'lantern', text: '点亮听雪灯' };
@@ -286,6 +314,11 @@ function interact() {
   }
 
   sound.play('interact');
+  if (state.chapter === 3) {
+    tide.interact(nearby.id);
+    updateGoal();
+    return;
+  }
   switch (nearby.id) {
     case 'shrine':
       state.phase = 'trial';
@@ -330,10 +363,7 @@ function interact() {
     case 'gate':
       state.phase = 'crossing';
       state.chapter = 2;
-      const saved = campaign.reach('gate', state.journal, state.training);
-      state.checkpoint = true;
-      state.checkpointName = saved.name;
-      state.saveStatus = campaign.status;
+      saveCheckpoint('gate');
       state.health = maximumHealth;
       state.spirit = maximumSpirit;
       state.relicCooldown = 0;
@@ -410,31 +440,95 @@ function activateEcho(id) {
   notify('两份回声齐备 · 有妖物循声而来', 3.5);
 }
 
+function saveCheckpoint(id) {
+  const { ending, route, tideLow, tideLetter, tideReward, tideWard } = state;
+  const saved = campaign.reach(id, state.journal, state.training, { ending, route, tideLow, tideLetter, tideReward, tideWard });
+  state.checkpoint = true;
+  state.checkpointName = saved.name;
+  state.saveStatus = campaign.status;
+  return saved;
+}
+
 function resolveEnding(choice) {
   state.ending = choice;
   state.phase = 'win';
-  state.screen = 'win';
-  sound.setPaused(true);
   const lamp = finalLamps.find((item) => item.id === choice);
   fx.relic(lamp.point, choice === 'rest' ? 0xf8d9a0 : 0xadcfff);
-  speak('尾声', choice === 'rest'
-    ? '灯留在封雪台。那夜阿芒家的门响了三声，她盛了一碗粥。北行的石阶上，师父留着一道剑痕。'
-    : '阿芒把旧灯递给你。裴照守着写完的名册。风雪之外，灯火照见了师父未走完的路。', 12);
+  speak('尾声', secondEndingLine(choice), 12);
+  saveCheckpoint('epilogue');
+  setScreen('chapter-end');
   sound.play('victory');
-  keys.clear();
-  touch.set(0, 0);
+}
+
+function prepareTideKeeper() {
+  if (tideKeeper) return;
+  tideKeeper = createTideKeeper();
+  const { x, z } = tideLandmarks.keeper;
+  tideKeeper.object.position.set(x, world.groundHeight(x, z), z);
+  tideKeeper.object.rotation.y = .46;
+  scene.add(tideKeeper.object);
+  world.obstacles.push({ x, z, r: .32 });
+}
+
+function restorePlayer() {
+  state.health = maximumHealth;
+  state.spirit = maximumSpirit;
+}
+
+function signalTide(point, text, color, kind) {
+  const at = point.clone();
+  at.y = world.groundHeight(at.x, at.z);
+  if (kind === 'tide-discover') fx.burst(at.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, .7), color, 22, 2.2);
+  else fx.relic(at, color);
+  notify(text, 3.4);
+  sound.play('pass');
+}
+
+function startTideBoss() {
+  boss = addEnemy('tideboss', 0, -99.4, 1.05);
+  state.relicCooldown = 0;
+  speak('听潮使·无晦', '两个人在雪里点过灯。一位替过路人，另一位等你来。先听我的两道潮声。', 9);
+  signalTide(tideLandmarks.court, '听潮使现身', 0x96e6d8, 'tide-foe');
+  trauma = .56;
+}
+
+function finishTide() {
+  state.phase = 'complete';
+  speak('曲终', thirdEndingLine(state.ending), 13);
+  saveCheckpoint('complete');
+  signalTide(tideLandmarks.mirror, '澄潮镜复明', 0xade8d8, 'tide-mirror');
+  setScreen('win');
+  sound.play('victory');
+}
+
+function traverseCoast(fromZ) {
+  if (state.chapter !== 3) return;
+  state.tideGust = tideGustAt(clock, windQuietUntil);
+  if (state.phase === 'tide-routes' && !state.route && fromZ >= tideChannelFar && player.z < tideChannelFar) {
+    state.route = player.x < 0 ? 'west' : 'east';
+    notify(state.route === 'west' ? '已走过西线引潮水道' : '已走过东线风铃栈道', 2.6);
+    updateGoal();
+  }
+  if (player.x < 4.5 || player.z >= tideChannelNear || player.z <= tideChannelFar || windHitCooldown > clock) return;
+  if (state.tideGust < .76 || dash > 0) return;
+  windHitCooldown = clock + 1.6;
+  moveActor(player, .32, .82, .38);
+  damageHero(8);
+  notify('阵风将你推回 · 等风落或回去敲铃', 2.2);
 }
 
 const enemyStats = {
   frost: { hp: 50, speed: 3.15, radius: 0.55, range: 2.10, windup: 0.62, recover: 0.86, damage: 12, color: 0x79d3ff },
   ember: { hp: 54, speed: 3.45, radius: 0.59, range: 2.13, windup: 0.54, recover: 0.82, damage: 13, color: 0xff9467 },
-  boss: { hp: 238, speed: 2.40, radius: 1.04, range: 3.50, windup: 0.98, recover: 1.08, damage: 23, color: 0xb290ff },
-  warden: { hp: 294, speed: 3.05, radius: 0.92, range: 4.60, windup: 1.03, recover: 0.98, damage: 25, color: 0xc2a2ff },
+  boss: { hp: 238, speed: 2.40, radius: 1.04, range: 3.50, windup: 0.98, recover: 1.08, damage: 23, color: 0xb290ff, large: true },
+  warden: { hp: 294, speed: 3.05, radius: 0.92, range: 4.60, windup: 1.03, recover: 0.98, damage: 25, color: 0xc2a2ff, large: true },
+  sentinel: { hp: 68, speed: 3.25, radius: .72, range: 2.72, windup: .81, recover: .85, damage: 16, color: 0x7cd6cd },
+  tideboss: { hp: 310, speed: 2.76, radius: .94, range: 4.95, windup: 1.17, recover: 1.16, damage: 23, color: 0x97e5db, large: true },
 };
 
 function addEnemy(kind, x, z, delay) {
   const stats = enemyStats[kind];
-  const large = kind === 'boss' || kind === 'warden';
+  const large = Boolean(stats.large);
   const actor = createMonster(kind);
   const shadow = fx.contactShadow(stats.radius * 1.45);
   actor.object.position.set(x, world.groundHeight(x, z), z);
@@ -447,7 +541,9 @@ function addEnemy(kind, x, z, delay) {
     stage: 'idle', t: 0, stun: 0, deadFor: 0, chain: 0, chilled: 0,
     destination: new THREE.Vector3(), direction: new THREE.Vector3(), pattern: 'mark',
     marker: fx.telegraph(stats.color), lifeBar: fx.healthBar(large),
-    secondary: kind === 'warden' ? { destination: new THREE.Vector3(), marker: fx.telegraph(0xe88e8c), radius: 1.65 } : null,
+    secondary: kind === 'warden' || kind === 'tideboss'
+      ? { destination: new THREE.Vector3(), marker: fx.telegraph(0xe88e8c), radius: kind === 'tideboss' ? 2.05 : 1.65 }
+      : null,
   };
   actor.object.visible = delay === 0;
   enemies.push(enemy);
@@ -476,7 +572,8 @@ function moveActor(position, x, z, radius) {
   }
   position.x = clamp(position.x, -13.5, 13.5);
   let northLimit = -25.1;
-  if (state.chapter === 2) northLimit = -62;
+  if (state.chapter === 3) northLimit = -108;
+  else if (state.chapter === 2) northLimit = -62;
   else if (state.phase === 'approach' || state.phase === 'trial') northLimit = -11.2;
   else if (state.phase === 'aftermath') northLimit = -21;
   position.z = clamp(position.z, northLimit, 13);
@@ -487,6 +584,12 @@ function moveActor(position, x, z, radius) {
       else if (fromZ <= -43.05) position.z = -43.05;
       else position.x = clamp(position.x, -lane, lane);
     }
+  }
+  if (state.chapter === 3 && position.z < -71) {
+    position.x = clamp(position.x, -11.2, 11.2);
+    constrainTideChannel(position, fromZ, radius, state.tideLow);
+    if (position === player && state.phase === 'tide-arrival') position.z = Math.max(position.z, -76);
+    if (position === player && state.phase === 'tide-routes') position.z = Math.max(position.z, -91.0);
   }
   position.y = world.groundHeight(position.x, position.z);
 }
@@ -599,6 +702,9 @@ function ringRelic() {
 function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制') {
   if (enemy.hp <= 0) return;
   const position = enemy.actor.object.position;
+  if (enemy.kind === 'sentinel' && ['idle', 'walk'].includes(enemy.stage) && reaction !== '反击') {
+    amount = Math.ceil(amount * .64);
+  }
   enemy.hp = Math.max(0, enemy.hp - amount);
   enemy.hit = 0.27;
   if (!enemy.large) {
@@ -626,7 +732,14 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   hideMarks(enemy);
   enemy.lifeBar.visible = false;
   fx.burst(position.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 0.8), enemy.color, enemy.large ? 75 : 26, enemy.large ? 5 : 2.9);
-  if (enemy.kind === 'warden') {
+  if (enemy.kind === 'tideboss') {
+    state.phase = 'tide-ending';
+    restorePlayer();
+    remember('tideGuardian');
+    speak('听潮使·无晦', '许先生让我把这句话留到潮退。镜子等一个能走出风雪、也听得见别人名字的人。', 10);
+    signalTide(tideLandmarks.court, '潮声平息 · 去照见澄潮镜', 0xb1e2dc, 'tide-foe');
+    trauma = .64;
+  } else if (enemy.kind === 'warden') {
     state.phase = 'resolve';
     state.health = maximumHealth;
     remember('warden');
@@ -646,6 +759,9 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
     state.phase = 'aftermath';
     speak('祭坛残响', '有铃自雪下响起。那是你师父留下的镇魂铃。', 6);
     notify('祭坛已净化', 3.6);
+  } else if (state.phase === 'tide-trial' && enemies.every((item) => item.hp <= 0)) {
+    saveCheckpoint('court');
+    notify('潮卫已退 · 已保存至听潮洞门', 3.5);
   } else if (state.phase === 'rift' && enemies.every((item) => item.hp <= 0)) {
     state.riftActive = false;
     notify('回声稳住了 · 登上封雪台', 3.5);
@@ -655,6 +771,13 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
 
 function damageHero(amount, source) {
   if (invulnerable > 0 || state.screen !== 'play') return;
+  if (state.tideWard && amount >= 12) {
+    state.tideWard = false;
+    amount = Math.max(0, amount - 16);
+    fx.charge(player, 0xe9e1b2);
+    notify('盐纹符抵去伤害', 2.0);
+    if (!amount) return;
+  }
   if (state.guardReady > 0) {
     amount = Math.ceil(amount * .6);
     fx.charge(player, 0xd8bb7f);
@@ -713,7 +836,7 @@ function updateSkill(dt) {
     const length = delta.length();
     if (reach === 0 || length > reach + enemy.radius || (length > 0.4 && delta.divideScalar(length).dot(direction) < 0.42)) continue;
     hits.add(enemy);
-    const exposed = enemy.kind === 'warden' && element === 'thunder' && enemy.stage === 'recover';
+    const exposed = (enemy.kind === 'warden' || enemy.kind === 'tideboss') && element === 'thunder' && enemy.stage === 'recover';
     const weak = data.weak === enemy.kind || exposed;
     if (element === 'frost') enemy.chilled = 2.2;
     if (element === 'thunder') enemy.stun = Math.max(enemy.stun, enemy.large ? 0.2 : 0.6);
@@ -783,20 +906,23 @@ function markEnemyStrike(enemy, position, delta) {
   enemy.stage = 'windup';
   enemy.chain += 1;
   enemy.direction.copy(delta);
+  const tideBoss = enemy.kind === 'tideboss';
   const ring = enemy.large && enemy.chain % 3 === (enemy.kind === 'warden' ? 2 : 0);
   const split = enemy.kind === 'warden' && !ring;
-  enemy.pattern = ring ? 'ring' : split ? 'split' : 'mark';
-  enemy.zoneRadius = ring ? (enemy.kind === 'warden' ? 4.35 : 3.65) : split ? 1.94 : enemy.large ? 2.20 : 1.46;
+  enemy.pattern = ring ? 'ring' : tideBoss ? 'undertow' : split ? 'split' : 'mark';
+  enemy.zoneRadius = ring ? (tideBoss ? 4.48 : enemy.kind === 'warden' ? 4.35 : 3.65)
+    : split || tideBoss ? 1.94 : enemy.large || enemy.kind === 'sentinel' ? 2.20 : 1.46;
   enemy.duration = ring ? 1.27 : enemy.windup;
   enemy.destination.copy(ring ? position : player);
   enemy.t = enemy.duration;
   enemy.cooldown = enemy.large ? 1.75 : 1.2;
   enemy.marker.show(enemy.destination, enemy.zoneRadius, 0);
-  if (split) {
-    enemy.secondary.destination.copy(enemy.destination).addScaledVector(right, enemy.chain % 2 === 0 ? -2.8 : 2.8);
+  if (split || enemy.pattern === 'undertow') {
+    const side = enemy.chain % 2 === 0 ? -1 : 1;
+    enemy.secondary.destination.copy(enemy.destination).addScaledVector(right, side * 2.8);
     enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, 0);
   }
-  if (enemy.large) sound.play(enemy.kind === 'warden' ? 'warden-warning' : 'warning');
+  if (enemy.large) sound.play(enemy.kind === 'boss' ? 'warning' : 'warden-warning');
 }
 
 function strikeMark(enemy, point, radius, heavy) {
@@ -847,11 +973,14 @@ function updateEnemy(enemy, dt) {
     attackProgress = 0.45 * (1 - Math.max(0, enemy.t) / enemy.duration);
     const progress = clamp(1 - enemy.t / enemy.duration, 0, 1);
     enemy.marker.show(enemy.destination, enemy.zoneRadius, progress);
-    if (enemy.pattern === 'split') enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, progress);
+    if (enemy.pattern === 'split' || enemy.pattern === 'undertow') {
+      enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, enemy.pattern === 'undertow' ? progress * .66 : progress);
+    }
     if (enemy.t <= 0) {
       enemy.stage = 'strike';
-      enemy.t = enemy.large ? 0.24 : 0.18;
-      hideMarks(enemy);
+      enemy.t = enemy.pattern === 'undertow' ? .57 : enemy.large ? .24 : .18;
+      enemy.marker.hide();
+      if (enemy.pattern !== 'undertow') enemy.secondary?.marker.hide();
       strikeMark(enemy, enemy.destination, enemy.zoneRadius, enemy.large);
       if (enemy.pattern === 'split') strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
       sound.play(enemy.large ? 'slam' : 'claw');
@@ -860,9 +989,19 @@ function updateEnemy(enemy, dt) {
     enemy.t -= dt;
     attackProgress = 0.52 + (1 - Math.max(0, enemy.t) / 0.24) * 0.46;
     if (!enemy.large) {
-      moveActor(position, enemy.direction.x * dt * 4.4, enemy.direction.z * dt * 4.4, enemy.radius);
+      const lunge = enemy.kind === 'sentinel' ? 6.15 : 4.4;
+      moveActor(position, enemy.direction.x * dt * lunge, enemy.direction.z * dt * lunge, enemy.radius);
+    }
+    if (enemy.pattern === 'undertow' && enemy.t > 0) {
+      const progress = .66 + (1 - enemy.t / .57) * .34;
+      enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, progress);
     }
     if (enemy.t <= 0) {
+      if (enemy.pattern === 'undertow') {
+        enemy.secondary.marker.hide();
+        strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
+        sound.play('wave', 'frost');
+      }
       enemy.stage = 'recover';
       enemy.t = enemy.recover;
     }
@@ -917,16 +1056,23 @@ function refreshHud() {
     state.markers.push({ x: trailNote.x, z: trailNote.z, kind: state.journal.includes(clues.note) ? 'checked' : 'story' });
     if (state.phase === 'resolve') state.markers.push(...finalLamps.map((lamp) => ({ x: lamp.point.x, z: lamp.point.z, kind: 'story' })));
   }
-  if (player.z < -51) state.zone = '雪线 · 封雪台';
+  if (state.chapter === 3) state.markers.push(...tide.markers());
+  if (state.chapter === 3 && player.z < -62) state.zone = zoneAtCoast(player);
+  else if (player.z < -51) state.zone = '雪线 · 封雪台';
   else if (player.z < -43) state.zone = '北岸 · 回声谷';
   else if (player.z < -38.6) state.zone = '北线 · 断霜桥';
   else if (player.z < -28.5) state.zone = player.x > 3 ? '北线 · 雪驿' : '北线 · 旧驿道';
   else if (player.z < -21) state.zone = '界口 · 寒灯山门';
   else state.zone = player.z < -12.5 ? '北麓 · 镇妖阵' : player.x > 4 && player.z < -5 ? '东麓 · 听雪灯' : player.z < 1 ? '山腹 · 镇妖祭坛' : '南麓 · 寒灯山道';
-  state.boss = boss && boss.hp > 0 ? { name: boss.kind === 'warden' ? '执灯人·裴照' : '守印石傀', health: boss.hp, maxHealth: boss.maxHealth } : null;
-  state.warning = state.boss && boss.stage === 'windup'
-    ? boss.pattern === 'split' ? '双重落印 · 离开两个光圈' : boss.pattern === 'ring' ? '震地 · 拉开距离' : '蓄势 · 可摇铃打断'
-    : '';
+  state.boss = boss && boss.hp > 0 ? { name: boss.actor.object.name, health: boss.hp, maxHealth: boss.maxHealth } : null;
+  state.warning = '';
+  if (state.boss && boss.stage === 'strike' && boss.pattern === 'undertow') state.warning = '回潮将至 · 避开第二个光圈';
+  if (state.boss && boss.stage === 'windup') {
+    state.warning = boss.pattern === 'split' ? '双重落印 · 离开两个光圈'
+      : boss.pattern === 'undertow' ? '潮声两落 · 留意第二圈'
+        : boss.pattern === 'ring' ? '震地 · 拉开距离' : '蓄势 · 可摇铃打断';
+  }
+  state.trainingAvailable = state.relicUnlocked && !enemies.some((enemy) => enemy.hp > 0);
   state.relicReady = state.relicUnlocked && state.relicCooldown <= 0;
   hud.update(state);
   lastHudAt = clock;
@@ -960,7 +1106,9 @@ function step(dt) {
       rotateActor(hero.object, heading, 1 - Math.exp(-dt * 16));
     }
   }
+  const lastZ = player.z;
   moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
+  traverseCoast(lastZ);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   if (!dash && queuedCounter) {
     queuedCounter = false;
@@ -1006,16 +1154,18 @@ function handleAction(action) {
   switch (action) {
     case 'restart': {
       const saved = ['death', 'pause'].includes(state.screen) ? campaign.read() : null;
-      if (!saved && state.screen === 'win') campaign.clear();
+      if (!saved && ['win', 'chapter-end'].includes(state.screen)) campaign.clear();
       reset(saved);
       sound.setPaused(false);
       return;
     }
+    case 'continue':
+      if (state.screen === 'chapter-end' && state.ending && state.chapter === 2) reset(saveCheckpoint('tide'));
+      return;
     case 'training':
       if (state.screen === 'training') { setScreen('play'); return; }
-      if (!state.trainingAvailable || !['play', 'pause'].includes(state.screen)) return;
-      if (enemies.some((enemy) => enemy.hp > 0)) {
-        if (state.screen === 'pause') setScreen('play');
+      if (!state.relicUnlocked || !['play', 'pause'].includes(state.screen)) return;
+      if (!state.trainingAvailable) {
         notify('平息战斗后再切换修行印。', 2.2);
         refreshHud();
         return;
@@ -1023,11 +1173,11 @@ function handleAction(action) {
       setScreen('training');
       return;
     case 'mute': sound.setMuted(!sound.muted); state.muted = sound.muted; refreshHud(); return;
-    case 'resume': if (state.screen !== 'win' && state.screen !== 'death') setScreen('play'); return;
+    case 'resume': if (!['win', 'chapter-end', 'death'].includes(state.screen)) setScreen('play'); return;
     case 'pause':
     case 'help':
     case 'map': {
-      if (state.screen === 'win' || state.screen === 'death') return;
+      if (['win', 'chapter-end', 'death'].includes(state.screen)) return;
       const current = state.screen;
       setScreen(current === action || (action === 'pause' && current !== 'play') ? 'play' : action);
       return;
@@ -1114,7 +1264,7 @@ function setProjection() {
 addEventListener('resize', resize);
 
 function updateCamera(dt) {
-  const terminal = state.phase === 'win';
+  const terminal = state.phase === 'win' || state.phase === 'complete';
   const lead = terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
   cameraTarget.copy(player).addScaledVector(forward, lead);
   const landmark = activeLandmark();
@@ -1133,8 +1283,8 @@ function updateCamera(dt) {
   const shadowZ = Math.min(-7, focus.z);
   moon.target.position.z = shadowZ;
   moon.position.z = shadowZ + 16;
-  scene.fog.color.copy(southFog).lerp(northFog, northernAir);
-  const desired = state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
+  scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
+  const desired = state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
   zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
   setProjection();
 }
@@ -1156,7 +1306,7 @@ function frame(now) {
   frameCount += 1;
   if (!freezeForCapture) {
     const playing = state.screen === 'play';
-    const animating = playing || state.screen === 'death' || state.screen === 'win';
+    const animating = playing || ['death', 'win', 'chapter-end'].includes(state.screen);
     if (playing) {
       const steps = Math.max(1, Math.ceil(dt / 0.035));
       for (let index = 0; index < steps && state.screen === 'play'; index++) {
@@ -1180,6 +1330,10 @@ function frame(now) {
       const nearRelay = player.distanceToSquared(relayKeeper.object.position) < 13;
       relayKeeper.update(animating ? dt : 0, worldClock, nearRelay);
     }
+    if (tideKeeper) {
+      tideKeeper.object.visible = state.chapter === 3 && player.z > -89;
+      if (tideKeeper.object.visible) tideKeeper.update(animating ? dt : 0, worldClock, player.distanceToSquared(tideKeeper.object.position) < 11);
+    }
     fx.landmark(activeLandmark(), worldClock, !!currentPrompt);
     fx.update(animating ? dt : 0, worldClock);
     updateCamera(dt);
@@ -1195,7 +1349,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       player: { x: player.x, z: player.z, heading: hero.object.rotation.y },
       element: state.element, relic: state.relicUnlocked, lantern: state.lanternUsed,
       chapter: state.chapter, checkpoint: state.checkpoint, saveStatus: state.saveStatus, echoes: [...state.echoes],
-      ending: state.ending, warning: state.warning, training: state.training, counterReady: state.counterReady, guardReady: state.guardReady, journal: state.journal.map((entry) => entry.title),
+      ending: state.ending, route: state.route, tideLow: state.tideLow, tideGust: state.tideGust, tideWard: state.tideWard, warning: state.warning, training: state.training, counterReady: state.counterReady, guardReady: state.guardReady, journal: state.journal.map((entry) => entry.title),
       enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, stage: enemy.stage, timer: enemy.t, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,

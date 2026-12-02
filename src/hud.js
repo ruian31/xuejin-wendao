@@ -1,5 +1,6 @@
 import './style.css';
 import { echoSites, finalLamps, northArena, station, trailNote } from './story.js';
+import { tideLandmarks as tidePoints } from './tide-story.js';
 
 const icons = {
   sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
@@ -41,8 +42,24 @@ const landmarks = [
   ...echoSites.map(({ point, name }) => ({ x: point.x, z: point.z, label: name, side: Math.sign(point.x) })),
   { x: northArena.x, z: northArena.z, label: '封雪台', side: 1 },
 ];
-const mainTrail = 'M-.6 10 L-.6 7 L1 2 L0 -3 L-.5 -8 L.7 -13 L0 -18 L0 -24 L1.1 -27 L2 -31 L.8 -36 L0 -41 L0 -44 L.4 -49 L0 -54 L0 -56';
-const sideTrails = 'M-.5 -8 L2.5 -8.2 L6 -10 M2 -31 L7 -33 L4 -36 L.8 -36 M2 -31 L-2 -33 L-7 -34 L-4 -35 L.8 -36 M0 -44 L-5.5 -47 L-3 -51 L0 -54 M0 -44 L5.6 -48 L2.8 -52 L0 -54';
+const tideLandmarks = [
+  ['entry', '潮生观入口', 1],
+  ['trailhead', '观前岔口', 1],
+  ['letter', '漂流信', -1],
+  ['wheel', '引潮轮', -1],
+  ['bell', '风铃', 1],
+  ['door', '洞门', 1],
+  ['court', '潮生庭', -1],
+  ['mirror', '澄潮镜', 1],
+].map(([id, label, side]) => ({ x: tidePoints[id].x, z: tidePoints[id].z, label, side }));
+
+const mainTrail = 'M-.6 10 L-.6 7 L1 2 L0 -3 L-.5 -8 L.7 -13 L0 -18 L0 -24 L1.1 -27 L2 -31 L.8 -36 L0 -41 L0 -44 L.4 -49 L0 -54 L0 -56 M0 -63 L0 -69 M0 -88 L0 -90 L.2 -94 L0 -102';
+const sideTrails = 'M-.5 -8 L2.5 -8.2 L6 -10 M2 -31 L7 -33 L4 -36 L.8 -36 M2 -31 L-2 -33 L-7 -34 L-4 -35 L.8 -36 M0 -44 L-5.5 -47 L-3 -51 L0 -54 M0 -44 L5.6 -48 L2.8 -52 L0 -54 M0 -69 L-3 -70.2 L-8 -72';
+const tideTrails = {
+  west: 'M0 -69 L-3 -71 L-7 -74 L-7 -76 L-7.5 -80 L-7 -84 L-4 -86 L0 -88',
+  east: 'M0 -69 L3 -71 L6.7 -74 L7 -77 L7.6 -81 L7 -84 L3.5 -86.5 L0 -88',
+};
+const tidalRun = 'M-26 -78 L-13 -78.5 L-10 -77 L-8.9 -78.4 L-5.3 -78.8 L-5 -80.3 L-1 -80.5 L0 -81.9 L4 -80 L9 -80.6 L10.7 -79.6 L15 -80.8 L24 -82 L26 -85 L18 -84.6 L14 -83.5 L10 -84.1 L6 -83.3 L2 -85.3 L-3.5 -83.3 L-6.2 -83.4 L-9.7 -82.5 L-13 -82.6 L-16 -81.4 L-26 -82.1 Z';
 const iceRift = 'M-26 -37 L-19 -39 L-16 -38.6 L-12 -40.1 L-7 -39.7 L-2.7 -40.5 L-1.4 -39.8 L1.4 -39.8 L4 -40.7 L8 -39.3 L12 -41.4 L18 -40.5 L24 -43 L24 -46 L19 -43.4 L13 -44.3 L8 -42.2 L4 -43.4 L1.4 -42.2 L-1.4 -42.2 L-3.5 -43.1 L-8 -42.7 L-12 -43.5 L-19 -42.1 L-26 -43.2 Z';
 const terrainContours = [-1, 1].flatMap((side) => Array.from({ length: 8 }, (_, band) => {
   const vertices = Array.from({ length: 51 }, (_, index) => {
@@ -56,6 +73,7 @@ const terrainContours = [-1, 1].flatMap((side) => Array.from({ length: 8 }, (_, 
 
 const atlasRegions = {
   snow: { x: 141, y: 355, scale: 5.12, height: 439, label: '寒灯山与雪线以北', landmarks },
+  tide: { x: 141, y: 904, scale: 8.15, height: 390, label: '潮生观', landmarks: tideLandmarks },
 };
 const localMapScale = 4.9;
 
@@ -63,10 +81,12 @@ function mapGeometry() {
   return `
     <g class="map-contours">${terrainContours}</g>
     <path class="map-rift" d="${iceRift}" />
+    <path class="map-rift map-tidal-run" d="${tidalRun}" />
     <path class="map-route" d="${mainTrail}" />
     <path class="map-route side" d="${sideTrails}" />
+    ${Object.entries(tideTrails).map(([id, shape]) => `<path class="map-route side route-${id}" d="${shape}" />`).join('')}
     <path class="map-route side map-endings" d="${finalLamps.map(({ point }) => `M0 -54 L${point.x} ${point.z}`).join(' ')}" />
-    <g class="map-fixed-points">${landmarks.map(({ x, z }) => `<circle cx="${x}" cy="${z}" r=".51"/>`).join('')}</g>
+    <g class="map-fixed-points">${[...landmarks, ...tideLandmarks].map(({ x, z }) => `<circle cx="${x}" cy="${z}" r=".51"/>`).join('')}</g>
     <g data-points></g>`;
 }
 
@@ -139,6 +159,7 @@ const screens = {
   help: { glyph: 'help', title: '行走要诀', text: '', actions: [['resume', '返回雪境']] },
   map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
   training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
+  'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行']] },
   win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['restart', '从第一章重走']] },
   death: { glyph: 'sword', title: '道身已陨', text: '留意妖物出手前的预警，及时闪避。', actions: [['restart', '从第一章重走']] },
 };
@@ -157,10 +178,15 @@ function checkpointHint(state) {
 const chapterNames = [
   ['第一章', '寒灯引'],
   ['第二章', '雪线以北'],
+  ['第三章', '潮生观'],
 ];
 const endings = {
   rest: { title: '送亡者归家', choice: '留灯' },
   carry: { title: '续未竟之路', choice: '携灯' },
+};
+const routes = {
+  west: '西线引潮水道',
+  east: '东线风铃栈道',
 };
 const markerShapes = {
   objective: 'M0-.95 .95 0 0 .95-.95 0Z',
@@ -319,8 +345,13 @@ export function createHud(root, onAction) {
         </div>
         <div class="overlay-map" data-ref="largeMap" tabindex="0" aria-label="山行图与沿途拾记" hidden>
           <div class="map-page">
+            <div class="atlas-pager" data-ref="atlasPager" role="group" aria-label="图幅" hidden>
+              <button type="button" data-map-region="snow" aria-pressed="true">寒灯山与雪线</button>
+              <button type="button" data-map-region="tide" aria-pressed="false">潮生观</button>
+            </div>
             <div class="map-position"><span>当前位置</span><strong data-ref="atlasZone"></strong></div>
-            ${routeSheet('snow')}
+            <p class="atlas-active-route" data-ref="atlasRoute" hidden></p>
+            ${Object.keys(atlasRegions).map(routeSheet).join('')}
             <div class="map-legend"><span>◆ 路引</span><span>▲ 你的方向</span><span>✓ 已调查</span></div>
           </div>
           <section class="map-journal" aria-labelledby="journal-title">
@@ -355,7 +386,28 @@ export function createHud(root, onAction) {
       registry: null,
     }];
   }));
+  let mapRegion = 'snow';
+  let mapState;
+
+  function renderAtlas(region, state) {
+    mapRegion = region;
+    for (const button of refs.atlasPager.children) {
+      const id = button.dataset.mapRegion;
+      setAttribute(button, 'aria-pressed', id === mapRegion);
+      maps[id].svg.toggleAttribute('hidden', id !== mapRegion);
+    }
+    const routeName = routes[state.route];
+    refs.atlasRoute.hidden = region !== 'tide' || !routeName;
+    setText(refs.atlasRoute, routeName);
+    updateMap(maps[region], state.position, state.heading, state.markers ?? []);
+  }
+
   root.addEventListener('click', (event) => {
+    const page = event.target.closest('button[data-map-region]');
+    if (page) {
+      renderAtlas(page.dataset.mapRegion, mapState);
+      return;
+    }
     const button = event.target.closest('button[data-action]');
     if (!button || button.disabled) return;
     if (event.detail > 0) button.blur();
@@ -454,7 +506,8 @@ export function createHud(root, onAction) {
       const isPlaying = screen === 'play';
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
-      const chapter = state.chapter === 2 ? 2 : 1;
+      setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');
+      const chapter = state.chapter === 2 || state.chapter === 3 ? state.chapter : 1;
       const [chapterNumber, chapterName] = chapterNames[chapter - 1];
       setText(refs.chapterNumber, chapterNumber);
       setText(refs.chapterName, chapterName);
@@ -518,7 +571,10 @@ export function createHud(root, onAction) {
       }
       updateMap(maps.mini, state.position, state.heading, state.markers ?? []);
       if (screen === 'map') {
-        updateMap(maps.snow, state.position, state.heading, state.markers ?? []);
+        mapState = state;
+        refs.atlasPager.hidden = chapter < 3;
+        const initialRegion = chapter === 3 ? 'tide' : 'snow';
+        renderAtlas(previousScreen === 'map' ? mapRegion : initialRegion, state);
         setText(refs.atlasZone, state.zone || '寒灯山道');
         const journal = state.journal ?? [];
         const registry = JSON.stringify(journal);
@@ -557,12 +613,16 @@ export function createHud(root, onAction) {
         } else {
           release();
           const data = screens[screen];
+          const isEnding = screen === 'chapter-end' || screen === 'win';
+          const ending = isEnding ? endings[state.ending] : null;
+          const tideEnding = screen === 'win' && chapter === 3;
+          const title = tideEnding ? '潮退见山' : ending?.title || data.title;
+          const defaultText = tideEnding ? '潮水退去，澄潮镜已复明。' : data.text;
           refs.screenGlyph.innerHTML = icon(data.glyph);
-          const ending = screen === 'win' ? endings[state.ending] : null;
-          setText(refs.screenTitle, ending?.title || data.title);
-          if (ending) setText(refs.endingChoice, `结局 · ${ending.choice}`);
+          setText(refs.screenTitle, title);
+          if (ending) setText(refs.endingChoice, `${tideEnding ? '前章故灯' : '结局'} · ${ending.choice}`);
           refs.endingChoice.hidden = !ending;
-          const screenText = screen === 'pause' ? checkpointHint(state) : screen === 'win' && state.dialogue ? state.dialogue.text : data.text;
+          const screenText = screen === 'pause' ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
           setText(refs.screenText, screenText);
           refs.screenText.hidden = !screenText;
           refs.guide.hidden = screen !== 'help';

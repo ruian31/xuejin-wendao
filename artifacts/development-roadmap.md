@@ -18,3 +18,5 @@
 - 阶段 1 已通过存档单测和真实浏览器输入。开门后刷新回山门，暂停重试回到同一位置，损坏存档可进入第一章。生产构建通过，见 [阶段 1 记录](evidence/campaign/stage-one.json)。
 
 - 阶段 2 已验证键盘完美闪避、42 点行云印反击，以及刷新保留镇岳印和摇铃护身。见 [阶段 2 记录](evidence/campaign/stage-two.json)。
+
+- 阶段 3 已接通两条路线、旧结局续进、漂流信、盐纹符、潮卫和听潮使。西线退潮后实际过河入观，东线以触控完成首领战、结尾及刷新恢复。见 [西线记录](evidence/campaign/stage-three-west.json) 与 [东线记录](evidence/campaign/stage-three-east.json)。

@@ -62,3 +62,29 @@ test('the latest valid training choice is restored alongside the checkpoint', ()
   assert.equal(restored.training, 'guard');
   assert.deepEqual(restored.journal, [clues.bell]);
 });
+
+test('a coastal checkpoint retains the lantern choice, route and remaining charm', () => {
+  const storage = memory();
+  const campaign = createCampaign(() => storage);
+  campaign.reach('epilogue', [clues.warden], 'guard', { ending: 'carry' });
+  assert.equal(campaign.read().screen, 'chapter-end');
+  campaign.reach('court', [clues.tideWard], 'flow', { ending: 'carry', route: 'west', tideReward: true, tideWard: true });
+  const restored = createCampaign(() => storage).read();
+  assert.equal(restored.chapter, 3);
+  assert.equal(restored.route, 'west');
+  assert.equal(restored.ending, 'carry');
+  assert.equal(restored.tideLow, true);
+  assert.equal(restored.tideWard, true);
+  assert.equal(restored.training, 'flow');
+  assert.deepEqual(restored.journal, [clues.tideWard]);
+});
+
+test('a corrupt late save cannot move the player to a locked boss room', () => {
+  for (const record of [
+    { checkpoint: 'tide', ending: 'bad' },
+    { checkpoint: 'court', ending: 'rest', route: 'bad' },
+  ]) {
+    const campaign = createCampaign(() => ({ getItem: () => JSON.stringify({ version: 1, ...record }) }));
+    assert.equal(campaign.read(), null);
+  }
+});

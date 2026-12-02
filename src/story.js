@@ -24,6 +24,12 @@ export const clues = {
   names: { title: '鸣霜碑 · 三十七个名字', text: '冻住的字逐一显出。排在最后的名字是裴照，后面补了一句「等阿芒吃饭」。' },
   route: { title: '回雷盘 · 南归的路', text: '盘面映出通往山下渡口的旧驿道，也留了一条许青砚向北的足迹。' },
   warden: { title: '封雪台 · 原来的约定', text: '召回名字之后才能作选择。旧灯留下可为亡者亮到天明，带走则能照见师父下一段足迹。' },
+  tideFork: { title: '潮生观的分路', text: '退潮后西路露出踏石，东边木铃能叫阵风歇一会。两路都通往听潮洞门。' },
+  tideLetter: { title: '盐九哥哥的信', text: '船赶不上退潮时，要补上最后一根刻度，让村里人有路可走。' },
+  tideWard: { title: '盐九的盐纹符', text: '把漂流信还给了盐九。他补了哥哥留下的潮刻度，把能抵一次重击的盐纹符交给你。' },
+  tideGate: { title: '听潮洞门的刻度', text: '海水每退一寸便开一道石缝。补好潮刻度后，潮卫从观内醒来。' },
+  tideGuardian: { title: '听潮使的承诺', text: '无晦曾受许青砚托付，把最后一句传音留在澄潮镜里。' },
+  tideMirror: { title: '澄潮镜中的传音', text: '最后一盏灯该由你自己点。镜里有更远的海路，也有还没被记下的名字。' },
 };
 
 export function northernObjective(phase, echoes, remaining) {
