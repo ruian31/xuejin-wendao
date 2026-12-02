@@ -15,6 +15,8 @@ const icons = {
   help: '<path d="M9 9a3 3 0 1 1 5.1 2.1C12.8 12.4 12 13 12 15m0 3v.1"/><circle cx="12" cy="12" r="9"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/>',
   interact: '<path d="m12 2 3.5 6.5L22 12l-6.5 3.5L12 22l-3.5-6.5L2 12l6.5-3.5L12 2Z"/><path d="M12 8v8m-4-4h8"/>',
+  flow: '<path d="M3 13c4-5 7-5 10-3s5 2 8 0m-15 6c4-3 9-.4 12-1.5M6 7c2-1.6 4.5-2.2 7.1-.4"/><path d="m17.2 6.5 3.8 3.5-4.9 2.1"/>',
+  guard: '<path d="M3 17 8.4 8l2.5 3.6L15 4l6 13H3Z"/><path d="M3 20h18m-11-6 1-2m4-3 2 4"/>',
 };
 
 function icon(name, modifier = '') {
@@ -136,8 +138,14 @@ const screens = {
   pause: { glyph: 'pause', title: '暂歇', text: '到达检查点时自动保存进度。', actions: [['resume', '继续游历'], ['help', '操作说明'], ['restart', '从第一章重走']] },
   help: { glyph: 'help', title: '行走要诀', text: '', actions: [['resume', '返回雪境']] },
   map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
+  training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
   win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['restart', '从第一章重走']] },
   death: { glyph: 'sword', title: '道身已陨', text: '留意妖物出手前的预警，及时闪避。', actions: [['restart', '从第一章重走']] },
+};
+
+const trainings = {
+  flow: { name: '行云印', text: '反击更强，出手机会更长，命中后加快闪避恢复。' },
+  guard: { name: '镇岳印', text: '缩短镇魂铃冷却，摇铃后短暂减伤。' },
 };
 
 function checkpointHint(state) {
@@ -167,10 +175,11 @@ const markerShapes = {
 
 const guide = [
   ['WASD / ↑↓←→', '移动'],
-  ['J / 鼠标左键', '连斩'],
+  ['J / 鼠标左键', '连斩 · 完美闪避后可反击'],
   ['E', '释放当前元素术法'],
   ['Space', '滑步闪避'],
   ['Q', '使用已拾取的法宝'],
+  ['R', '选择修行印 · 获得镇魂铃后'],
   ['F', '交互 / 继续对话'],
   ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
   ['Tab / Esc', '地图与线索 / 暂停'],
@@ -291,6 +300,7 @@ export function createHud(root, onAction) {
         ${slot('dash', 'dash', '闪避', 'Space')}
         ${slot('relic', 'lock', '法宝', 'Q')}
       </div>
+      <span class="hidden-announcement" role="status" data-ref="counterCue"></span>
     </div>
     <div class="keyboard-hint" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span><i></i><kbd>F</kbd><span>交互</span></div>
     <div class="touch-move" data-ui-surface aria-label="方向摇杆"><div></div></div>
@@ -301,6 +311,12 @@ export function createHud(root, onAction) {
         <h2 id="overlay-title" data-ref="screenTitle"></h2>
         <p data-ref="screenText"></p>
         <dl class="controls-list" data-ref="guide" hidden>${guide.map(([key, action]) => `<div><dt>${action}</dt><dd><kbd>${key}</kbd></dd></div>`).join('')}</dl>
+        <div class="training-options" data-ref="training" aria-label="可选修行印" hidden>
+          ${Object.entries(trainings).map(([id, seal]) => `<button type="button" class="training-option ${id}" data-action="training:${id}" aria-pressed="false">
+            <span class="training-mark">${icon(id)}</span>
+            <span class="training-description"><strong>${seal.name}</strong><span>${seal.text}</span></span>
+          </button>`).join('')}
+        </div>
         <div class="overlay-map" data-ref="largeMap" tabindex="0" aria-label="山行图与沿途拾记" hidden>
           <div class="map-page">
             <div class="map-position"><span>当前位置</span><strong data-ref="atlasZone"></strong></div>
@@ -354,7 +370,7 @@ export function createHud(root, onAction) {
     if (event.key !== 'Tab') return;
     event.stopPropagation();
     const actions = refs.screenActions.children;
-    const first = !refs.largeMap.hidden ? refs.largeMap : actions[0];
+    const first = !refs.largeMap.hidden ? refs.largeMap : !refs.training.hidden ? refs.training.firstElementChild : actions[0];
     const last = actions[actions.length - 1];
     if (event.shiftKey && event.target === first) {
       event.preventDefault();
@@ -428,6 +444,9 @@ export function createHud(root, onAction) {
   let previousFocus;
   let previousNotice;
   let previousJournal;
+  let activeCounterWindow = 0;
+  let counterVisible = false;
+  let previousTraining;
   return {
     update(state) {
       const element = elements[state.element] ? state.element : 'frost';
@@ -453,6 +472,19 @@ export function createHud(root, onAction) {
         actionSlots.relic.button.title = previousRelic ? '法宝（Q）' : '法宝尚未获得';
       }
       actionSlots.relic.button.classList.toggle('is-ready', Boolean(state.relicReady && previousRelic));
+      actionSlots.relic.button.classList.toggle('is-guard', isPlaying && state.guardReady > 0);
+      const counterSeconds = isPlaying ? Math.max(0, state.counterReady || 0) : 0;
+      activeCounterWindow = counterSeconds > 0 ? Math.max(activeCounterWindow, counterSeconds) : 0;
+      if (counterSeconds > 0) actionSlots.attack.button.style.setProperty('--counter-ratio', counterSeconds / activeCounterWindow);
+      if (counterVisible !== (counterSeconds > 0)) {
+        counterVisible = counterSeconds > 0;
+        actionSlots.attack.button.classList.toggle('is-counter', counterVisible);
+        const attackLabel = counterVisible ? '反击（J）' : '剑击（J）';
+        setAttribute(actionSlots.attack.button, 'aria-label', attackLabel);
+        setAttribute(actionSlots.attack.button, 'title', attackLabel);
+        setText(actionSlots.attack.label, counterVisible ? '反击' : '剑击');
+        setText(refs.counterCue, counterVisible ? '可以反击' : '');
+      }
       cooldown('skill', state.skillCooldown || 0);
       cooldown('dash', state.dashCooldown || 0);
       cooldown('relic', state.relicCooldown || 0);
@@ -510,6 +542,10 @@ export function createHud(root, onAction) {
         utilities.mute.innerHTML = icon(previousMute ? 'muted' : 'sound');
         setAttribute(utilities.mute, 'aria-pressed', previousMute);
       }
+      if (previousTraining !== state.training) {
+        previousTraining = state.training;
+        for (const button of refs.training.children) setAttribute(button, 'aria-pressed', button.dataset.action === 'training:' + state.training);
+      }
       if (previousScreen !== screen) {
         if (previousScreen === 'play' && !isPlaying) previousFocus = document.activeElement;
         previousScreen = screen;
@@ -530,15 +566,20 @@ export function createHud(root, onAction) {
           setText(refs.screenText, screenText);
           refs.screenText.hidden = !screenText;
           refs.guide.hidden = screen !== 'help';
+          refs.training.hidden = screen !== 'training';
           refs.largeMap.hidden = screen !== 'map';
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
           const screenActions = data.actions.map(([action, label]) => [
             action,
             action === 'restart' && resumable ? `从${state.checkpointName || '山门'}重来` : label,
           ]);
+          if (screen === 'pause' && state.trainingAvailable) screenActions.splice(1, 0, ['training', state.training ? '切换修行印' : '选择修行印']);
           refs.screenActions.innerHTML = screenActions.map(([action, label]) => `<button type="button" data-action="${action}">${label}</button>`).join('');
           if (screen === 'map') refs.largeMap.scrollTop = 0;
-          refs.screenActions.firstElementChild.focus({ preventScroll: true });
+          const firstAction = screen === 'training'
+            ? refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild
+            : refs.screenActions.firstElementChild;
+          firstAction.focus({ preventScroll: true });
         }
       }
     },

@@ -5,6 +5,7 @@ import { createHud } from './hud.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './sound.js';
 import { createCampaign } from './campaign.js';
+import { combatRules, isPerfectEvade, isTraining } from './combat-rules.js';
 import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story.js';
 
 const game = document.querySelector('#game');
@@ -123,6 +124,10 @@ let attack = null;
 let skill = null;
 let spell = null;
 let dash = 0;
+let dashAge = Infinity;
+const dashOrigin = new THREE.Vector3();
+let perfectSpent = true;
+let queuedCounter = false;
 let invulnerable = 0;
 let flash = 0;
 let combo = 0;
@@ -151,7 +156,8 @@ function reset(saved = null) {
     muted: sound.muted, lanternUsed: saved?.journal.includes(clues.lantern) ?? false,
     objective: '', objectiveDetail: '', zone: '寒灯山道', chapter: saved?.chapter ?? 1,
     checkpoint: fromCheckpoint, checkpointName: saved?.name ?? '', saveStatus: campaign.status, journal: saved?.journal ?? [], echoes: [false, false],
-    ending: null, warning: '', riftActive: false,
+    ending: null, warning: '', riftActive: false, counterReady: 0, guardReady: 0,
+    training: saved?.training ?? null, trainingAvailable: fromCheckpoint,
   });
   const x = saved?.x ?? -0.6;
   const z = saved?.z ?? 8.2;
@@ -168,7 +174,9 @@ function reset(saved = null) {
   attack = skill = spell = null;
   flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
   relicPulse = 0;
-  relicEffect = queuedAttack = false;
+  dashAge = Infinity;
+  perfectSpent = true;
+  relicEffect = queuedAttack = queuedCounter = false;
   lastHint = -100;
   if (fromCheckpoint) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
   else speak('无名剑修', '师父许青砚的传音断在寒灯山。他只来得及说「先念他们的名字」。', 8.5);
@@ -291,6 +299,7 @@ function interact() {
       break;
     case 'relic':
       state.relicUnlocked = true;
+      state.trainingAvailable = true;
       state.health = Math.min(maximumHealth, state.health + 36);
       state.spirit = maximumSpirit;
       remember('bell');
@@ -298,7 +307,7 @@ function interact() {
         ['师父的残音', '那石傀记得关门，忘了是替谁关门。等它要挥拳时，摇响这枚铃。'],
         ['无名剑修', '铃舌上刻着「先听其名，再引其归」。师父一直在给这些人找路。'],
       );
-      notify('获得法宝 · 镇魂铃', 4.5);
+      notify('获得镇魂铃 · 已解锁修行印', 4.5);
       fx.relic(player, 0xf8d9a0);
       sound.play('relic');
       break;
@@ -321,7 +330,7 @@ function interact() {
     case 'gate':
       state.phase = 'crossing';
       state.chapter = 2;
-      const saved = campaign.reach('gate', state.journal);
+      const saved = campaign.reach('gate', state.journal, state.training);
       state.checkpoint = true;
       state.checkpointName = saved.name;
       state.saveStatus = campaign.status;
@@ -511,16 +520,28 @@ function faceTarget(range, preferred) {
 }
 
 function startAttack(preferred) {
-  if (dash > 0 || skill || relicPulse > 0) return;
+  if (dash > 0) {
+    if (state.counterReady > 0) queuedCounter = true;
+    return;
+  }
+  if (skill || relicPulse > 0) return;
   if (attack) {
     if (attack.t > 0.11) queuedAttack = true;
     return;
   }
-  combo = comboTimer > 0 ? (combo % 3) + 1 : 1;
+
+  const counter = state.counterReady > 0;
+  if (counter) {
+    state.counterReady = 0;
+    combo = 3;
+  } else {
+    combo = comboTimer > 0 ? (combo % 3) + 1 : 1;
+  }
   comboTimer = 0.86;
-  faceTarget(3.55, preferred);
-  attack = { t: 0, duration: combo === 3 ? 0.46 : 0.33, contact: combo === 3 ? 0.17 : 0.105, applied: false, direction: heading.clone() };
-  sound.play('swing', combo);
+  faceTarget(counter ? 4.60 : 3.55, preferred);
+  attack = { t: 0, duration: counter ? .39 : combo === 3 ? 0.46 : 0.33,
+    contact: counter ? .11 : combo === 3 ? 0.17 : 0.105, applied: false, counter, direction: heading.clone() };
+  sound.play(counter ? 'counter' : 'swing', combo);
 }
 
 function startSkill() {
@@ -547,6 +568,10 @@ function startDash() {
   attack = skill = null;
   queuedAttack = false;
   dash = 0.25;
+  dashAge = 0;
+  perfectSpent = false;
+  queuedCounter = false;
+  dashOrigin.copy(player);
   invulnerable = 0.34;
   state.dashCooldown = 0.85;
   rotateActor(hero.object, heading, 1);
@@ -562,7 +587,9 @@ function ringRelic() {
   if (state.relicCooldown > 0 || dash > 0) return;
   attack = skill = null;
   queuedAttack = false;
-  state.relicCooldown = 10;
+  const rules = combatRules(state.training);
+  state.relicCooldown = rules.bellCooldown;
+  state.guardReady = rules.bellGuard;
   relicPulse = 0.57;
   relicEffect = false;
   sound.play('relic');
@@ -628,6 +655,10 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
 
 function damageHero(amount, source) {
   if (invulnerable > 0 || state.screen !== 'play') return;
+  if (state.guardReady > 0) {
+    amount = Math.ceil(amount * .6);
+    fx.charge(player, 0xd8bb7f);
+  }
   state.health = Math.max(0, state.health - amount);
   invulnerable = 0.51;
   flash = 0.37;
@@ -696,17 +727,22 @@ function updateActions(dt) {
     attack.t += dt;
     if (!attack.applied && attack.t >= attack.contact) {
       attack.applied = true;
-      const damage = [0, 17, 21, 32][combo];
-      const distance = combo === 3 ? 3.0 : 2.48;
-      fx.slash(player, attack.direction, combo, elementData[state.element].color);
+      const rules = combatRules(state.training);
+      const damage = attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo];
+      const distance = attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48;
+      const color = attack.counter ? 0xffecad : elementData[state.element].color;
+      let landed = false;
+      fx.slash(player, attack.direction, combo, color);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.delay > 0) continue;
         const delta = aim.subVectors(enemy.actor.object.position, player).setY(0);
         const length = Math.max(0.001, delta.length());
         if (length < distance + enemy.radius && delta.divideScalar(length).dot(attack.direction) > (combo === 3 ? -0.06 : 0.17)) {
-          damageEnemy(enemy, damage, elementData[state.element].color, false, combo === 3 ? 0.35 : 0.12);
+          landed = true;
+          damageEnemy(enemy, damage, color, attack.counter, combo === 3 ? 0.35 : 0.12, '反击');
         }
       }
+      if (landed && attack.counter) state.dashCooldown = Math.max(0, state.dashCooldown - rules.dashRefund);
     }
     if (attack.t >= attack.duration) {
       attack = null;
@@ -765,7 +801,17 @@ function markEnemyStrike(enemy, position, delta) {
 
 function strikeMark(enemy, point, radius, heavy) {
   fx.enemyStrike(point, radius, enemy.color, heavy);
-  if (player.distanceTo(point) < radius + 0.21) damageHero(enemy.damage, enemy.actor.object.position);
+  const touches = player.distanceTo(point) < radius + 0.21;
+  if (!perfectSpent && isPerfectEvade(dashAge, dashOrigin, point, radius, touches)) {
+    perfectSpent = true;
+    state.counterReady = combatRules(state.training).counterWindow;
+    state.spirit = Math.min(maximumSpirit, state.spirit + 13);
+    fx.charge(player, 0xffe3a4);
+    sound.play('perfect');
+    notify('完美闪避 · 接剑击可反击', 1.7);
+  } else if (touches) {
+    damageHero(enemy.damage, enemy.actor.object.position);
+  }
 }
 
 function updateEnemy(enemy, dt) {
@@ -890,6 +936,9 @@ function step(dt) {
   clock += dt;
   state.skillCooldown = Math.max(0, state.skillCooldown - dt);
   state.dashCooldown = Math.max(0, state.dashCooldown - dt);
+  state.counterReady = Math.max(0, state.counterReady - dt);
+  state.guardReady = Math.max(0, state.guardReady - dt);
+  dashAge += dt;
   state.relicCooldown = Math.max(0, state.relicCooldown - dt);
   state.spirit = Math.min(maximumSpirit, state.spirit + dt * 9.6);
   comboTimer = Math.max(0, comboTimer - dt);
@@ -913,6 +962,10 @@ function step(dt) {
   }
   moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  if (!dash && queuedCounter) {
+    queuedCounter = false;
+    if (state.counterReady > 0) startAttack();
+  }
   updateActions(dt);
   for (const enemy of enemies) updateEnemy(enemy, dt);
   hero.update(dt, clock, {
@@ -939,6 +992,17 @@ function handleAction(action) {
     return;
   }
   sound.unlock();
+  if (typeof action === 'string' && action.startsWith('training:') && state.screen === 'training') {
+    const selected = action.slice(9);
+    if (!isTraining(selected)) return;
+    state.training = selected;
+    campaign.chooseTraining(selected);
+    state.saveStatus = campaign.status;
+    setScreen('play');
+    notify(selected === 'flow' ? '已修习 · 行云印' : '已修习 · 镇岳印', 2.4);
+    refreshHud();
+    return;
+  }
   switch (action) {
     case 'restart': {
       const saved = ['death', 'pause'].includes(state.screen) ? campaign.read() : null;
@@ -947,6 +1011,17 @@ function handleAction(action) {
       sound.setPaused(false);
       return;
     }
+    case 'training':
+      if (state.screen === 'training') { setScreen('play'); return; }
+      if (!state.trainingAvailable || !['play', 'pause'].includes(state.screen)) return;
+      if (enemies.some((enemy) => enemy.hp > 0)) {
+        if (state.screen === 'pause') setScreen('play');
+        notify('平息战斗后再切换修行印。', 2.2);
+        refreshHud();
+        return;
+      }
+      setScreen('training');
+      return;
     case 'mute': sound.setMuted(!sound.muted); state.muted = sound.muted; refreshHud(); return;
     case 'resume': if (state.screen !== 'win' && state.screen !== 'death') setScreen('play'); return;
     case 'pause':
@@ -983,7 +1058,7 @@ function handleAction(action) {
 const keyActions = {
   KeyJ: 'attack', KeyE: 'skill', Space: 'dash', KeyQ: 'relic', KeyF: 'interact',
   Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
-  Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute',
+  Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training',
 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -1120,8 +1195,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       player: { x: player.x, z: player.z, heading: hero.object.rotation.y },
       element: state.element, relic: state.relicUnlocked, lantern: state.lanternUsed,
       chapter: state.chapter, checkpoint: state.checkpoint, saveStatus: state.saveStatus, echoes: [...state.echoes],
-      ending: state.ending, warning: state.warning, journal: state.journal.map((entry) => entry.title),
-      enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, stage: enemy.stage, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
+      ending: state.ending, warning: state.warning, training: state.training, counterReady: state.counterReady, guardReady: state.guardReady, journal: state.journal.map((entry) => entry.title),
+      enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, stage: enemy.stage, timer: enemy.t, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       frameCount, frameMs: Math.round(recentFrame * 1000), dpr: renderer.getPixelRatio(), graphics: graphicsName, softwareGraphics,

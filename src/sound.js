@@ -153,6 +153,15 @@ export function createAudio() {
       case 'dash':
         sweep(536, 2400, 0.22, 0.21);
         break;
+      case 'perfect':
+        tone(812, .31, .11, { to: 1536, type: 'sine' });
+        tone(1218, .29, .055, { delay: .07, to: 971 });
+        sweep(760, 2150, .24, .07);
+        break;
+      case 'counter':
+        sweep(870, 4370, .22, .20);
+        tone(210, .21, .10, { to: 77, type: 'triangle' });
+        break;
       case 'frost':
       case 'fire':
       case 'thunder':

@@ -51,3 +51,14 @@ test('a quota or access failure retains a usable checkpoint in the running game'
   assert.equal(campaign.status, 'unavailable');
   assert.equal(campaign.read().name, '山门');
 });
+
+test('the latest valid training choice is restored alongside the checkpoint', () => {
+  const storage = memory();
+  const campaign = createCampaign(() => storage);
+  campaign.reach('gate', [clues.bell], 'flow');
+  campaign.chooseTraining('guard');
+  campaign.chooseTraining('corrupt');
+  const restored = createCampaign(() => storage).read();
+  assert.equal(restored.training, 'guard');
+  assert.deepEqual(restored.journal, [clues.bell]);
+});

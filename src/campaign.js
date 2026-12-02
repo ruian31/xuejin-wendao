@@ -1,4 +1,5 @@
 import { clues } from './story.js';
+import { isTraining } from './combat-rules.js';
 
 const key = 'xuejin-journey';
 const version = 1;
@@ -13,7 +14,7 @@ function decode(raw) {
     const data = JSON.parse(raw);
     if (!data || data.version !== version || !Object.hasOwn(positions, data.checkpoint)) return null;
     const ids = Array.isArray(data.clues) ? data.clues.filter((id) => scrollNames.has(id)) : [];
-    return { version, checkpoint: data.checkpoint, clues: [...new Set(ids)] };
+    return { version, checkpoint: data.checkpoint, clues: [...new Set(ids)], training: isTraining(data.training) ? data.training : null };
   } catch {
     return null;
   }
@@ -24,6 +25,7 @@ function journeyFrom(record) {
   return {
     ...positions[record.checkpoint],
     id: record.checkpoint,
+    training: record.training,
     journal: record.clues.map((id) => clues[id]),
   };
 }
@@ -56,12 +58,17 @@ export function createCampaign(getStorage = () => globalThis.localStorage) {
   return {
     read: () => journeyFrom(record),
     get status() { return status; },
-    reach(checkpoint, journal) {
+    reach(checkpoint, journal, training = null) {
       if (!Object.hasOwn(positions, checkpoint)) throw new Error(`Unknown checkpoint ${checkpoint}`);
       const ids = knownClues.filter((id) => journal.includes(clues[id]));
-      record = { version, checkpoint, clues: ids };
+      record = { version, checkpoint, clues: ids, training: isTraining(training) ? training : null };
       persist();
       return journeyFrom(record);
+    },
+    chooseTraining(training) {
+      if (!record || !isTraining(training)) return;
+      record = { ...record, training };
+      persist();
     },
     clear() {
       record = null;
