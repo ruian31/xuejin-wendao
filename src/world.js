@@ -31,14 +31,6 @@ function textureFromCanvas(size, draw) {
 }
 
 function createGround() {
-  const geometry = new THREE.PlaneGeometry(116, 176, 140, 196);
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, 0, -44);
-  const vertices = geometry.attributes.position;
-  for (let index = 0; index < vertices.count; index++) {
-    vertices.setY(index, groundHeight(vertices.getX(index), vertices.getZ(index)));
-  }
-  geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .91 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = 'varying vec3 terrainPosition;\n' + shader.vertexShader.replace(
@@ -110,9 +102,33 @@ function createGround() {
     `);
   };
   material.customProgramCacheKey = () => 'xuejin-drift-and-bedrock';
-  const ground = new THREE.Mesh(geometry, material);
-  ground.receiveShadow = true;
-  ground.name = '雪蚀的冻土与石径';
+  const ground = new THREE.Group();
+  ground.name = '无遮挡时可见的冻土与石径';
+  const rows = 7;
+  const columns = 4;
+  const depth = 176 / rows;
+  const width = 116 / columns;
+  const tangent = new THREE.Vector3();
+  const delta = .31;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const geometry = new THREE.PlaneGeometry(width, depth, 140 / columns, 196 / rows);
+      geometry.rotateX(-Math.PI / 2);
+      geometry.translate(-58 + width * (column + .5), 0, -132 + depth * (row + .5));
+      const { position, normal } = geometry.attributes;
+      for (let vertex = 0; vertex < position.count; vertex++) {
+        const x = position.getX(vertex);
+        const z = position.getZ(vertex);
+        position.setY(vertex, groundHeight(x, z));
+        tangent.set(groundHeight(x - delta, z) - groundHeight(x + delta, z), delta * 2,
+          groundHeight(x, z - delta) - groundHeight(x, z + delta)).normalize();
+        normal.setXYZ(vertex, tangent.x, tangent.y, tangent.z);
+      }
+      const tile = new THREE.Mesh(geometry, material);
+      tile.receiveShadow = true;
+      ground.add(tile);
+    }
+  }
   return ground;
 }
 
