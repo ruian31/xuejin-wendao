@@ -84,7 +84,7 @@ export function createRegion(scene) {
     [3.2, 6.2, 0xffcb87],
     [-6.0, -8.2, 0xcab6ff],
     [5.9, -8.2, 0x8ef2d1],
-    [7.2, 9.6, 0xffa85c],
+    [7.9, 9.8, 0xffa85c],
   ]) {
     animations.push(createLanternStand(root, x, z, tint));
     obstacles.push({ x, z, r: .24 });
