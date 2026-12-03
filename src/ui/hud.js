@@ -405,6 +405,10 @@ export function createHud(root, onAction) {
           <span class="vital-name">灵力</span><div class="vital-track" role="meter" aria-label="灵力"><span></span></div><span class="vital-value" data-ref="spiritValue"></span>
         </div>
       </div>
+      <div class="lobby-status" data-ref="lobbyStatus" hidden>
+        <strong data-ref="lobbyEconomy">灵石 90 · 照雪·外门弟子</strong>
+        <span data-ref="lobbySky">破晓</span>
+      </div>
     </div>
     <div class="arts-rail" aria-label="术法与战斗">
       <div class="element-picker" aria-label="当前元素">
@@ -851,6 +855,7 @@ export function createHud(root, onAction) {
       root.toggleAttribute('data-sect-lobby', lobby);
       refs.lobbyLocation.hidden = !lobby;
       refs.lobbyTravel.hidden = !lobby;
+      refs.lobbyStatus.hidden = !lobby;
       if (lobby) setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
@@ -868,6 +873,11 @@ export function createHud(root, onAction) {
         const econ = state.economy;
         const chipHtml = `灵石 ${econ.stones} <span>· ${econ.faction?.short || '照雪'}·${econ.rank.name}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
+        if (lobby) {
+          const realmTag = state.realm?.available ? ` · 可渡${state.realm.nextName}劫` : '';
+          setText(refs.lobbyEconomy, `灵石 ${econ.stones} · ${econ.faction?.short || '照雪'}·${econ.rank.name}${realmTag}`);
+          refs.lobbyStatus.classList.toggle('is-breakthrough', Boolean(state.realm?.available));
+        }
         const q = econ.quickBar;
         setText(refs.quickHealCount, q.heal_pill);
         setText(refs.quickSpiritCount, q.spirit_pill);
@@ -879,8 +889,13 @@ export function createHud(root, onAction) {
       if (state.sky) {
         const mins = Math.floor(state.sky.remainingMs / 60000);
         const secs = String(Math.floor((state.sky.remainingMs % 60000) / 1000)).padStart(2, '0');
-        setText(refs.skyChip, state.sky.marketNight ? `${state.sky.label} · 掉落×2 · ${mins}:${secs}` : `${state.sky.label} · ${mins}:${secs}`);
+        const skyText = state.sky.marketNight ? `${state.sky.label} · 掉落×2 · ${mins}:${secs}` : `${state.sky.label} · ${mins}:${secs}`;
+        setText(refs.skyChip, skyText);
         refs.skyChip.classList.toggle('is-blood-moon', Boolean(state.sky.marketNight));
+        if (lobby) {
+          setText(refs.lobbySky, state.sky.marketNight ? `${state.sky.label} · 仙楼夜拍 · ${mins}:${secs}` : skyText);
+          refs.lobbySky.classList.toggle('is-blood-moon', Boolean(state.sky.marketNight));
+        }
       }
       refs.teleportVeil.hidden = !state.teleporting;
       refs.flightControl.hidden = !state.flightAllowed || !isPlaying;

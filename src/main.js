@@ -195,6 +195,7 @@ let nextStarAt = 0;
 const heavenlyMarks = new Map();
 const expeditionTarget = new THREE.Vector3();
 const lobbyCuePoint = new THREE.Vector3();
+let lobbyWalkTarget = null;
 let clock = 0;
 let hitstop = 0;
 let trauma = 0;
@@ -427,11 +428,50 @@ function syncCompanion() {
   lastCompanionHint = '';
 }
 
+function nextStoryLabel() {
+  const maxCh = maxUnlockedStoryChapter();
+  if (state.phase !== 'complete') {
+    if (maxCh <= 1) return '第一章 · 寒灯山';
+    if (maxCh === 2) return '第二章 · 雪线以北';
+    return '第三章 · 潮生观';
+  }
+  if (!mistSea.view().cleared) return '第四章 · 沉舟雾海';
+  return '';
+}
+
+function computeSectLobbyGoal() {
+  if (sectGuideGoals[state.sectGuide]) return sectGuideGoals[state.sectGuide];
+  if (realm.available && realm.nextName) {
+    return [`修为圆满 · 可渡${realm.nextName}劫`, `点左下角境界珠，准备渡过「${realm.nextName}」天劫。`, 'sect-guide'];
+  }
+  if (questBoard.view().some((q) => q.status === 'ready')) {
+    return ['宗门悬赏已达成', '前往西侧任务殿交付悬赏，领取灵石与贡献。', 'sect-quests'];
+  }
+  if (cave.view().plots.some((p) => p.ready)) {
+    return ['洞府灵草已成熟', '步入东北雪崖洞府阵，收割灵草炼丹并收取聚灵道行。', 'sect-cave'];
+  }
+  if (skyState.marketNight) {
+    return ['子夜血月 · 仙楼夜拍开启', '经南侧云津坊市驿可赴仙楼竞拍稀世珍宝，或往妖林赚双倍灵石。', 'sect-market'];
+  }
+  const econ = economy.view();
+  const nextSword = econ.nextSword;
+  if (nextSword && econ.stones >= nextSword.stones && (econ.items.frost_iron ?? 0) >= nextSword.iron) {
+    return ['灵材齐备 · 可升炼飞剑', `前往东侧藏宝阁铸造「${nextSword.name}」，大幅提升战力。`, 'sect-pavilion'];
+  }
+  const nextStory = nextStoryLabel();
+  if (nextStory) {
+    return [`主线推进 · ${nextStory}`, `踏上南侧九州传送阵前往${nextStory}，寻觅师父线索。`, 'sect-portal'];
+  }
+  return ['登临问剑雪塔 · 冲刺化神', '步入西北问剑雪塔引路阵挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
+}
+
 function customInteractions() {
   const points = customRegion?.getInteractables(enemiesAlive(), {
     foxOwned: economy.hasCompanion('fox'),
     factionId: economy.view().faction.id,
     storyGuide: state.sectGuide,
+    marketNight: skyState.marketNight,
+    nextStoryLabel: nextStoryLabel(),
   }) ?? [];
   return [...points, ...(wildVisit?.nodes() ?? [])];
 }
@@ -1285,7 +1325,7 @@ function updateGoal() {
     if (customRegion.id === 'sect') {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
-        : sectGuideGoals[state.sectGuide] ?? ['游历照雪剑宗', '去任务殿接悬赏，到藏宝阁补给，或找演武台的同门切磋。'];
+        : computeSectLobbyGoal();
     } else if (customRegion.id === 'market') {
       [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
     } else if (customRegion.id === 'cave') {
@@ -1348,7 +1388,8 @@ function activeLandmark() {
   if (customRegion) {
     const list = customInteractions();
     if (customRegion.id === 'sect' && !enemiesAlive()) {
-      const objective = list.find((item) => item.id === sectGuideGoals[state.sectGuide]?.[2]);
+      const targetId = computeSectLobbyGoal()[2];
+      const objective = list.find((item) => item.id === targetId);
       if (objective) return expeditionTarget.set(objective.x, 0, objective.z);
     }
     const nearest = list
@@ -1427,8 +1468,36 @@ function interactCustomRegion(nearby) {
       speak(sectGuideSpeaker, '裴照是守雪驿的人，阿芒还在等他。传送阵能送你到山门外，往东北找有窗灯的雪驿，把镇魂铃给她看看。', 12);
       notify('线索已交 · 雪驿可以前往', 3.8);
       sound.play('pass');
+    } else {
+      const [goalTitle, goalDesc] = computeSectLobbyGoal();
+      const econ = economy.view();
+      const progressNote = mistSea.view().cleared
+        ? '沉舟雾海的残信已启封，师兄姐们都在传你的名号。'
+        : state.phase === 'complete'
+          ? '潮生观一行风波已定，听说东北沉舟雾海近来异动频生。'
+          : `你如今已是${realm.name}境的${econ.faction.name}${econ.rank.name}。`;
+      speak(sectGuideSpeaker, `${progressNote}眼下最要紧的是「${goalTitle}」——${goalDesc}`, 9.5);
     }
     updateGoal();
+    return;
+  }
+  if (id === 'sect-notice') {
+    const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
+    const mins = Math.floor(skyState.remainingMs / 60000);
+    const secs = String(Math.floor((skyState.remainingMs % 60000) / 1000)).padStart(2, '0');
+    const readyQuests = questBoard.view().filter((q) => q.status === 'ready').length;
+    const todayRec = dailyLedger.getRecord(dailyDateKey());
+    const towerLine = todayRec.bestFloor > 0 ? `今日雪塔最高 ${todayRec.bestFloor} 层` : '今日雪塔尚未登榜';
+    speak('照雪宗门告示', `【天象】${skyState.label}（余 ${mins}:${secs}）${skyState.marketNight ? ' · 血月夜拍正开！' : ''}。【山海异象】${anomaly.title}（${anomaly.regionName}）。【战绩】${towerLine}${readyQuests ? ` · 任务殿有 ${readyQuests} 单悬赏待领赏` : ''}。`, 10);
+    return;
+  }
+  if (id === 'sect-tower') {
+    expeditionBookReturn = 'play';
+    beginExpedition('tower', { mode: towerMode });
+    return;
+  }
+  if (id === 'sect-market') {
+    teleportToRegion('market');
     return;
   }
   if (id === 'sect-portal' && ['outbound', 'north'].includes(state.sectGuide)) {
@@ -1975,7 +2044,19 @@ function moveActor(position, x, z, radius) {
 function inputDirection() {
   const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + touch.x;
   const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + touch.y;
-  return work.copy(right).multiplyScalar(x).addScaledVector(back, z).clampLength(0, 1);
+  if (x !== 0 || z !== 0) {
+    lobbyWalkTarget = null;
+    return work.copy(right).multiplyScalar(x).addScaledVector(back, z).clampLength(0, 1);
+  }
+  if (state.lobby && lobbyWalkTarget) {
+    work.set(lobbyWalkTarget.x - player.x, 0, lobbyWalkTarget.z - player.z);
+    if (work.lengthSq() < 0.16) {
+      lobbyWalkTarget = null;
+      return work.set(0, 0, 0);
+    }
+    return work.normalize();
+  }
+  return work.set(0, 0, 0);
 }
 
 function faceTarget(range, preferred) {
@@ -2001,6 +2082,7 @@ function faceTarget(range, preferred) {
 }
 
 function startAttack(preferred) {
+  if (state.lobby) return;
   if (dash > 0) {
     if (state.counterReady > 0) queuedCounter = true;
     return;
@@ -2026,6 +2108,7 @@ function startAttack(preferred) {
 }
 
 function startSkill() {
+  if (state.lobby) return;
   if (state.skillCooldown > 0 || dash > 0 || skill || (relicPulse > 0 && !relicEffect)) return;
   if (state.spirit < 23) {
     notify('灵力不足', 1.35);
@@ -2061,6 +2144,7 @@ function startDash() {
 }
 
 function ringRelic() {
+  if (state.lobby) return;
   if (!state.relicUnlocked) {
     notify('镇魂铃仍封在阵中。', 1.6);
     return;
@@ -2654,7 +2738,8 @@ function refreshHud() {
   }
   const activeEnemies = enemiesAlive() > 0;
   state.lobby = customRegion?.id === 'sect' && !expedition && !activeEnemies;
-  state.lobbyCue = state.lobby && Boolean(state.prompt || sectGuideGoals[state.sectGuide]);
+  if (!state.lobby) lobbyWalkTarget = null;
+  state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));
@@ -3248,9 +3333,21 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   unlockAudio();
   pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
   raycaster.setFromCamera(pointer, camera);
-  const target = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
-  if (target) target.sub(player).setY(0).normalize();
-  startAttack(target && target.lengthSq() > 0 ? target : undefined);
+  const hit = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
+  if (state.lobby) {
+    if (hit && customRegion) {
+      const b = customRegion.bounds;
+      lobbyWalkTarget = new THREE.Vector3(
+        THREE.MathUtils.clamp(hit.x, b.minX + 0.6, b.maxX - 0.6),
+        0,
+        THREE.MathUtils.clamp(hit.z, b.minZ + 0.6, b.maxZ - 0.6),
+      );
+      fx.charge(lobbyWalkTarget, 0x99dcff);
+    }
+    return;
+  }
+  if (hit) hit.sub(player).setY(0).normalize();
+  startAttack(hit && hit.lengthSq() > 0 ? hit : undefined);
 });
 
 function resize() {
