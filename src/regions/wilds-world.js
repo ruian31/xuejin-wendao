@@ -4,9 +4,65 @@ import {
   createSnowPine,
   createTeleportArray,
   disposeHierarchy,
+  makeCanvasTexture,
   makeRuneRingTexture,
   makeStoneFloorTexture,
 } from './region-kit.js';
+
+const foxTrail = { id: 'wilds-companion', x: 7.1, z: -8.9, radius: 2.25, label: '查看雪中狐迹 · 以回春丹救助灵狐' };
+
+function createFoxTrail(root) {
+  const group = new THREE.Group();
+  group.name = '雪中灵狐的足迹';
+  const paw = makeCanvasTexture(128, 128, (ctx) => {
+    ctx.translate(64, 63);
+    const shade = ctx.createRadialGradient(0, 0, 5, 0, 0, 57);
+    shade.addColorStop(0, '#bae9f247');
+    shade.addColorStop(1, '#88d7ff00');
+    ctx.fillStyle = shade;
+    ctx.fillRect(-64, -64, 128, 128);
+    ctx.fillStyle = '#202e55ba';
+    ctx.strokeStyle = '#b1eef7c4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.bezierCurveTo(-12, -8, -23, 17, -12, 22);
+    ctx.quadraticCurveTo(0, 18, 13, 22);
+    ctx.bezierCurveTo(25, 18, 9, -8, 0, -8);
+    ctx.fill();
+    ctx.stroke();
+    for (const [x, y, angle] of [[-20, -14, -.8], [-8, -26, -.4], [8, -27, .37], [23, -16, .65]]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, 4, 6.6, angle, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  });
+  const track = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(.59, .59),
+    new THREE.MeshBasicMaterial({ map: paw, transparent: true, depthWrite: false, opacity: .88 }),
+    7,
+  );
+  const transform = new THREE.Object3D();
+  for (let i = 0; i < track.count; i++) {
+    const t = i / (track.count - 1);
+    const x = THREE.MathUtils.lerp(4.65, foxTrail.x, t) + (i % 2 ? -.15 : .1);
+    transform.position.set(x, .038 + i * .001, THREE.MathUtils.lerp(-5.75, foxTrail.z, t));
+    transform.rotation.set(-Math.PI / 2, 0, -.55 + Math.sin(i * 2.4) * .13);
+    transform.updateMatrix();
+    track.setMatrixAt(i, transform.matrix);
+  }
+  const ember = new THREE.Mesh(new THREE.OctahedronGeometry(.125, 0), new THREE.MeshBasicMaterial({ color: 0xadddf9, toneMapped: false }));
+  ember.position.set(foxTrail.x, .34, foxTrail.z);
+  group.add(track, ember);
+  root.add(group);
+  return (time, ready) => {
+    group.visible = ready;
+    if (!ready) return;
+    ember.position.y = .43 + Math.sin(time * 1.95) * .13;
+    ember.rotation.y = time * .83;
+  };
+}
 
 function createHarvestNode(root, x, z, kind) {
   const group = new THREE.Group();
@@ -102,6 +158,7 @@ export function createRegion(scene) {
     { id: 'wilds-iron-1', x: -11.5, z: -2.4, kind: 'iron', label: '开采寒铁灵矿脉', respawnAt: 0 },
     { id: 'wilds-iron-2', x: 11.2, z: -13.4, kind: 'iron', label: '开采寒铁灵矿脉', respawnAt: 0 },
   ].map((node) => ({ ...node, visual: createHarvestNode(root, node.x, node.z, node.kind) }));
+  const updateFoxTrail = createFoxTrail(root);
 
   // Snow pines and rocks
   const pineCoords = [
@@ -121,6 +178,7 @@ export function createRegion(scene) {
   scene.add(root);
 
   let localClock = 0;
+  let foxOwned = false;
 
   return {
     id: 'mist-reef',
@@ -143,7 +201,7 @@ export function createRegion(scene) {
       target.respawnAt = localClock + 22;
       return target;
     },
-    getInteractables(enemiesRemaining) {
+    getInteractables(enemiesRemaining, { foxOwned: ownsFox = foxOwned } = {}) {
       const list = [
         { id: 'wilds-portal', x: 0, z: 11.2, radius: 3.2, label: '开启山海大舆图 · 御剑传送' },
       ];
@@ -152,15 +210,18 @@ export function createRegion(scene) {
           list.push({ id: node.id, x: node.x, z: node.z, radius: 2.35, label: node.label });
         }
       }
+      if (!ownsFox) list.push(foxTrail);
       if (!enemiesRemaining) {
         list.push({ id: 'wilds-boss', x: 0, z: -16.5, radius: 3.4, label: '惊动妖王古坛（斩妖王夺寒铁与灵石）' });
       }
       return list;
     },
-    update(dt, time) {
+    update(dt, time, _player, state = {}) {
       localClock += dt;
+      if (typeof state.foxOwned === 'boolean') foxOwned = state.foxOwned;
       for (const fn of animations) fn(time);
       for (const node of resources) node.visual.update(time, node.respawnAt <= localClock);
+      updateFoxTrail(time, !foxOwned);
     },
     dispose() {
       disposeHierarchy(root);

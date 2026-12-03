@@ -21,7 +21,7 @@ export const worldRegions = [
     y: 515,
     realmHint: '炼气可入',
     summary: '山海交界处的散修坊市。灯火彻夜不歇，可将猎妖所得内丹与灵草高价出手，也能淘到打折丹符与奇珍。',
-    features: ['灵材收购换灵石', '坊市特惠丹符', '黑市奇珍与传闻'],
+    features: ['灵材收购换灵石', '坊市特惠丹符', '云津仙楼实时报价与稀世拍品'],
     lazy: true,
     load: () => import('./market-world.js'),
   },
@@ -47,7 +47,7 @@ export const worldRegions = [
     y: 385,
     realmHint: '炼气～筑基',
     summary: '寒灯山东麓的古林灵脉。盛产寒霜灵草与寒铁精髓，常有妖群与林间妖王出没，适合刷取灵石、内丹与悬赏。',
-    features: ['寒霜灵草采集', '寒铁灵矿脉', '巡逻妖群掉灵石', '林间妖王祭坛'],
+    features: ['寒霜灵草采集', '寒铁灵矿脉', '巡逻妖群掉灵石', '林间妖王祭坛与灵狐奇遇'],
     lazy: true,
     load: () => import('./wilds-world.js'),
   },
@@ -105,7 +105,8 @@ export const worldRoutes = [
   ['mist-reef', 'tide-temple'],
 ];
 
-const regionIndex = new Map(worldRegions.map((item) => [item.id, item]));
+const ambushRoad = { id: 'black-road', name: '断雪古道', kind: 'wilds', lazy: true, load: () => import('./ambush-world.js') };
+const regionIndex = new Map([...worldRegions, ambushRoad].map((item) => [item.id, item]));
 
 export function getRegion(id) {
   return regionIndex.get(id) ?? null;

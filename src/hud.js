@@ -2,6 +2,9 @@ import './style.css';
 import { echoSites, finalLamps, northArena, station, trailNote } from './story.js';
 import { tideLandmarks as tidePoints } from './tide-story.js';
 import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
+import { renderAuction, renderCompanions } from './market-hud.js';
+
+const worldPanels = ['world-map', 'quests', 'pavilion', 'auction', 'companions'];
 
 const icons = {
   sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
@@ -168,6 +171,8 @@ const screens = {
   'world-map': { glyph: 'map', title: '山海大舆图', text: '选定九州节点，御剑遁光传送（场景按需加载）。', actions: [['close', '收起大舆图']] },
   quests: { glyph: 'journal', title: '宗门任务殿', text: '承接除妖悬赏与灵材委托，赚取灵石与宗门贡献。', actions: [['close', '离开任务殿']] },
   pavilion: { glyph: 'star', title: '藏宝阁与储物袋', text: '以灵石与宗门贡献换取丹药、符箓、功法玉简并铸炼本命飞剑。', actions: [['close', '收起藏宝阁']] },
+  auction: { glyph: 'star', title: '云津仙楼拍卖', text: '', actions: [['close', '离席']] },
+  companions: { glyph: 'frost', title: '伴灵谱', text: '', actions: [['close', '合上伴灵谱']] },
   'tower-draft': { glyph: 'tower', title: '雪塔择诀', text: '选一枚道箓，带入下一层。', actions: [['tower-retire', '收剑离塔 · 结算本局']] },
   'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
   'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['open-report', '生成问道战报'], ['expeditions', '山行录']] },
@@ -331,6 +336,7 @@ export function createHud(root, onAction) {
         <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
         <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
         <button type="button" class="world-nav-pill" data-action="pavilion" title="打开藏宝阁与储物袋（C）">藏宝阁<kbd>C</kbd></button>
+        <button type="button" class="world-nav-pill" data-action="companions" title="打开伴灵谱（P）">伴灵谱<kbd>P</kbd></button>
         <span class="world-currency-chip" data-ref="currencyChip">灵石 90 <span>· 外门弟子</span></span>
       </div>
       <article class="objective-panel">
@@ -711,6 +717,7 @@ export function createHud(root, onAction) {
     let first = actions[0];
     if (!refs.training.hidden) first = refs.training.firstElementChild;
     if (!refs.largeMap.hidden) first = refs.largeMap;
+    if (!refs.worldPanel.hidden) first = refs.worldPanel.querySelector('button:not(:disabled)') ?? first;
     if (!refs.expeditionCatalog.hidden) first = refs.expeditionCatalog;
     if (!refs.towerDraft.hidden && refs.towerChoices.firstElementChild) first = refs.towerChoices.firstElementChild;
     const last = actions[actions.length - 1];
@@ -848,6 +855,15 @@ export function createHud(root, onAction) {
         if (sig !== previousWorldPanelSig) {
           previousWorldPanelSig = sig;
           renderPavilionPanel(refs.worldPanel, state.pavilionPanel);
+        }
+      } else if (screen === 'auction' && state.auctionPanel) {
+        previousWorldPanelSig = 'auction';
+        renderAuction(refs.worldPanel, state.auctionPanel);
+      } else if (screen === 'companions' && state.companionPanel) {
+        const sig = 'cp:' + JSON.stringify(state.companionPanel);
+        if (sig !== previousWorldPanelSig) {
+          previousWorldPanelSig = sig;
+          renderCompanions(refs.worldPanel, state.companionPanel);
         }
       } else {
         previousWorldPanelSig = '';
@@ -1000,7 +1016,7 @@ export function createHud(root, onAction) {
         if (previousScreen === 'play' && !isPlaying) previousFocus = document.activeElement;
         previousScreen = screen;
         refs.overlay.hidden = isPlaying;
-        const isWorldPanel = ['world-map', 'quests', 'pavilion'].includes(screen);
+        const isWorldPanel = worldPanels.includes(screen);
         refs.sheet.classList.toggle('is-map', screen === 'map');
         refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
         refs.sheet.classList.toggle('is-tower-draft', screen === 'tower-draft');
@@ -1035,7 +1051,7 @@ export function createHud(root, onAction) {
           refs.expeditionCatalog.hidden = screen !== 'expeditions';
           refs.towerDraft.hidden = screen !== 'tower-draft';
           refs.reportPreview.hidden = screen !== 'report';
-          refs.worldPanel.hidden = !['world-map', 'quests', 'pavilion'].includes(screen);
+          refs.worldPanel.hidden = !isWorldPanel;
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
           let filteredActions = result?.noRetry ? data.actions.filter(([action]) => action !== 'expedition-retry') : [...data.actions];
           if (screen === 'expedition-end' && result?.canReport) filteredActions.splice(1, 0, ['open-report', '生成问道战报']);
@@ -1054,6 +1070,7 @@ export function createHud(root, onAction) {
           if (screen === 'training') firstAction = refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild;
           if (screen === 'expeditions') firstAction = refs.expeditionCatalog;
           if (screen === 'tower-draft') firstAction = refs.towerChoices.firstElementChild || firstAction;
+          if (isWorldPanel) firstAction = refs.worldPanel.querySelector('button:not(:disabled)') ?? firstAction;
           firstAction?.focus({ preventScroll: true });
         }
       }

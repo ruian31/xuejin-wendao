@@ -21,6 +21,9 @@ import { computeReportRank, formatShareText, renderReportCard } from './report-c
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
 import { createRegionLoader } from './regions/loader.js';
 import { createSectEconomy, itemCatalog } from './inventory.js';
+import { createAuction } from './auction.js';
+import { companionSpecies, createCompanionVisual } from './companions.js';
+import { createStoneDrops } from './stone-drops.js';
 import { createQuestBoard } from './sect-quests.js';
 
 const game = document.querySelector('#game');
@@ -114,6 +117,7 @@ const expeditionWorld = createExpeditionWorld(scene);
 let customRegion = null;
 const regionLoader = createRegionLoader(scene, { resolveRegion: getRegion });
 const groundHeight = (x, z) => customRegion ? customRegion.groundHeight(x, z) : z > 60 ? 0 : world.groundHeight(x, z);
+const companionVisual = createCompanionVisual(scene, groundHeight);
 const fx = createEffects(scene, camera, game, { groundHeight });
 const sound = createAudio();
 const music = createMusic();
@@ -295,6 +299,8 @@ function clearCombat(resetTechniques = true) {
   enemies.length = 0;
   boss = undefined;
   fx.clear();
+  stoneDrops.clear();
+  companionVisual.hide();
   sound.stopTransient();
   fallingStar = null;
   heavenlyMarks.clear();
@@ -353,9 +359,106 @@ function reloadProgressStores() {
   realms = createRealmJourney();
   dailyLedger = createDailyLedger();
   economy = createSectEconomy();
+  auction = null;
+  syncCompanion();
   questBoard = createQuestBoard();
   realm = realms.view();
   cultivationStats = characterStats();
+}
+
+let auction = null;
+let auctionWindow = -1;
+let auctionHudAt = 0;
+let companionCastAt = 0;
+let lastCompanionHint = '';
+let companionCasts = 0;
+let companionFinds = 0;
+const companionTarget = new THREE.Vector3();
+
+const stoneDrops = createStoneDrops(scene, groundHeight, ({ point, value }, byCompanion) => {
+  economy.addStones(value);
+  if (byCompanion) companionFinds++;
+  fx.label(point.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, .6), `${byCompanion ? '灵宠拾取 ' : '+'}${value} 灵石`, 0xffdf9b, byCompanion);
+  sound.play('interact');
+});
+
+function syncCompanion() {
+  companionVisual.equip(economy.activeCompanion()?.id ?? null);
+  companionCastAt = clock + 1.8;
+  lastCompanionHint = '';
+}
+
+function customInteractions() {
+  return customRegion?.getInteractables(enemiesAlive(), { foxOwned: economy.hasCompanion('fox') }) ?? [];
+}
+
+function openAuction() {
+  const window = Math.floor(Date.now() / (20 * 60 * 1000));
+  if (!auction || (auctionWindow !== window && auction.view().phase !== 'bidding')) {
+    auctionWindow = window;
+    auction = createAuction({
+      seed: `yun-jin:${window}`,
+      listLots: economy.auctionAvailable(window),
+      balance: () => economy.stones,
+      settle({ id, price, ambush }) {
+        const won = economy.buyAuctionLot(id, price, ambush, window);
+        if (won) sound.play('pass');
+        return won;
+      },
+    });
+  }
+  panelNotice = '';
+  auctionHudAt = 0;
+  setScreen('auction');
+}
+
+function spawnRoadAmbush() {
+  const active = economy.roadAmbush() === 'marked';
+  customRegion.setAmbushStage(active ? 'fight' : 'loot');
+  if (!active) return;
+  boss = addEnemy('warden', 0, -4, .8, { name: '黑袍魔修·墨无归', hp: 164, damage: 16, range: 4.6, roadAmbusher: true });
+  addEnemy('sentinel', 4, -4, 1.15, { name: '血符纸傀', hp: 55, damage: 12, roadAmbusher: true });
+  speak('墨无归', '仙楼里人多，不能动手。道友把刚拍下的重宝留下，我让你走完这条路。', 7);
+  sound.play('warden-warning');
+}
+
+function updateCompanion(dt, moving) {
+  const companion = towerDailyDate && expedition?.run.id === 'tower' ? null : economy.activeCompanion();
+  if (!companion) {
+    stoneDrops.update(clock, player, null, 0);
+    return;
+  }
+  const animal = companionSpecies[companion.id];
+  let hint = null;
+  if (customRegion?.id === 'mist-reef' && !expedition) {
+    const nodes = customInteractions().filter((item) => /wilds-(herb|iron|companion)/.test(item.id) || item.kind === 'stash');
+    const nearby = 5.2 + companion.rank * .55;
+    hint = nodes.filter((item) => (item.x - player.x) ** 2 + (item.z - player.z) ** 2 <= nearby ** 2)
+      .sort((a, b) => (a.x - player.x) ** 2 + (a.z - player.z) ** 2 - (b.x - player.x) ** 2 - (b.z - player.z) ** 2)[0];
+  }
+  if (hint && hint.id !== lastCompanionHint) {
+    if (enemiesAlive() === 0) notify(`${animal.name}发现附近藏有灵物`, 1.7);
+    sound.play('interact');
+  }
+  lastCompanionHint = hint?.id ?? '';
+  companionVisual.update(dt, clock, player, heading, hint ? companionTarget.set(hint.x, groundHeight(hint.x, hint.z), hint.z) : null, moving);
+  stoneDrops.update(clock, player, companionVisual.position, 3.4 + companion.rank * .65);
+  if (clock < companionCastAt || state.screen !== 'play') return;
+  let target;
+  let best = -Infinity;
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0 || enemy.delay > 0) continue;
+    const d2 = enemy.actor.object.position.distanceToSquared(player);
+    if (d2 > 7.4 ** 2) continue;
+    const complementary = enemy.mark?.until > clock && enemy.mark.element !== animal.element;
+    const score = (complementary ? 56 : 0) - d2;
+    if (score > best) { best = score; target = enemy; }
+  }
+  if (!target) return;
+  companionCastAt = clock + 4.5 - companion.rank * .53;
+  companionCasts++;
+  companionVisual.strike(target.actor.object.position, clock);
+  techniques.contact(target, { element: animal.element }, clock, () => damageEnemy(target, 4 + companion.rank * 3, animal.color, false, 0, '', 1));
 }
 
 function currentWorldRegionId() {
@@ -397,7 +500,9 @@ function startSectDuel() {
 }
 
 async function teleportToRegion(regionId) {
-  const region = getRegion(regionId);
+  if (state.teleporting) return;
+  const intercept = regionId === 'mist-reef' && customRegion?.id !== 'black-road' && economy.roadAmbush();
+  const region = getRegion(intercept ? 'black-road' : regionId);
   if (!region || !isRegionUnlocked(region, { maxChapter: maxUnlockedStoryChapter() })) return;
   if (expedition) return;
   if (enemiesAlive() > 0) {
@@ -424,9 +529,16 @@ async function teleportToRegion(regionId) {
 
   if (region.lazy) {
     if (!customRegion) {
-      storyRegionReturn = { x: player.x, z: player.z, chapter: state.chapter };
+      storyRegionReturn = { x: player.x, z: player.z, chapter: state.chapter, relicUnlocked: state.relicUnlocked };
     }
-    const loaded = await regionLoader.enter(region.id);
+    let loaded;
+    try { loaded = await regionLoader.enter(region.id); }
+    catch {
+      state.teleporting = '';
+      panelNotice = '遁光未能落地，请重试。';
+      refreshHud();
+      return;
+    }
     if (!loaded) {
       state.teleporting = '';
       refreshHud();
@@ -441,8 +553,11 @@ async function teleportToRegion(regionId) {
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    if (customRegion.id === 'black-road') spawnRoadAmbush();
     const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
-    if (anomaly.regionId === customRegion.id) {
+    if (customRegion.id === 'black-road') {
+      notify(economy.roadAmbush() === 'marked' ? '遁光被斩断 · 雪道有人截杀！' : '回到截杀处 · 储物袋还在雪道上', 4.2);
+    } else if (anomaly.regionId === customRegion.id) {
       notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
     } else {
       notify(`已御剑抵达 · ${customRegion.name}`, 2.6);
@@ -460,6 +575,7 @@ async function teleportToRegion(regionId) {
     };
     const dest = chapterSpawns[region.id];
     if (storyRegionReturn && dest && storyRegionReturn.chapter === dest.chapter) {
+      state.relicUnlocked = storyRegionReturn.relicUnlocked;
       positionHero(storyRegionReturn.x, storyRegionReturn.z);
     } else if (dest) {
       if (state.chapter < dest.chapter) state.chapter = dest.chapter;
@@ -479,7 +595,7 @@ async function teleportToRegion(regionId) {
 
 function useConsumable(id) {
   const item = itemCatalog[id];
-  if (!item) return;
+  if (!item || (item.category !== '符箓' && item.category !== '丹药')) return;
   if (!economy.consumeItem(id)) {
     notify(`${item.name}已用尽，可去藏宝阁购入或炼丹。`, 2.0);
     return;
@@ -511,13 +627,15 @@ function useConsumable(id) {
     }
     sound.play('heavenly-strike');
     notify('祭出九霄引雷符 · 天雷轰顶！', 2.1);
-  } else if (id === 'ward_talisman' || id === 'foundation_pill') {
-    const isFoundation = id === 'foundation_pill';
-    pillShieldUntil = clock + (isFoundation ? 30 : 15);
-    pillShieldRatio = isFoundation ? 0.55 : 0.6;
+  } else if (['ward_talisman', 'foundation_pill', 'perfect_foundation_pill'].includes(id)) {
+    const perfect = id === 'perfect_foundation_pill';
+    const isFoundation = id !== 'ward_talisman';
+    const duration = perfect ? 42 : isFoundation ? 30 : 15;
+    pillShieldUntil = clock + duration;
+    pillShieldRatio = perfect ? .4 : isFoundation ? .55 : .6;
     fx.relic(player, isFoundation ? 0xffe49e : 0xa5e8ff);
     sound.play('relic');
-    notify(isFoundation ? '服下筑基护劫丹 · 30 秒护劫灵盾！' : '激活护雪金符 · 15 秒强力减伤', 2.8);
+    notify(`${item.name} · ${duration} 秒护体`, 2.8);
   }
   refreshHud();
 }
@@ -530,17 +648,21 @@ function notifyQuestUpdates(updates) {
 
 function grantKillLoot(enemy) {
   const isBoss = Boolean(enemy.large);
+  economy.companionBond(isBoss ? 6 : 2);
+  if (enemy.roadAmbusher) return;
   const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
   const inAnomaly = anomaly.regionId === currentWorldRegionId();
   let stones = isBoss ? 52 : 14;
   if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
-  economy.addStones(stones);
+  const scattered = customRegion?.id === 'mist-reef' && !expedition && !isBoss;
+  if (scattered) stoneDrops.put(enemy.actor.object.position, stones);
+  else economy.addStones(stones);
   economy.addItem('monster_core', isBoss ? 2 : 1);
   if (isBoss) economy.addItem('cold_iron', inAnomaly ? 2 : 1);
   else if (inAnomaly && anomaly.bonusMaterial) economy.addItem(anomaly.bonusMaterial, 1);
 
   const labelPos = enemy.actor.object.position.clone().add(new THREE.Vector3(0, isBoss ? 3.1 : 1.7, 0));
-  fx.label(labelPos, `+${stones} 灵石`, 0xffe19c, isBoss);
+  fx.label(labelPos, scattered ? `散落 ${stones} 灵石` : `+${stones} 灵石`, 0xffe19c, isBoss);
 
   if (enemy.sectDuel) {
     customDuelActive = false;
@@ -932,7 +1054,11 @@ function updateGoal() {
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
         : ['照雪剑宗 · 宗门驻地', '西去任务殿赚灵石，东进藏宝阁换丹药功法，北登演武台大比，南踏传送阵游历九州。'];
     } else if (customRegion.id === 'market') {
-      [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '西侧云津商会高价收购灵材且丹符 9 折，东侧百草丹阁可炼丹铸剑。'];
+      [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
+    } else if (customRegion.id === 'black-road') {
+      [state.objective, state.objectiveDetail] = remaining > 0 ? ['断雪古道 · 半路截杀', '对付墨无归和他的血符纸傀，留意两道落印。']
+        : economy.roadAmbush() === 'loot' ? ['拾取墨无归的储物袋', '搜取北边雪道上的灵石和丹符，再前往寒霜妖林。']
+          : ['穿过断雪古道', '前往北端崖门，继续向寒霜妖林进发。'];
     } else if (customRegion.id === 'mist-reef') {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['寒霜妖林 · 猎妖采药', `林中尚有 ${remaining} 只妖物。击杀掉灵石与内丹，两侧可采寒霜灵草与寒铁矿脉。`]
@@ -964,7 +1090,7 @@ function activeLandmark() {
     return point ? expeditionTarget.set(point.x, 0, expeditionOriginZ + point.z) : null;
   }
   if (customRegion) {
-    const list = customRegion.getInteractables(enemiesAlive());
+    const list = customInteractions();
     const nearest = list
       .map((item) => ({ item, d2: (item.x - player.x) ** 2 + (item.z - player.z) ** 2 }))
       .sort((a, b) => a.d2 - b.d2)[0]?.item;
@@ -995,7 +1121,7 @@ function promptAtPlayer() {
     return text ? { id: `expedition-${expedition.run.stage}-${text}`, text } : null;
   }
   if (customRegion) {
-    const list = customRegion.getInteractables(enemiesAlive());
+    const list = customInteractions();
     const found = list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
     return found ? { id: found.id, text: found.label } : null;
   }
@@ -1023,6 +1149,29 @@ function promptAtPlayer() {
 
 function interactCustomRegion(nearby) {
   const id = nearby.id;
+  if (id === 'market-auction') { openAuction(); return; }
+  if (id === 'ambush-loot') {
+    if (economy.claimAmbushBag()) {
+      customRegion.setAmbushStage('cleared');
+      fx.relic(player, 0xffb974);
+      sound.play('victory');
+      notify('取得墨无归储物袋 · 176 灵石、回春丹 ×2、聚灵丹、引雷符', 4.7);
+      updateGoal();
+    }
+    return;
+  }
+  if (id === 'ambush-continue') { teleportToRegion('mist-reef'); return; }
+  if (id === 'wilds-companion') {
+    if (economy.rescueFox()) {
+      syncCompanion();
+      speak('踏雪灵狐', '小狐狸吞下回春丹，把素白的尾尖递到你掌心。它循着剑上的霜息跟了上来。', 6);
+      fx.relic(player, 0x98efff);
+      sound.play('pass');
+      notify('结契 · 踏雪灵狐。按 P 或点伴灵谱可查看。', 3.6);
+    } else notify('幼狐伤得不轻。给它一颗回春丹，便可结契同行。', 2.8);
+    refreshHud();
+    return;
+  }
   if (id.endsWith('-portal')) {
     selectedMapRegion = currentWorldRegionId();
     worldPanelReturn = 'play';
@@ -1637,7 +1786,7 @@ function crossBossThreshold(enemy) {
   hideMarks(enemy);
   fx.reaction?.(enemy.actor.object.position, form.color, 6.1);
   sound.play('reaction-execution');
-  notify(expedition ? `${enemy.actor.object.name} · 二阶段` : form.call, 3.3);
+  notify(expedition || customRegion ? `${enemy.actor.object.name} · 二阶段` : form.call, 3.3);
   syncMusicMode();
 }
 
@@ -1677,6 +1826,11 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   grantKillLoot(enemy);
   if (expedition) return;
   if (customRegion) {
+    if (customRegion.id === 'black-road' && enemiesAlive() === 0 && economy.defeatAmbusher()) {
+      customRegion.setAmbushStage('loot');
+      notify('截杀已平息 · 可拾取墨无归的储物袋', 3.8);
+      sound.play('victory');
+    }
     updateGoal();
     return;
   }
@@ -1765,6 +1919,7 @@ function damageHero(amount, source) {
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    if (customRegion.id === 'black-road') spawnRoadAmbush();
     notify(customRegion.id === 'sect' ? '演武切磋落败 · 休整后可再登演武台' : '道身受创 · 已遁回传送阵旁调息', 3.2);
     sound.play('defeat');
     updateGoal();
@@ -1831,7 +1986,7 @@ function updateActions(dt) {
       attack.applied = true;
       const rules = combatRules(state.training);
       const bonuses = economy.bonuses();
-      const damage = attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo];
+      const damage = (attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo]) * economy.bonuses().swordDamageScale;
       const distance = (attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48) * bonuses.rangeScale;
       const color = realmVisuals.tint(attack.counter ? 0xffecad : elementData[state.element].color, realm.rank);
       let contacts = 0;
@@ -2112,6 +2267,8 @@ function refreshHud() {
   state.realm = realm;
   state.realmName = realm.name;
   state.economy = economy.view();
+  state.companion = economy.activeCompanion();
+  state.foxOwned = economy.hasCompanion('fox');
   state.customRegion = customRegion ? { id: customRegion.id, name: customRegion.name } : null;
   if (state.screen === 'world-map') {
     const maxChapter = maxUnlockedStoryChapter();
@@ -2128,6 +2285,10 @@ function refreshHud() {
     state.questsPanel = { quests: questBoard.view(), economy: state.economy, notice: panelNotice };
   } else if (state.screen === 'pavilion') {
     state.pavilionPanel = { economy: state.economy, tab: pavilionTab, inMarket: pavilionInMarket, notice: panelNotice };
+  } else if (state.screen === 'auction') {
+    state.auctionPanel = { ...auction.view(), notice: panelNotice };
+  } else if (state.screen === 'companions') {
+    state.companionPanel = { ...economy.companionView(), notice: panelNotice, restricted: activeEnemies || Boolean(expedition) };
   }
   if (state.screen === 'expeditions') {
     state.expeditions = {
@@ -2185,6 +2346,7 @@ function step(dt) {
     if (state.screen !== 'play') break;
     updateEnemy(enemy, dt);
   }
+  if (state.screen === 'play') updateCompanion(dt, movingSpeed);
   if (expedition && state.screen === 'play') {
     expedition.tick(dt, enemiesAlive());
     if (state.screen === 'play') {
@@ -2236,6 +2398,40 @@ function handleAction(action) {
     return;
   }
   unlockAudio();
+  if (state.screen === 'auction' && typeof action === 'string') {
+    if (['close', 'pause'].includes(action)) {
+      if (auction.view().leader?.id === 'player' && auction.view().phase === 'bidding') {
+        panelNotice = '你当前出价最高，落槌后即可离开。';
+        refreshHud();
+      } else setScreen('play');
+      return;
+    }
+    const moves = { 'auction-start': 'open', 'auction-bid': 'bid', 'auction-pass': 'pass', 'auction-next': 'next' };
+    if (Object.hasOwn(moves, action) && auction[moves[action]]()) {
+      panelNotice = '';
+      sound.play('interact');
+      refreshHud();
+    }
+    return;
+  }
+  if (state.screen === 'companions' && typeof action === 'string') {
+    if (['close', 'pause', 'companions'].includes(action)) { setScreen(worldPanelReturn); return; }
+    if (state.companionPanel.restricted) return;
+    const [verb, id] = action.split(':');
+    if (verb === 'pet-equip' && economy.equipCompanion(id === 'none' ? null : id)) {
+      syncCompanion();
+      panelNotice = id === 'none' ? '灵宠已入灵囊。' : `${companionSpecies[id].name}已并肩同行。`;
+    } else if (verb === 'pet-hatch' && economy.hatchCompanion(id)) {
+      syncCompanion();
+      panelNotice = `灵契已成 · ${companionSpecies[id].name}。`;
+      sound.play('pass');
+    } else if (verb === 'pet-feed' && economy.companionBond(12, id, true)) {
+      panelNotice = `${companionSpecies[id].name}的契缘 +12。`;
+      sound.play('interact');
+    }
+    refreshHud();
+    return;
+  }
   if (state.screen === 'report' && typeof action === 'string') {
     if (action === 'report-close' || action === 'pause') {
       setScreen(reportReturnScreen);
@@ -2445,9 +2641,16 @@ function handleAction(action) {
       refreshHud();
       return;
     }
-    if (!['world-map', 'quests', 'pavilion'].includes(action)) return;
+    if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
   switch (action) {
+    case 'companions':
+      if (['play', 'pause', 'chapter-end', 'win', 'pavilion'].includes(state.screen)) {
+        if (state.screen !== 'pavilion') worldPanelReturn = state.screen;
+        panelNotice = '';
+        setScreen('companions');
+      }
+      return;
     case 'world-map':
     case 'quests':
     case 'pavilion':
@@ -2559,7 +2762,7 @@ const keyActions = {
   Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
   Digit4: 'use-item:heal_pill', Digit5: 'use-item:spirit_pill', Digit6: 'use-item:thunder_talisman',
   Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training', KeyB: 'expeditions',
-  KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion',
+  KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion', KeyP: 'companions',
 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -2658,6 +2861,7 @@ function updateCamera(dt) {
   setProjection();
 }
 
+syncCompanion();
 reset(campaign.read());
 resize();
 updateCamera(1);
@@ -2674,6 +2878,13 @@ function frame(now) {
   recentFrame = recentFrame ? recentFrame * 0.94 + raw * 0.06 : raw;
   frameCount += 1;
   if (!freezeForCapture) {
+    if (state.screen === 'auction' && !document.hidden) {
+      auction.tick(dt);
+      if (now >= auctionHudAt) {
+        auctionHudAt = now + 125;
+        refreshHud();
+      }
+    }
     if (impactBeat) {
       impactBeat.remaining -= dt;
       if (impactBeat.remaining <= 0) {
@@ -2744,6 +2955,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       realm: { ...realm },
       currentRegion: currentWorldRegionId(),
       economy: economy.view(),
+      auction: state.screen === 'auction' ? auction.view() : null,
+      ambush: economy.roadAmbush(),
+      companion: { ...economy.companionView(), casts: companionCasts, finds: companionFinds, drops: stoneDrops.count, hint: lastCompanionHint },
       musicMode,
       combat: { ...techniques.status(), preciseBells, executions, bellWindow: state.bellWindow, executionReady: state.executionReady },
     }),

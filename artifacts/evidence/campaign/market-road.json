@@ -1,0 +1,178 @@
+{
+  "desktop": {
+    "result": "PASS",
+    "scheduledWindow": 1496899,
+    "errors": [],
+    "milestones": {
+      "auction-hall": {
+        "zone": "market",
+        "time": 4.43,
+        "stones": 90,
+        "companion": null,
+        "ambush": null
+      },
+      "auction-settled": {
+        "zone": "market",
+        "time": 15.21,
+        "stones": 20,
+        "companion": null,
+        "ambush": "marked",
+        "bids": [
+          {
+            "participant": "你",
+            "stones": 42
+          },
+          {
+            "participant": "墨无归",
+            "stones": 49
+          },
+          {
+            "participant": "你",
+            "stones": 56
+          },
+          {
+            "participant": "墨无归",
+            "stones": 63
+          },
+          {
+            "participant": "你",
+            "stones": 70
+          }
+        ],
+        "purchase": {
+          "id": "egg",
+          "winner": "你",
+          "price": 70,
+          "won": true,
+          "ambush": true,
+          "line": "一锤定音。你接过封匣，墨无归已离席。"
+        }
+      },
+      "companions": {
+        "zone": "market",
+        "time": 15.5,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked"
+      },
+      "ambush": {
+        "zone": "black-road",
+        "time": 15.93,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked"
+      },
+      "pet-reaction": {
+        "zone": "black-road",
+        "time": 17.92,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked",
+        "reaction": "steam"
+      },
+      "ambush-loot": {
+        "zone": "black-road",
+        "time": 21.32,
+        "stones": 196,
+        "companion": "fox",
+        "ambush": null
+      },
+      "pet-pickup": {
+        "zone": "mist-reef",
+        "time": 26.59,
+        "stones": 221,
+        "companion": "fox",
+        "ambush": null,
+        "petPickups": 1
+      }
+    }
+  },
+  "mobile": {
+    "result": "PASS",
+    "scheduledWindow": 1496899,
+    "errors": [],
+    "milestones": {
+      "auction-hall": {
+        "zone": "market",
+        "time": 4.16,
+        "stones": 90,
+        "companion": null,
+        "ambush": null
+      },
+      "auction-settled": {
+        "zone": "market",
+        "time": 14.87,
+        "stones": 20,
+        "companion": null,
+        "ambush": "marked",
+        "bids": [
+          {
+            "participant": "你",
+            "stones": 42
+          },
+          {
+            "participant": "墨无归",
+            "stones": 49
+          },
+          {
+            "participant": "你",
+            "stones": 56
+          },
+          {
+            "participant": "墨无归",
+            "stones": 63
+          },
+          {
+            "participant": "你",
+            "stones": 70
+          }
+        ],
+        "purchase": {
+          "id": "egg",
+          "winner": "你",
+          "price": 70,
+          "won": true,
+          "ambush": true,
+          "line": "一锤定音。你接过封匣，墨无归已离席。"
+        }
+      },
+      "companions": {
+        "zone": "market",
+        "time": 15.16,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked"
+      },
+      "ambush": {
+        "zone": "black-road",
+        "time": 15.58,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked"
+      },
+      "pet-reaction": {
+        "zone": "black-road",
+        "time": 17.62,
+        "stones": 20,
+        "companion": "fox",
+        "ambush": "marked",
+        "reaction": "steam"
+      },
+      "ambush-loot": {
+        "zone": "black-road",
+        "time": 19.72,
+        "stones": 196,
+        "companion": "fox",
+        "ambush": null
+      },
+      "pet-pickup": {
+        "zone": "mist-reef",
+        "time": 24.45,
+        "stones": 221,
+        "companion": "fox",
+        "ambush": null,
+        "petPickups": 1
+      }
+    }
+  }
+}

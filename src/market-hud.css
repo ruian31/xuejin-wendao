@@ -1,0 +1,37 @@
+.auction-room,.companion-book { display:grid; gap:10px; text-align:left; color:#cbd2de; }
+.market-balance { display:flex; gap:8px; justify-content:space-between; align-items:center; color:#edcf9a; font:600 13px var(--serif); }
+.auction-lots,.auction-rivals,.auction-history { list-style:none; padding:0; margin:0; }
+.auction-lots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.auction-lots li { background:#121a28bd; border:1px solid #baa07b55; padding:6px 8px; font-size:12px; }
+.auction-lots li[aria-current] { border-color:#f1c789; color:#ffe1a8; }
+.auction-lots small,.auction-rivals span,.companion-card small { display:block; margin-top:3px; color:#b1bccc; font-size:11px; }
+.auction-focus { background:linear-gradient(135deg,#2b2134e6,#172334f5 72%); border:1px solid #b38f71; padding:13px; }
+.auction-focus header { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+.auction-focus h3,.companion-card h3 { margin:2px 0; color:#ffdfad; font:600 21px/1.2 var(--serif); }
+.auction-focus p,.companion-book p,.companion-card p { margin:5px 0; line-height:1.5; font-size:13px; }
+.auction-time { min-width:66px; text-align:center; padding:8px 5px; border:1px solid #deb780a8; color:#ffdc9d; font-variant-numeric:tabular-nums; }
+.auction-bidline { display:flex; gap:9px; align-items:center; }
+.auction-bidline strong { color:#f9cf8d; font-size:20px; }
+.auction-focus .auction-line { color:#e6c9b4; min-height:1.5em; }
+.auction-rivals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; font-size:12px; }
+.auction-rivals li { padding:6px; border:1px solid #a4a6ad54; text-align:center; }
+.auction-rivals .is-leading { border-color:#ffda95; color:#ffda95; }
+.auction-history { display:flex; flex-wrap:wrap; gap:6px 13px; font-size:11px; }
+.market-actions { display:flex; gap:6px; flex-wrap:wrap; }
+#hud .market-actions button { min-height:44px; border:1px solid #aa8f6b; background:#353040; padding:5px 11px; color:#ffdfac; cursor:pointer; }
+#hud .market-actions button:first-child:not(:disabled) { color:#241c22; background:#e0bc8b; }
+#hud .market-actions button:disabled { color:#a0abba; background:#161f2d; border-color:#687682; cursor:default; }
+.companion-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.companion-card { --pet-ink:#a2dfed; display:grid; grid-template-columns:42px minmax(0,1fr); align-items:center; gap:6px; padding:8px; background:#141f2c; border:1px solid #637585; }
+.companion-card[data-element=fire] { --pet-ink:#ffb27d; }
+.companion-card[data-element=thunder] { --pet-ink:#d0b3ff; }
+.companion-card.is-following { border-color:var(--pet-ink); }
+.companion-card h3 { color:var(--pet-ink); font-size:16px; }
+.companion-card > p,.companion-card > .market-actions { grid-column:1 / -1; }
+.companion-seal { display:grid; place-items:center; width:39px; height:39px; border:1px solid var(--pet-ink); border-radius:50%; color:var(--pet-ink); font:21px var(--serif); }
+@media (max-width:650px) {
+  .companion-grid { grid-template-columns:1fr; }
+  .companion-card p { margin:1px 0; }
+  .auction-lots li,.auction-rivals li { padding:4px; }
+  .auction-focus { padding:8px; }
+}

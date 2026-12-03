@@ -6,8 +6,109 @@ import {
   createSnowPine,
   createTeleportArray,
   disposeHierarchy,
+  makeCanvasTexture,
   makeStoneFloorTexture,
 } from './region-kit.js';
+
+function addAuctionForecourt(root, animations, obstacles) {
+  const runnerTexture = makeCanvasTexture(256, 384, (ctx, w, h) => {
+    const gradient = ctx.createLinearGradient(0, 0, w, h);
+    gradient.addColorStop(0, '#743944');
+    gradient.addColorStop(.55, '#55252f');
+    gradient.addColorStop(1, '#361c2c');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#be9260';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(11, 11, w - 22, h - 22);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(19, 19, w - 38, h - 38);
+    for (const [x, y, a] of [[w / 2, h * .28, .65], [w / 2, h / 2, 1], [w / 2, h * .72, .65]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(a, a);
+      for (const radius of [29, 37, 43]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(0, -36);
+        ctx.quadraticCurveTo(14, -10, 0, 0);
+        ctx.quadraticCurveTo(-14, -10, 0, -36);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+  const runner = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.1, 5.1),
+    new THREE.MeshStandardMaterial({ map: runnerTexture, roughness: 1 }),
+  );
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.set(0, .045, -8.18);
+  runner.receiveShadow = true;
+  root.add(runner);
+
+  const lacquer = new THREE.MeshStandardMaterial({ color: 0x542c32, roughness: .65 });
+  const gilded = new THREE.MeshStandardMaterial({ color: 0xac774f, emissive: 0x402010, emissiveIntensity: .3, roughness: .56, metalness: .3 });
+  const podium = new THREE.Group();
+  podium.name = '仙楼迎宝台';
+  podium.position.set(0, 0, -10.65);
+  const tier = new THREE.Mesh(new THREE.BoxGeometry(3.95, .25, 1.6), lacquer);
+  tier.position.y = .14;
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(3.75, .075, 1.53), gilded);
+  apron.position.y = .28;
+  const lectern = new THREE.Mesh(new THREE.CylinderGeometry(.33, .46, .66, 6), lacquer);
+  lectern.position.set(0, .61, .43);
+  const book = new THREE.Mesh(new THREE.BoxGeometry(.76, .07, .48), gilded);
+  book.position.set(0, .98, .46);
+  book.rotation.x = -.13;
+  podium.add(tier, apron, lectern, book);
+  const emcee = new THREE.Group();
+  emcee.position.y = .27;
+  podium.add(emcee);
+  animations.push(createNpcFigure(emcee, 0, -.40, { robeColor: 0x392939, trimColor: 0xeab77e, rotationY: 0, hasSword: false }));
+  root.add(podium);
+
+  const gems = [];
+  const baseGeometry = new THREE.CylinderGeometry(.3, .41, .6, 6);
+  for (const [index, x] of [-1.33, 1.33].entries()) {
+    const stand = new THREE.Mesh(baseGeometry, lacquer);
+    stand.position.set(x, .62, .34);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.27, .041, 6, 18), gilded);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(x, .96, .34);
+    const tint = index === 0 ? 0xffcb7e : 0xb9b2ff;
+    const jewel = new THREE.Mesh(
+      new THREE.OctahedronGeometry(.24, 0),
+      new THREE.MeshStandardMaterial({ color: tint, emissive: tint, emissiveIntensity: .62, flatShading: true, roughness: .3 }),
+    );
+    jewel.position.set(x, 1.22, .34);
+    jewel.scale.y = 1.55;
+    podium.add(stand, rim, jewel);
+    gems.push(jewel);
+  }
+  animations.push((time) => gems.forEach((gem, index) => {
+    gem.position.y = 1.23 + Math.sin(time * 2.25 + index * 1.8) * .085;
+    gem.rotation.y = time * (index ? -.61 : .74);
+  }));
+
+  const bidderSeats = [
+    { x: -2.73, z: -8.9, robeColor: 0xa45b35, trimColor: 0xf4c47f, rotationY: 2.1 },
+    { x: 2.7, z: -7.3, robeColor: 0x566b86, trimColor: 0xb6d4de, rotationY: -2.45 },
+    { x: -2.7, z: -6.65, robeColor: 0x29243b, trimColor: 0x966472, rotationY: 2.5 },
+  ];
+  for (const { x, z, ...dress } of bidderSeats) {
+    const carpetSeat = new THREE.Mesh(new THREE.BoxGeometry(1.0, .09, .93), lacquer);
+    carpetSeat.position.set(x, .075, z);
+    root.add(carpetSeat);
+    animations.push(createNpcFigure(root, x, z, { ...dress, hasSword: false }));
+    obstacles.push({ x, z, r: .49 });
+  }
+}
 
 export function createRegion(scene) {
   const root = new THREE.Group();
@@ -48,11 +149,12 @@ export function createRegion(scene) {
   animations.push(createNpcFigure(root, 5.6, -2.5, { robeColor: 0xd0e9e4, trimColor: 0x3b7872, rotationY: -Math.PI / 2, hasSword: false }));
   obstacles.push({ x: 5.6, z: -2.5, r: 0.45 });
 
-  // North: 黑市奇人 & 散修消息摊
+  // North auction forecourt and the separate information broker.
   createPavilion(root, 0, -13.2, '云 津 仙 楼', { roofColor: 0x3b3154, accentColor: 0xd0b8ff, width: 6.2, depth: 4.4, height: 4.2 });
   obstacles.push({ x: 0, z: -13.2, r: 3.4 });
-  animations.push(createNpcFigure(root, 0, -9.2, { robeColor: 0x2c2b42, trimColor: 0x9980d9, rotationY: 0 }));
-  obstacles.push({ x: 0, z: -9.2, r: 0.45 });
+  addAuctionForecourt(root, animations, obstacles);
+  animations.push(createNpcFigure(root, 6.5, -10.5, { robeColor: 0x2c2b42, trimColor: 0x9980d9, rotationY: -.25 }));
+  obstacles.push({ x: 6.5, z: -10.5, r: .45 });
 
   for (const [lx, lz] of [[-3.8, 5.2], [3.8, 5.2], [-3.8, -0.5], [3.8, -0.5], [-4.2, -7.2], [4.2, -7.2]]) {
     animations.push(createLanternStand(root, lx, lz, 0xffad63));
@@ -69,7 +171,8 @@ export function createRegion(scene) {
     { id: 'market-portal', x: 0, z: 8.2, radius: 3.2, label: '开启山海大舆图 · 御剑传送' },
     { id: 'market-merchant', x: -5.6, z: -2.5, radius: 2.8, label: '云津商会（高价收购灵材 · 9折丹符）' },
     { id: 'market-alchemy', x: 5.6, z: -2.5, radius: 2.8, label: '百草丹阁（炼丹炉与铸剑炉）' },
-    { id: 'market-rumor', x: 0, z: -9.2, radius: 2.8, label: '向黑市奇人打探天地异象与传闻' },
+    { id: 'market-auction', x: 0, z: -9.2, radius: 2.7, label: '登云津仙楼 · 参与珍宝拍卖' },
+    { id: 'market-rumor', x: 6.5, z: -10.5, radius: 2.3, label: '向黑市奇人打探天地异象与传闻' },
   ];
 
   return {

@@ -160,7 +160,7 @@ export function renderPavilionPanel(container, model) {
             </div>
           </article>`;
       }).join('');
-    const manuals = Object.values(manualsCatalog).map((manual) => {
+    const manuals = Object.values(manualsCatalog).filter((manual) => manual.floor < 99).map((manual) => {
       const owned = economy.manuals.includes(manual.id);
       const locked = manual.floor > floor;
       const affordable = economy.stones >= manual.stones && economy.contribution >= manual.contribution;
@@ -205,17 +205,18 @@ export function renderPavilionPanel(container, model) {
     const cards = ownedEntries.length ? ownedEntries.map(([id, qty]) => {
       const item = itemCatalog[id];
       if (!item) return '';
-      const usable = ['heal_pill', 'spirit_pill', 'thunder_talisman', 'ward_talisman', 'foundation_pill'].includes(id);
-      const sellVal = Math.max(1, Math.round(item.sellPrice * sellBonus));
+      const usable = item.category === '符箓' || item.category === '丹药';
+      const sellVal = Math.round(item.sellPrice * sellBonus);
       return `
         <article class="panel-card">
           <div class="panel-card-head"><h4>${escapeHtml(item.name)} ×${qty}</h4><span class="panel-card-badge">${escapeHtml(item.category)}</span></div>
           <p>${escapeHtml(item.summary)}</p>
           <div class="panel-card-foot">
-            <span class="panel-reward">收购价 ${sellVal} 灵石${inMarket ? '（坊市加价）' : ''}</span>
+              <span class="panel-reward">${sellVal ? `收购价 ${sellVal} 灵石${inMarket ? '（坊市加价）' : ''}` : '仙楼珍品'}</span>
             <span style="display:flex;gap:5px">
               ${usable ? `<button type="button" data-action="use-item:${id}">使用</button>` : ''}
-              <button type="button" data-action="sell-item:${id}">出售 ×1</button>
+              ${id === 'mutant_egg' ? '<button type="button" data-action="companions">打开伴灵谱</button>' : ''}
+              ${sellVal ? `<button type="button" data-action="sell-item:${id}">出售 ×1</button>` : ''}
             </span>
           </div>
         </article>`;
