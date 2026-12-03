@@ -21,6 +21,10 @@ const signs = {
     title: '問 劍 雪 塔', shade: '#232335', clay: '#52586c', grain: '#9ea3b3',
     rock: 0x575a72, edge: 0x464760, metal: 0xbb8b61, light: 0xaab7ff, core: 0xffe0a8,
   },
+  breakthrough: {
+    title: '渡 劫 雷 臺', shade: '#1f1f36', clay: '#464a66', grain: '#a89fd4',
+    rock: 0x4c4c6b, edge: 0x3b3b57, metal: 0xd0a86e, light: 0xc2abff, core: 0xffe8b2,
+  },
 };
 
 function randomFrom(seed) {
@@ -552,12 +556,46 @@ function starRoom(root, kit, palette) {
   ];
 }
 
+function breakthroughRoom(root, kit, palette) {
+  const props = trialRoom(root, kit, palette);
+  const bronze = new THREE.MeshStandardMaterial({ color: palette.metal, roughness: .52, metalness: .42 });
+  const arcMat = new THREE.MeshBasicMaterial({ color: palette.light, transparent: true, depthWrite: false, opacity: .62 });
+  const crown = mesh(root, new THREE.TorusGeometry(4.4, .048, 6, 84), arcMat, 0, 5.2, -3.5);
+  crown.rotation.x = Math.PI / 2;
+  const innerRing = mesh(root, new THREE.TorusGeometry(2.6, .035, 6, 64), arcMat.clone(), 0, 5.6, -3.5);
+  innerRing.rotation.x = Math.PI / 2;
+  const pylons = [];
+  for (const [x, z] of [[-7.2, 2.5], [7.2, 2.5], [-7.2, -10.2], [7.2, -10.2]]) {
+    mesh(root, kit.disk, bronze, x, .15, z).scale.set(.68, .3, .68);
+    const spire = mesh(root, kit.crystal, bronze, x, 1.35, z);
+    spire.scale.set(.34, 2.2, .34);
+    const crystal = mesh(root, kit.crystal, arcMat.clone(), x, 3.1, z);
+    crystal.scale.set(.26, .82, .26);
+    pylons.push([crystal, x * .19 + z * .11]);
+  }
+  props.push((time, run) => {
+    const progress = run?.duration ? Math.min(1, (run.elapsed || 0) / run.duration) : 0;
+    const speed = .55 + progress * 1.4;
+    crown.rotation.z = time * speed;
+    innerRing.rotation.z = -time * (speed * 1.35);
+    arcMat.opacity = .44 + progress * .34 + Math.sin(time * (2.8 + progress * 3)) * .12;
+    innerRing.material.color.setHex(progress > .7 ? 0xffe29c : palette.light);
+    innerRing.material.opacity = .38 + progress * .42;
+    for (const [crystal, phase] of pylons) {
+      crystal.position.y = 3.05 + Math.sin(time * 2.4 + phase) * .22;
+      crystal.rotation.y = time * 1.1 + phase;
+      crystal.material.opacity = .45 + progress * .38;
+    }
+  });
+  return props;
+}
+
 export function createExpeditionWorld(scene) {
   let kit;
   let active;
   let age = 0;
   const rooms = new Map();
-  const builders = { trial: trialRoom, mirror: mirrorRoom, star: starRoom, tower: towerRoom };
+  const builders = { trial: trialRoom, mirror: mirrorRoom, star: starRoom, tower: towerRoom, breakthrough: breakthroughRoom };
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   function build(id) {

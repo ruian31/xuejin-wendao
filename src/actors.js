@@ -299,7 +299,7 @@ export function createHero() {
     });
     for (const material of personalMaterials) material.dispose();
   }
-  return { object, update, dispose };
+  return { object, update, dispose, visualRig: { body, sword } };
 }
 
 function buildBeast(object, warm) {
