@@ -1,0 +1,285 @@
+{
+  "desktop": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "input": "keyboard with pointer in overlays",
+    "validated": [
+      "chapter discovery",
+      "three-wave trial clear",
+      "exact story return",
+      "upgrade applied and preserved after reload",
+      "wrong element refused",
+      "three seals and hidden cache",
+      "falling star telegraph and damage",
+      "time-out without rewards",
+      "retry with full health",
+      "star boss clear and recorded rewards"
+    ],
+    "milestones": {
+      "book": {
+        "screen": "expeditions",
+        "health": 100,
+        "expedition": null,
+        "drawCalls": 169,
+        "triangles": 168770
+      },
+      "trial-active": {
+        "screen": "play",
+        "health": 100,
+        "expedition": {
+          "id": "trial",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 0.13329999999999995,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": false,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 74,
+        "triangles": 14054
+      },
+      "trial-complete": {
+        "screen": "expedition-end",
+        "health": 100,
+        "expedition": {
+          "id": "trial",
+          "stage": 2,
+          "seals": 0,
+          "elapsed": 13.741787999999953,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": true,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 165,
+        "triangles": 27360
+      },
+      "mirror-cache": {
+        "screen": "play",
+        "health": 112,
+        "expedition": {
+          "id": "mirror",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 1.4165000000000014,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": false,
+          "defeated": false,
+          "cache": true,
+          "starWarning": false
+        },
+        "drawCalls": 71,
+        "triangles": 16134
+      },
+      "mirror-active": {
+        "screen": "play",
+        "health": 112,
+        "expedition": {
+          "id": "mirror",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 4.349800000000004,
+          "timer": 18,
+          "rest": 0,
+          "engaged": true,
+          "complete": false,
+          "defeated": false,
+          "cache": true,
+          "starWarning": false
+        },
+        "drawCalls": 74,
+        "triangles": 16794
+      },
+      "mirror-complete": {
+        "screen": "expedition-end",
+        "health": 112,
+        "expedition": {
+          "id": "mirror",
+          "stage": 3,
+          "seals": 3,
+          "elapsed": 14.848691999999966,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": true,
+          "defeated": false,
+          "cache": true,
+          "starWarning": false
+        },
+        "drawCalls": 69,
+        "triangles": 16708
+      },
+      "star-warning": {
+        "screen": "play",
+        "health": 112,
+        "expedition": {
+          "id": "star",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 3.5331999999999923,
+          "timer": 14.466800000000072,
+          "rest": 0,
+          "engaged": false,
+          "complete": false,
+          "defeated": false,
+          "cache": false,
+          "starWarning": true
+        },
+        "drawCalls": 81,
+        "triangles": 17892
+      },
+      "star-timeout": {
+        "screen": "expedition-end",
+        "health": 56,
+        "expedition": {
+          "id": "star",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 18.01320799999981,
+          "timer": 0,
+          "rest": 0,
+          "engaged": false,
+          "complete": false,
+          "defeated": true,
+          "cache": false,
+          "starWarning": true
+        },
+        "drawCalls": 81,
+        "triangles": 17892
+      },
+      "star-boss": {
+        "screen": "play",
+        "health": 112,
+        "expedition": {
+          "id": "star",
+          "stage": 2,
+          "seals": 2,
+          "elapsed": 6.34970000000002,
+          "timer": 10.21680000000003,
+          "rest": 0,
+          "engaged": true,
+          "complete": false,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 83,
+        "triangles": 17130
+      },
+      "star-complete": {
+        "screen": "expedition-end",
+        "health": 98,
+        "expedition": {
+          "id": "star",
+          "stage": 2,
+          "seals": 2,
+          "elapsed": 11.966183999999965,
+          "timer": 10.21680000000003,
+          "rest": 0,
+          "engaged": true,
+          "complete": true,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 152,
+        "triangles": 27024
+      }
+    },
+    "errors": [],
+    "result": "PASS"
+  },
+  "mobile": {
+    "viewport": [
+      430,
+      932
+    ],
+    "input": "CDP touch and on-screen buttons",
+    "validated": [
+      "chapter discovery",
+      "three-wave trial clear",
+      "exact story return",
+      "upgrade applied and preserved after reload",
+      "mirror access and touch seal activation"
+    ],
+    "milestones": {
+      "book": {
+        "screen": "expeditions",
+        "health": 100,
+        "expedition": null,
+        "drawCalls": 153,
+        "triangles": 162120
+      },
+      "trial-active": {
+        "screen": "play",
+        "health": 100,
+        "expedition": {
+          "id": "trial",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 0.13320000000000004,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": false,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 57,
+        "triangles": 13688
+      },
+      "trial-complete": {
+        "screen": "expedition-end",
+        "health": 100,
+        "expedition": {
+          "id": "trial",
+          "stage": 2,
+          "seals": 0,
+          "elapsed": 13.974007999999955,
+          "timer": 18,
+          "rest": 0,
+          "engaged": false,
+          "complete": true,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 118,
+        "triangles": 23472
+      },
+      "mirror-active": {
+        "screen": "play",
+        "health": 112,
+        "expedition": {
+          "id": "mirror",
+          "stage": 0,
+          "seals": 0,
+          "elapsed": 1.599800000000004,
+          "timer": 18,
+          "rest": 0,
+          "engaged": true,
+          "complete": false,
+          "defeated": false,
+          "cache": false,
+          "starWarning": false
+        },
+        "drawCalls": 57,
+        "triangles": 15614
+      }
+    },
+    "errors": [],
+    "result": "PASS"
+  }
+}

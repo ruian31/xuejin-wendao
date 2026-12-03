@@ -8,6 +8,8 @@ import { createCampaign } from './campaign.js';
 import { combatRules, isPerfectEvade, isTraining } from './combat-rules.js';
 import { constrainTideChannel, createTideStory, secondEndingLine, thirdEndingLine, tideChannelFar, tideChannelNear, tideGustAt, tideLandmarks, zoneAtCoast } from './tide-story.js';
 import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story.js';
+import { createCultivation, createExpedition, expeditions, mirrorCache } from './expeditions.js';
+import { createExpeditionWorld, expeditionOriginZ } from './expedition-world.js';
 
 const game = document.querySelector('#game');
 const elementData = {
@@ -29,8 +31,6 @@ const work = new THREE.Vector3();
 const aim = new THREE.Vector3();
 const clamp = THREE.MathUtils.clamp;
 const tau = Math.PI * 2;
-const maximumHealth = 100;
-const maximumSpirit = 100;
 const castContact = 0.21;
 const castDuration = 0.57;
 
@@ -62,6 +62,7 @@ scene.background = new THREE.Color(0x182b46);
 const southFog = new THREE.Color(0x1d2f48);
 const northFog = new THREE.Color(0x24324b);
 const tideFog = new THREE.Color(0x173943);
+const expeditionFog = { trial: new THREE.Color(0x352b39), mirror: new THREE.Color(0x233951), star: new THREE.Color(0x25273e) };
 scene.fog = new THREE.FogExp2(southFog, 0.017);
 scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
 const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
@@ -89,7 +90,9 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let baseHeight = 18.7;
 let zoom = 0;
 const world = createWorld(scene);
-const fx = createEffects(scene, camera, game, { groundHeight: world.groundHeight });
+const expeditionWorld = createExpeditionWorld(scene);
+const groundHeight = (x, z) => z > 60 ? 0 : world.groundHeight(x, z);
+const fx = createEffects(scene, camera, game, { groundHeight });
 const sound = createAudio();
 const hero = createHero();
 const heroShadow = fx.contactShadow(0.66);
@@ -112,6 +115,14 @@ const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04);
 const pointer = new THREE.Vector2();
 const state = {};
 const campaign = createCampaign();
+const cultivation = createCultivation();
+let cultivationStats = cultivation.stats();
+let expedition;
+let expeditionBookReturn = 'play';
+let expeditionReturn;
+let fallingStar;
+let nextStarAt = 0;
+const expeditionTarget = new THREE.Vector3();
 let clock = 0;
 let hitstop = 0;
 let trauma = 0;
@@ -148,8 +159,7 @@ const tide = createTideStory(state, {
 });
 const hud = createHud(document.querySelector('#hud'), handleAction);
 
-function reset(saved = null) {
-  const fromCheckpoint = Boolean(saved);
+function clearCombat() {
   for (const enemy of enemies) {
     scene.remove(enemy.actor.object);
     enemy.actor.dispose();
@@ -159,8 +169,34 @@ function reset(saved = null) {
   boss = undefined;
   fx.clear();
   sound.stopTransient();
+  fallingStar = null;
+  attack = skill = spell = null;
+  flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
+  relicPulse = 0;
+  dashAge = Infinity;
+  perfectSpent = true;
+  relicEffect = queuedAttack = queuedCounter = false;
+}
+
+function positionHero(x, z) {
+  player.set(x, groundHeight(x, z), z);
+  heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  hero.object.rotation.set(0, Math.PI, 0);
+  heading.copy(north);
+  hero.update(0, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: false, element: state.element, combo: 0 });
+  velocity.set(0, 0, 0);
+  focus.copy(player).addScaledVector(forward, 3.4);
+  focus.y = 0.4;
+  keys.clear();
+  touch.set(0, 0);
+}
+
+function reset(saved = null) {
+  const fromCheckpoint = Boolean(saved);
+  clearCombat();
   Object.assign(state, {
-    health: maximumHealth, maxHealth: maximumHealth, spirit: maximumSpirit, maxSpirit: maximumSpirit,
+    maxHealth: cultivationStats.maxHealth, maxSpirit: cultivationStats.maxSpirit,
+    health: cultivationStats.maxHealth, spirit: cultivationStats.maxSpirit,
     element: 'frost', relicUnlocked: fromCheckpoint, relicReady: fromCheckpoint, skillCooldown: 0, dashCooldown: 0,
     relicCooldown: 0, phase: saved?.phase ?? 'approach', screen: saved?.screen ?? 'play', dialogue: null, notice: '', boss: null,
     muted: sound.muted, lanternUsed: saved?.journal.includes(clues.lantern) ?? false,
@@ -171,24 +207,7 @@ function reset(saved = null) {
     tideReward: saved?.tideReward ?? false, tideWard: saved?.tideWard ?? false, tideGust: 0,
     training: saved?.training ?? null, trainingAvailable: fromCheckpoint,
   });
-  const x = saved?.x ?? -0.6;
-  const z = saved?.z ?? 8.2;
-  player.set(x, world.groundHeight(x, z), z);
-  heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
-  hero.object.rotation.set(0, Math.PI, 0);
-  heading.copy(north);
-  hero.update(0, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: false, element: state.element, combo: 0 });
-  velocity.set(0, 0, 0);
-  focus.copy(player).addScaledVector(forward, 3.4);
-  focus.y = 0.4;
-  keys.clear();
-  touch.set(0, 0);
-  attack = skill = spell = null;
-  flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
-  relicPulse = 0;
-  dashAge = Infinity;
-  perfectSpent = true;
-  relicEffect = queuedAttack = queuedCounter = false;
+  positionHero(saved?.x ?? -0.6, saved?.z ?? 8.2);
   lastHint = -100;
   windQuietUntil = clock + 1;
   windHitCooldown = 0;
@@ -244,10 +263,117 @@ function notify(text, duration = 2.5) {
   lastHudAt = -1;
 }
 
+function enemiesAlive() {
+  return enemies.reduce((count, enemy) => count + Number(enemy.hp > 0), 0);
+}
+
+function beginExpedition(id) {
+  if (!expedition) {
+    expeditionReturn = {
+      state: { ...state, screen: expeditionBookReturn }, x: player.x, z: player.z,
+      dialogueQueue: [...dialogueQueue], dialogueTime: dialogueExpiry - clock, noticeTime: noticeExpiry - clock,
+    };
+  }
+  clearCombat();
+  Object.assign(state, {
+    expeditionActive: true, expeditionResult: null, phase: 'expedition', counterReady: 0, guardReady: 0,
+    skillCooldown: 0, dashCooldown: 0, relicCooldown: 0, dialogue: null, notice: '', tideWard: false, tideGust: 0,
+  });
+  dialogueQueue = [];
+  restorePlayer();
+  positionHero(0, expeditionOriginZ + 7);
+  world.root.visible = false;
+  expeditionWorld.open(id);
+  scene.background.copy(expeditionFog[id]);
+  sound.setCoast(false);
+  nextStarAt = clock + 3.5;
+  expedition = createExpedition(id, {
+    spawn(kind, x, z, delay, options) {
+      const enemy = addEnemy(kind, x, expeditionOriginZ + z, delay, options);
+      if (enemy.large) boss = enemy;
+    },
+    recover() {
+      state.health = Math.min(state.maxHealth, state.health + 26);
+      state.spirit = state.maxSpirit;
+      state.skillCooldown = 0;
+    },
+    signal(text) {
+      notify(text, 3.6);
+      sound.play('pass');
+    },
+    finish: finishExpedition,
+  });
+  expedition.begin();
+  setScreen('play');
+  document.activeElement?.blur();
+}
+
+function finishExpedition(success, reason) {
+  const { entry, run } = expedition;
+  let detail = reason;
+  if (success) {
+    const earned = cultivation.reward(run.id, run.elapsed, run.cache ? mirrorCache.bonus : 0);
+    detail = `${earned.first ? '首通' : '重游'}获得 ${earned.earned} 灵砂 · 本次用时 ${earned.seconds} 秒${earned.recordSet ? ' · 最佳纪录' : ''}。`
+      + (run.cache ? ` 已含行者遗匣的 ${mirrorCache.bonus} 灵砂。` : '')
+      + (earned.saved ? '' : ' 当前浏览器只保留本次会话的奖励。');
+  }
+  state.expeditionResult = { title: `${entry.name} · ${success ? '通关' : '试炼中断'}`, detail, success };
+  setScreen('expedition-end');
+  sound.play(success ? 'victory' : 'defeat');
+}
+
+function returnFromExpedition() {
+  const previous = expeditionReturn;
+  clearCombat();
+  expeditionWorld.close();
+  world.root.visible = true;
+  scene.background.setHex(0x182b46);
+  expedition = expeditionReturn = null;
+  Object.assign(state, previous.state, { expeditionActive: false, expeditionResult: null, muted: sound.muted });
+  dialogueQueue = previous.dialogueQueue;
+  dialogueExpiry = clock + previous.dialogueTime;
+  noticeExpiry = clock + previous.noticeTime;
+  positionHero(previous.x, previous.z);
+  sound.setCoast(state.chapter === 3);
+  updateGoal();
+  setScreen(previous.state.screen);
+}
+
+function updateFallingStar() {
+  if (expedition.run.id !== 'star') return;
+  if (!fallingStar && clock >= nextStarAt) {
+    fallingStar = { marker: fx.telegraph(0xffbd73), point: new THREE.Vector3(), impact: clock };
+  }
+  if (!fallingStar) return;
+  const { marker, point } = fallingStar;
+  if (clock >= nextStarAt) {
+    point.copy(player);
+    fallingStar.impact = clock + 1.05;
+    fallingStar.active = true;
+    nextStarAt = clock + (expedition.run.engaged ? 5.8 : 3.6);
+    sound.play('warning');
+  }
+  const remaining = fallingStar.impact - clock;
+  if (remaining > 0) marker.show(point, 1.85, 1 - remaining / 1.05);
+  else if (fallingStar.active) {
+    fallingStar.active = false;
+    marker.hide();
+    fx.enemyStrike(point, 1.85, 0xe3a3ff, true);
+    fx.burst(point, 0xffca91, 31, 3.8);
+    sound.play('slam');
+    if (player.distanceToSquared(point) < 2.06 ** 2) damageHero(14, point);
+  }
+}
+
 function updateGoal() {
-  const remaining = enemies.filter((enemy) => enemy.hp > 0).length;
+  const remaining = enemiesAlive();
+  if (expedition) {
+    [state.objective, state.objectiveDetail] = expedition.objective(remaining);
+    state.enemiesLeft = remaining;
+    return;
+  }
   const objectives = {
-    approach: ['调查镇妖祭坛', '循山道上的灯火前进，靠近浮石后调查。'],
+    approach: ['调查镇妖祭坛', '沿灯火找祭坛。打开山行录可查看三章，或先试剑修行。'],
     trial: ['清剿破封妖物', `尚有 ${remaining} 只妖物 · 霜魈畏火，烬魈畏霜。`],
     aftermath: state.relicUnlocked
       ? ['深入北面的镇妖阵', '可先到东侧听雪灯恢复体力，镇魂铃能打断蓄势。']
@@ -263,6 +389,10 @@ function updateGoal() {
 }
 
 function activeLandmark() {
+  if (expedition) {
+    const point = expedition.landmark();
+    return point ? expeditionTarget.set(point.x, 0, expeditionOriginZ + point.z) : null;
+  }
   if (state.chapter === 3) return tide.landmark(player);
   if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
   if (state.phase === 'aftermath') return circle;
@@ -278,6 +408,15 @@ function activeLandmark() {
 
 function promptAtPlayer() {
   if (state.screen !== 'play') return null;
+  if (expedition) {
+    if (expedition.run.id === 'mirror' && !expedition.run.cache
+        && Math.hypot(player.x - mirrorCache.x, player.z - expeditionOriginZ - mirrorCache.z) < 1.85) {
+      return { id: 'expedition-cache', text: `拾取${mirrorCache.name}` };
+    }
+    const point = activeLandmark();
+    const text = point && player.distanceToSquared(point) < 2.6 ** 2 && expedition.prompt(enemiesAlive());
+    return text ? { id: `expedition-${expedition.run.stage}-${text}`, text } : null;
+  }
   if (state.chapter === 3) return tide.prompt(player);
   if (state.phase === 'approach' && player.distanceTo(shrine) < 4.25) return { id: 'shrine', text: '调查镇妖祭坛' };
   if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
@@ -315,6 +454,12 @@ function interact() {
   }
 
   sound.play('interact');
+  if (expedition) {
+    if (nearby.id === 'expedition-cache') expedition.openCache();
+    else expedition.interact(state.element, enemiesAlive());
+    refreshHud();
+    return;
+  }
   if (state.chapter === 3) {
     tide.interact(nearby.id);
     updateGoal();
@@ -334,8 +479,8 @@ function interact() {
     case 'relic':
       state.relicUnlocked = true;
       state.trainingAvailable = true;
-      state.health = Math.min(maximumHealth, state.health + 36);
-      state.spirit = maximumSpirit;
+      state.health = Math.min(state.maxHealth, state.health + 36);
+      state.spirit = state.maxSpirit;
       remember('bell');
       converse(
         ['师父的残音', '那石傀记得关门，忘了是替谁关门。等它要挥拳时，摇响这枚铃。'],
@@ -347,8 +492,8 @@ function interact() {
       break;
     case 'lantern':
       state.lanternUsed = true;
-      state.health = maximumHealth;
-      state.spirit = maximumSpirit;
+      state.health = state.maxHealth;
+      state.spirit = state.maxSpirit;
       remember('lantern');
       speak('灯下的信 · 许青砚', '我把旧灯留在驿窗，回来前，由你替我写完名册。', 7);
       notify('气血与灵力已恢复');
@@ -365,8 +510,8 @@ function interact() {
       state.phase = 'crossing';
       state.chapter = 2;
       saveCheckpoint('gate');
-      state.health = maximumHealth;
-      state.spirit = maximumSpirit;
+      state.health = state.maxHealth;
+      state.spirit = state.maxSpirit;
       state.relicCooldown = 0;
       speak('无名剑修', '山门开了。雪线外真有炊烟……裴照等着回家的那个人，也许还在那里。');
       notify('第二章 · 雪线以北', 4.3);
@@ -375,8 +520,8 @@ function interact() {
       break;
     case 'station':
       state.phase = 'echoes';
-      state.health = maximumHealth;
-      state.spirit = maximumSpirit;
+      state.health = state.maxHealth;
+      state.spirit = state.maxSpirit;
       remember('station');
       converse(
         ['阿芒', '你带着许先生的铃。前夜他把旧灯交给我，答应下山时带我爹一起回来。'],
@@ -400,7 +545,7 @@ function interact() {
     case 'north-arena':
       state.phase = 'warden';
       state.health = Math.max(75, state.health);
-      state.spirit = maximumSpirit;
+      state.spirit = state.maxSpirit;
       state.relicCooldown = 0;
       boss = addEnemy('warden', 0, -57, 0.9);
       speak('执灯人·裴照', '我没有丢下他们。我只是忘了路。你拿的是谁的铃？', 7);
@@ -472,8 +617,8 @@ function prepareTideKeeper() {
 }
 
 function restorePlayer() {
-  state.health = maximumHealth;
-  state.spirit = maximumSpirit;
+  state.health = state.maxHealth;
+  state.spirit = state.maxSpirit;
 }
 
 function signalTide(point, text, color, kind) {
@@ -529,12 +674,13 @@ const enemyStats = {
   tideboss: { hp: 310, speed: 2.76, radius: .94, range: 4.95, windup: 1.17, recover: 1.16, damage: 23, color: 0x97e5db, large: true },
 };
 
-function addEnemy(kind, x, z, delay) {
-  const stats = enemyStats[kind];
+function addEnemy(kind, x, z, delay, options) {
+  const stats = { ...enemyStats[kind], ...options };
   const large = Boolean(stats.large);
   const actor = createMonster(kind);
+  if (options?.name) actor.object.name = options.name;
   const shadow = fx.contactShadow(stats.radius * 1.45);
-  actor.object.position.set(x, world.groundHeight(x, z), z);
+  actor.object.position.set(x, groundHeight(x, z), z);
   shadow.position.copy(actor.object.position).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   shadow.visible = delay === 0;
   actor.object.rotation.y = Math.atan2(player.x - x, player.z - z);
@@ -563,6 +709,12 @@ function moveActor(position, x, z, radius) {
   const fromZ = position.z;
   position.x += x;
   position.z += z;
+  if (expedition) {
+    position.x = clamp(position.x, -9.7 + radius, 9.7 - radius);
+    position.z = clamp(position.z, expeditionOriginZ - 16.7 + radius, expeditionOriginZ + 9.6 - radius);
+    position.y = 0;
+    return;
+  }
   for (const obstacle of world.obstacles) {
     const dx = position.x - obstacle.x;
     const dz = position.z - obstacle.z;
@@ -702,8 +854,9 @@ function ringRelic() {
   fx.charge(player, 0xffd994);
 }
 
-function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制') {
+function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制', scale = cultivationStats.damageScale) {
   if (enemy.hp <= 0) return;
+  amount = Math.round(amount * scale);
   const position = enemy.actor.object.position;
   if (enemy.kind === 'sentinel' && ['idle', 'walk'].includes(enemy.stage) && reaction !== '反击') {
     amount = Math.ceil(amount * .64);
@@ -735,6 +888,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   hideMarks(enemy);
   enemy.lifeBar.visible = false;
   fx.burst(position.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 0.8), enemy.color, enemy.large ? 75 : 26, enemy.large ? 5 : 2.9);
+  if (expedition) return;
   if (enemy.kind === 'tideboss') {
     state.phase = 'tide-ending';
     restorePlayer();
@@ -744,7 +898,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
     trauma = .64;
   } else if (enemy.kind === 'warden') {
     state.phase = 'resolve';
-    state.health = maximumHealth;
+    state.health = state.maxHealth;
     remember('warden');
     speak('执灯人·裴照', '阿芒还记得把粥热着啊。把灯留给乡亲，或带它去找许先生。如今两条路我都认得。', 10);
     notify('裴照记起了归途', 3.8);
@@ -752,7 +906,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
     trauma = 0.85;
   } else if (enemy.kind === 'boss') {
     state.phase = 'return';
-    state.health = Math.min(maximumHealth, state.health + 24);
+    state.health = Math.min(state.maxHealth, state.health + 24);
     remember('gate');
     speak('守印石傀', '……裴照。我叫裴照。你师父替我留了一盏灯在雪驿，说阿芒还等着我回去。', 9);
     notify('封印已解', 4);
@@ -799,6 +953,10 @@ function damageHero(amount, source) {
     moveActor(player, aim.x * 0.4, aim.z * 0.4, 0.38);
   }
   if (state.health > 0) return;
+  if (expedition) {
+    expedition.fail();
+    return;
+  }
   state.screen = 'death';
   sound.setPaused(true);
   sound.play('defeat');
@@ -893,7 +1051,7 @@ function updateActions(dt) {
         enemy.t = enemy.large ? 0.70 : 0.44;
         enemy.stun = enemy.large ? 0.55 : 1.15;
         hideMarks(enemy);
-        damageEnemy(enemy, enemy.large && interrupted ? 44 : 25, 0xfed69a, interrupted, 0.22, '破势');
+        damageEnemy(enemy, enemy.large && interrupted ? 44 : 25, 0xfed69a, interrupted, 0.22, '破势', 1);
         if (interrupted) notify('镇魂铃打断了敌人的蓄势', 2.4);
       }
     }
@@ -940,7 +1098,7 @@ function strikeMark(enemy, point, radius, heavy) {
   if (!perfectSpent && isPerfectEvade(dashAge, dashOrigin, point, radius, touches)) {
     perfectSpent = true;
     state.counterReady = combatRules(state.training).counterWindow;
-    state.spirit = Math.min(maximumSpirit, state.spirit + 13);
+    state.spirit = Math.min(state.maxSpirit, state.spirit + 13);
     fx.charge(player, 0xffe3a4);
     sound.play('perfect');
     notify('完美闪避 · 接剑击可反击', 1.7);
@@ -1054,10 +1212,10 @@ function refreshHud() {
   const objective = activeLandmark();
   state.markers = [
     ...(objective ? [{ x: objective.x, z: objective.z, kind: 'objective' }] : []),
-    ...(!state.lanternUsed && state.relicUnlocked ? [{ x: lantern.x, z: lantern.z, kind: 'lantern' }] : []),
+    ...(!expedition && !state.lanternUsed && state.relicUnlocked ? [{ x: lantern.x, z: lantern.z, kind: 'lantern' }] : []),
     ...enemies.filter((enemy) => enemy.hp > 0 && enemy.delay <= 0).map((enemy) => ({ x: enemy.actor.object.position.x, z: enemy.actor.object.position.z, kind: enemy.large ? 'boss' : 'enemy' })),
   ];
-  if (state.chapter === 2) {
+  if (!expedition && state.chapter === 2) {
     state.markers.push(
       { x: station.x, z: station.z, kind: state.journal.includes(clues.station) ? 'checked' : 'story' },
       ...echoSites.map((site, index) => ({ x: site.point.x, z: site.point.z, kind: state.echoes[index] ? 'checked' : 'echo' })),
@@ -1065,8 +1223,11 @@ function refreshHud() {
     state.markers.push({ x: trailNote.x, z: trailNote.z, kind: state.journal.includes(clues.note) ? 'checked' : 'story' });
     if (state.phase === 'resolve') state.markers.push(...finalLamps.map((lamp) => ({ x: lamp.point.x, z: lamp.point.z, kind: 'story' })));
   }
-  if (state.chapter === 3) state.markers.push(...tide.markers());
-  if (state.chapter === 3 && player.z < -62) state.zone = zoneAtCoast(player);
+  if (!expedition && state.chapter === 3) state.markers.push(...tide.markers());
+  if (expedition) {
+    state.zone = expedition.entry.name;
+    updateGoal();
+  } else if (state.chapter === 3 && player.z < -62) state.zone = zoneAtCoast(player);
   else if (player.z < -51) state.zone = '雪线 · 封雪台';
   else if (player.z < -43) state.zone = '北岸 · 回声谷';
   else if (player.z < -38.6) state.zone = '北线 · 断霜桥';
@@ -1081,8 +1242,11 @@ function refreshHud() {
       : boss.pattern === 'undertow' ? '潮声两落 · 留意第二圈'
         : boss.pattern === 'ring' ? '震地 · 拉开距离' : '蓄势 · 可摇铃打断';
   }
-  state.trainingAvailable = state.relicUnlocked && !enemies.some((enemy) => enemy.hp > 0);
+  const activeEnemies = enemiesAlive() > 0;
+  const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
+  state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.relicReady = state.relicUnlocked && state.relicCooldown <= 0;
+  if (state.screen === 'expeditions') state.expeditions = cultivation.view(state.chapter, Boolean(expedition), inCombat);
   hud.update(state);
   lastHudAt = clock;
 }
@@ -1095,7 +1259,7 @@ function step(dt) {
   state.guardReady = Math.max(0, state.guardReady - dt);
   dashAge += dt;
   state.relicCooldown = Math.max(0, state.relicCooldown - dt);
-  state.spirit = Math.min(maximumSpirit, state.spirit + dt * 9.6);
+  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * 9.6);
   comboTimer = Math.max(0, comboTimer - dt);
   invulnerable = Math.max(0, invulnerable - dt);
   flash = Math.max(0, flash - dt);
@@ -1117,14 +1281,21 @@ function step(dt) {
   }
   const lastZ = player.z;
   moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
-  traverseCoast(lastZ);
+  if (!expedition) traverseCoast(lastZ);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   if (!dash && queuedCounter) {
     queuedCounter = false;
     if (state.counterReady > 0) startAttack();
   }
   updateActions(dt);
-  for (const enemy of enemies) updateEnemy(enemy, dt);
+  for (const enemy of enemies) {
+    if (state.screen !== 'play') break;
+    updateEnemy(enemy, dt);
+  }
+  if (expedition && state.screen === 'play') {
+    expedition.tick(dt, enemiesAlive());
+    if (state.screen === 'play') updateFallingStar();
+  }
   hero.update(dt, clock, {
     moving: clamp(velocity.length() / 5.05, 0, 1),
     attack: attack ? clamp(attack.t / attack.duration, 0.001, 1) : 0,
@@ -1149,6 +1320,33 @@ function handleAction(action) {
     return;
   }
   sound.unlock();
+  if (state.screen === 'expeditions' && typeof action === 'string') {
+    if (action === 'close' || action === 'expeditions' || action === 'pause') {
+      setScreen(expeditionBookReturn);
+      return;
+    }
+    const { inCombat } = state.expeditions;
+    if (!expedition && !inCombat && action.startsWith('expedition:')) {
+      const id = action.slice('expedition:'.length);
+      if (Object.hasOwn(expeditions, id) && cultivation.unlocked(id, state.chapter)) beginExpedition(id);
+      return;
+    }
+    if (!expedition && !inCombat && action.startsWith('cultivate:')) {
+      const result = cultivation.upgrade(action.slice('cultivate:'.length));
+      if (!result) return;
+      const stats = cultivation.stats();
+      state.health += stats.maxHealth - state.maxHealth;
+      state.spirit += stats.maxSpirit - state.maxSpirit;
+      state.maxHealth = stats.maxHealth;
+      state.maxSpirit = stats.maxSpirit;
+      cultivationStats = stats;
+      const message = `${result.name} · 第 ${result.level} 阶${result.saved ? '' : '（仅此会话有效）'}`;
+      state.cultivationNotice = message;
+      notify(message, 3.5);
+      refreshHud();
+    }
+    return;
+  }
   if (typeof action === 'string' && action.startsWith('training:') && state.screen === 'training') {
     const selected = action.slice(9);
     if (!isTraining(selected)) return;
@@ -1161,7 +1359,21 @@ function handleAction(action) {
     return;
   }
   switch (action) {
+    case 'expeditions':
+      if (['play', 'pause', 'chapter-end', 'win'].includes(state.screen)) {
+        expeditionBookReturn = state.screen;
+        state.cultivationNotice = '';
+        setScreen('expeditions');
+      }
+      return;
+    case 'expedition-retry':
+      if (expedition && state.screen === 'expedition-end') beginExpedition(expedition.run.id);
+      return;
+    case 'expedition-return':
+      if (expedition && ['expedition-end', 'pause'].includes(state.screen)) returnFromExpedition();
+      return;
     case 'restart': {
+      if (expedition) return;
       const saved = ['death', 'pause'].includes(state.screen) ? campaign.read() : null;
       if (!saved && ['win', 'chapter-end'].includes(state.screen)) campaign.clear();
       reset(saved);
@@ -1172,6 +1384,7 @@ function handleAction(action) {
       if (state.screen === 'chapter-end' && state.ending && state.chapter === 2) reset(saveCheckpoint('tide'));
       return;
     case 'training':
+      if (expedition) return;
       if (state.screen === 'training') { setScreen('play'); return; }
       if (!state.relicUnlocked || !['play', 'pause'].includes(state.screen)) return;
       if (!state.trainingAvailable) {
@@ -1182,11 +1395,11 @@ function handleAction(action) {
       setScreen('training');
       return;
     case 'mute': sound.setMuted(!sound.muted); state.muted = sound.muted; refreshHud(); return;
-    case 'resume': if (!['win', 'chapter-end', 'death'].includes(state.screen)) setScreen('play'); return;
+    case 'resume': if (!['win', 'chapter-end', 'death', 'expedition-end'].includes(state.screen)) setScreen('play'); return;
     case 'pause':
     case 'help':
     case 'map': {
-      if (['win', 'chapter-end', 'death'].includes(state.screen)) return;
+      if (['win', 'chapter-end', 'death', 'expedition-end'].includes(state.screen) || (expedition && action === 'map')) return;
       const current = state.screen;
       setScreen(current === action || (action === 'pause' && current !== 'play') ? 'play' : action);
       return;
@@ -1217,7 +1430,7 @@ function handleAction(action) {
 const keyActions = {
   KeyJ: 'attack', KeyE: 'skill', Space: 'dash', KeyQ: 'relic', KeyF: 'interact',
   Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
-  Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training',
+  Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training', KeyB: 'expeditions',
 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -1289,10 +1502,11 @@ function updateCamera(dt) {
   camera.position.y += Math.cos(clock * 91) * shake * 0.5;
   camera.lookAt(focus);
   const northernAir = THREE.MathUtils.smoothstep(-focus.z, 24, 50);
-  const shadowZ = Math.min(-7, focus.z);
+  const shadowZ = expedition ? focus.z : Math.min(-7, focus.z);
   moon.target.position.z = shadowZ;
   moon.position.z = shadowZ + 16;
-  scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
+  if (expedition) scene.fog.color.copy(expeditionFog[expedition.run.id]);
+  else scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
   const desired = state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
   zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
   setProjection();
@@ -1315,7 +1529,7 @@ function frame(now) {
   frameCount += 1;
   if (!freezeForCapture) {
     const playing = state.screen === 'play';
-    const animating = playing || ['death', 'win', 'chapter-end'].includes(state.screen);
+    const animating = playing || ['death', 'win', 'chapter-end', 'expedition-end'].includes(state.screen);
     if (playing) {
       const steps = Math.max(1, Math.ceil(dt / 0.035));
       for (let index = 0; index < steps && state.screen === 'play'; index++) {
@@ -1325,22 +1539,25 @@ function frame(now) {
         step(slice * (slow ? 0.24 : 1));
       }
     }
-    if (state.screen === 'death') {
+    if (state.screen === 'death' || (state.screen === 'expedition-end' && state.health === 0)) {
       hero.update(dt, worldClock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: true, element: state.element, combo });
     }
     if (animating) worldClock += dt;
-    if (worldPhase !== state.phase) {
-      worldPhase = state.phase;
-      world.update(0, worldClock, state.phase, state);
+    if (expedition) expeditionWorld.update(animating ? dt : 0, expedition.run);
+    else {
+      if (worldPhase !== state.phase) {
+        worldPhase = state.phase;
+        world.update(0, worldClock, state.phase, state);
+      }
+      world.update(animating ? dt : 0, worldClock, state.phase, state);
     }
-    world.update(animating ? dt : 0, worldClock, state.phase, state);
-    relayKeeper.object.visible = player.z < -20;
+    relayKeeper.object.visible = !expedition && player.z < -20;
     if (relayKeeper.object.visible) {
       const nearRelay = player.distanceToSquared(relayKeeper.object.position) < 13;
       relayKeeper.update(animating ? dt : 0, worldClock, nearRelay);
     }
     if (tideKeeper) {
-      tideKeeper.object.visible = state.chapter === 3 && player.z > -89;
+      tideKeeper.object.visible = !expedition && state.chapter === 3 && player.z > -89;
       if (tideKeeper.object.visible) tideKeeper.update(animating ? dt : 0, worldClock, player.distanceToSquared(tideKeeper.object.position) < 11);
     }
     fx.landmark(activeLandmark(), worldClock, !!currentPrompt);
@@ -1365,6 +1582,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       frameCount, frameMs: Math.round(recentFrame * 1000), dpr: renderer.getPixelRatio(), graphics: graphicsName, softwareGraphics,
       cooldowns: { skill: state.skillCooldown, dash: state.dashCooldown, relic: state.relicCooldown },
       notice: state.notice, invulnerable,
+      expedition: expedition ? { ...expedition.run, starWarning: fallingStar?.active ?? false } : null,
+      cultivation: cultivation.stats(),
     }),
     freeze: (frozen) => { freezeForCapture = frozen; },
   };

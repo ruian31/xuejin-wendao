@@ -15,6 +15,8 @@ const icons = {
   muted: '<path d="M4 10v4h4l5 4V6l-5 4H4Zm12 0 5 5m0-5-5 5"/>',
   help: '<path d="M9 9a3 3 0 1 1 5.1 2.1C12.8 12.4 12 13 12 15m0 3v.1"/><circle cx="12" cy="12" r="9"/>',
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/>',
+  journal: '<path d="M5 4h14v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 0v16m5-11h5m-5 4h6m-6 4h4"/>',
+  star: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19m7-17 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/>',
   interact: '<path d="m12 2 3.5 6.5L22 12l-6.5 3.5L12 22l-3.5-6.5L2 12l6.5-3.5L12 2Z"/><path d="M12 8v8m-4-4h8"/>',
   flow: '<path d="M3 13c4-5 7-5 10-3s5 2 8 0m-15 6c4-3 9-.4 12-1.5M6 7c2-1.6 4.5-2.2 7.1-.4"/><path d="m17.2 6.5 3.8 3.5-4.9 2.1"/>',
   guard: '<path d="M3 17 8.4 8l2.5 3.6L15 4l6 13H3Z"/><path d="M3 20h18m-11-6 1-2m4-3 2 4"/>',
@@ -155,12 +157,14 @@ function slot(action, glyph, label, key) {
 }
 
 const screens = {
-  pause: { glyph: 'pause', title: '暂歇', text: '到达检查点时自动保存进度。', actions: [['resume', '继续游历'], ['help', '操作说明'], ['restart', '从第一章重走']] },
+  pause: { glyph: 'pause', title: '暂歇', text: '到达检查点时自动保存进度。', actions: [['resume', '继续游历'], ['expeditions', '山行录'], ['help', '操作说明'], ['restart', '从第一章重走']] },
   help: { glyph: 'help', title: '行走要诀', text: '', actions: [['resume', '返回雪境']] },
   map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
   training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
-  'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行']] },
-  win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['restart', '从第一章重走']] },
+  expeditions: { glyph: 'journal', title: '山行录', text: '', actions: [['close', '合上山行录']] },
+  'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
+  'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['expeditions', '山行录']] },
+  win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['expeditions', '山行录'], ['restart', '从第一章重走']] },
   death: { glyph: 'sword', title: '道身已陨', text: '留意妖物出手前的预警，及时闪避。', actions: [['restart', '从第一章重走']] },
 };
 
@@ -206,6 +210,7 @@ const guide = [
   ['Space', '滑步闪避'],
   ['Q', '使用已拾取的法宝'],
   ['R', '选择修行印 · 获得镇魂铃后'],
+  ['B', '山行录 · 秘境、试炼与修行'],
   ['F', '交互 / 继续对话'],
   ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
   ['Tab / Esc', '地图与线索 / 暂停'],
@@ -219,6 +224,22 @@ function setText(node, message) {
 function setAttribute(node, name, value) {
   const text = String(value);
   if (node.getAttribute(name) !== text) node.setAttribute(name, text);
+}
+
+function catalogRow(list, index, markup) {
+  if (!list.children[index]) {
+    const row = document.createElement('li');
+    row.innerHTML = markup;
+    list.append(row);
+  }
+  return list.children[index];
+}
+
+function bestExpeditionTime(best) {
+  if (typeof best === 'string') return best;
+  if (!Number.isFinite(best) || best <= 0) return '';
+  const seconds = Math.ceil(best);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function updateMap(map, position, heading, markers) {
@@ -270,7 +291,10 @@ export function createHud(root, onAction) {
         <div class="game-wordmark"><h1>雪烬问道</h1><span class="game-seal" aria-hidden="true">照<br>雪</span></div>
         <div class="wordmark-foot">SNOWBOUND DAO</div>
       </header>
-      <div class="chapter-label"><span class="chapter-glyph" aria-hidden="true">◇</span><span data-ref="chapterNumber">第一章</span><span class="chapter-divider"></span><span data-ref="chapterName">寒灯引</span></div>
+      <div class="story-navigation">
+        <div class="chapter-label"><span class="chapter-glyph" aria-hidden="true">◇</span><span data-ref="chapterNumber">第一章</span><span class="chapter-divider"></span><span data-ref="chapterName">寒灯引</span></div>
+        <button type="button" class="expedition-entry" data-action="expeditions" data-ref="expeditionEntry" aria-haspopup="dialog" aria-expanded="false" title="山行录（B）">${icon('journal')}<span>山行录</span><kbd>B</kbd></button>
+      </div>
       <article class="objective-panel">
         <div class="objective-crest" aria-hidden="true">${icon('interact')}</div>
         <div>
@@ -280,8 +304,8 @@ export function createHud(root, onAction) {
         </div>
       </article>
     </section>
-    <aside class="map-rail" aria-label="地图与设置">
-      <button type="button" class="minimap" data-action="map" aria-label="打开山行图与线索（Tab）" title="山行图与线索（Tab）">${minimap()}</button>
+    <aside class="map-rail" data-ref="mapRail" aria-label="地图与设置">
+      <button type="button" class="minimap" data-action="map" data-ref="minimapButton" aria-label="打开山行图与线索（Tab）" title="山行图与线索（Tab）">${minimap()}</button>
       <div class="map-label"><span data-ref="mapZone">寒灯山道</span><kbd>Tab</kbd></div>
       <div class="utilities">
         ${utility('mute', 'sound', '切换声音（M）')}
@@ -343,6 +367,25 @@ export function createHud(root, onAction) {
             <span class="training-description"><strong>${seal.name}</strong><span>${seal.text}</span></span>
           </button>`).join('')}
         </div>
+        <div class="expedition-catalog" data-ref="expeditionCatalog" tabindex="0" aria-label="主线、秘境与修行" hidden>
+          <section class="expedition-chapters" aria-labelledby="expedition-chapters-title">
+            <h3 id="expedition-chapters-title">主线三章</h3>
+            <ol data-ref="expeditionChapters"></ol>
+          </section>
+          <section class="expedition-activities" aria-labelledby="expedition-activities-title">
+            <h3 id="expedition-activities-title">秘境与试炼</h3>
+            <p class="expedition-restriction" data-ref="expeditionRestriction" hidden></p>
+            <ul data-ref="expeditionActivities"></ul>
+          </section>
+          <section class="expedition-cultivation" aria-labelledby="expedition-cultivation-title">
+            <div class="expedition-cultivation-heading">
+              <h3 id="expedition-cultivation-title">修行经脉</h3>
+              <span class="expedition-essence">${icon('interact')}灵砂 <strong data-ref="expeditionEssence"></strong></span>
+            </div>
+            <ul data-ref="expeditionUpgrades"></ul>
+            <p class="expedition-cultivation-notice" data-ref="expeditionCultivationNotice" role="status"></p>
+          </section>
+        </div>
         <div class="overlay-map" data-ref="largeMap" tabindex="0" aria-label="山行图与沿途拾记" hidden>
           <div class="map-page">
             <div class="atlas-pager" data-ref="atlasPager" role="group" aria-label="图幅" hidden>
@@ -388,6 +431,72 @@ export function createHud(root, onAction) {
   }));
   let mapRegion = 'snow';
   let mapState;
+  let expeditionRegistry;
+
+  function renderExpeditions(journal) {
+    if (!journal) return;
+    const registry = JSON.stringify(journal);
+    if (registry === expeditionRegistry) return;
+    expeditionRegistry = registry;
+    const { chapters, activities, upgrades, essence, active, inCombat } = journal;
+    const restricted = active || inCombat;
+    const focused = document.activeElement;
+    setText(refs.expeditionEssence, essence);
+    refs.expeditionRestriction.hidden = !restricted;
+    setText(refs.expeditionRestriction, active ? '返回原处后可进入其他秘境或修行。' : '脱离战斗后可进入秘境或修行。');
+    chapters.forEach((chapter, index) => {
+      const row = catalogRow(refs.expeditionChapters, index, '<strong></strong><p></p><span class="expedition-chapter-status">循主线开启</span>');
+      setText(row.children[0], chapter.name);
+      setText(row.children[1], chapter.summary);
+      row.children[2].hidden = chapter.unlocked;
+      row.classList.toggle('is-locked', !chapter.unlocked);
+    });
+    const activityGlyphs = { trial: 'sword', mirror: 'frost', star: 'star' };
+    activities.forEach((activity, index) => {
+      const glyph = Object.hasOwn(activityGlyphs, activity.id) ? activityGlyphs[activity.id] : 'interact';
+      const row = catalogRow(refs.expeditionActivities, index, `
+        <div class="expedition-activity-title">${icon(glyph)}<h4></h4></div>
+        <p class="expedition-activity-summary"></p>
+        <div class="expedition-record"><span></span><span></span></div>
+        <button type="button"></button>`);
+      setAttribute(row, 'data-kind', activity.id);
+      setText(row.querySelector('h4'), activity.name);
+      setText(row.querySelector('p'), activity.summary);
+      const [reward, record] = row.querySelector('.expedition-record').children;
+      const best = bestExpeditionTime(activity.best);
+      const rewardLabel = typeof activity.reward === 'number' ? `灵砂 ×${activity.reward}` : activity.reward;
+      setText(reward, activity.unlocked ? rewardLabel : activity.unlockText || '完成前置探索后开放');
+      setText(record, activity.completions ? `通关 ${activity.completions} 次${best ? ` · 最快 ${best}` : ''}` : '');
+      record.hidden = !activity.completions;
+      const button = row.querySelector('button');
+      setAttribute(button, 'data-action', `expedition:${activity.id}`);
+      setAttribute(button, 'aria-label', activity.unlocked ? `进入${activity.name}` : `${activity.name}未开放`);
+      button.disabled = !activity.unlocked || restricted;
+      setText(button, activity.unlocked ? (activity.completions ? '再次挑战' : '进入') : '未开放');
+    });
+    upgrades.forEach((upgrade, index) => {
+      const row = catalogRow(refs.expeditionUpgrades, index, `
+        <div class="expedition-upgrade-text"><h4></h4><p></p></div>
+        <span class="expedition-rank"></span><button type="button"></button>`);
+      const [description, rank, button] = row.children;
+      const mastered = upgrade.level >= upgrade.max;
+      setText(description.children[0], upgrade.name);
+      setText(description.children[1], upgrade.summary);
+      setText(rank, `${upgrade.level} / ${upgrade.max}`);
+      setAttribute(rank, 'aria-label', `修行层数 ${upgrade.level}，上限 ${upgrade.max}`);
+      setAttribute(button, 'data-action', `cultivate:${upgrade.id}`);
+      setAttribute(button, 'aria-label', mastered ? `${upgrade.name}已圆满` : `消耗 ${upgrade.cost} 灵砂修习${upgrade.name}`);
+      button.disabled = mastered || restricted || essence < upgrade.cost;
+      setText(button, mastered ? '已圆满' : `${upgrade.cost} 灵砂`);
+    });
+    while (refs.expeditionChapters.children.length > chapters.length) refs.expeditionChapters.lastElementChild.remove();
+    while (refs.expeditionActivities.children.length > activities.length) refs.expeditionActivities.lastElementChild.remove();
+    while (refs.expeditionUpgrades.children.length > upgrades.length) refs.expeditionUpgrades.lastElementChild.remove();
+    if (focused instanceof HTMLButtonElement && focused.disabled && refs.expeditionCatalog.contains(focused)) {
+      const next = refs.expeditionUpgrades.querySelector('button:not(:disabled)') || refs.screenActions.firstElementChild;
+      next?.focus({ preventScroll: true });
+    }
+  }
 
   function renderAtlas(region, state) {
     mapRegion = region;
@@ -415,14 +524,17 @@ export function createHud(root, onAction) {
   });
   refs.overlay.addEventListener('keydown', (event) => {
     const scrollKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp', ' '];
-    if (event.target === refs.largeMap && scrollKeys.includes(event.key)) {
+    if ([refs.largeMap, refs.expeditionCatalog].includes(event.target) && scrollKeys.includes(event.key)) {
       event.stopPropagation();
       return;
     }
     if (event.key !== 'Tab') return;
     event.stopPropagation();
     const actions = refs.screenActions.children;
-    const first = !refs.largeMap.hidden ? refs.largeMap : !refs.training.hidden ? refs.training.firstElementChild : actions[0];
+    let first = actions[0];
+    if (!refs.training.hidden) first = refs.training.firstElementChild;
+    if (!refs.largeMap.hidden) first = refs.largeMap;
+    if (!refs.expeditionCatalog.hidden) first = refs.expeditionCatalog;
     const last = actions[actions.length - 1];
     if (event.shiftKey && event.target === first) {
       event.preventDefault();
@@ -504,14 +616,22 @@ export function createHud(root, onAction) {
       const element = elements[state.element] ? state.element : 'frost';
       const screen = screens[state.screen] ? state.screen : 'play';
       const isPlaying = screen === 'play';
+      const expeditionActive = Boolean(state.expeditionActive);
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
       setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');
       const chapter = state.chapter === 2 || state.chapter === 3 ? state.chapter : 1;
       const [chapterNumber, chapterName] = chapterNames[chapter - 1];
-      setText(refs.chapterNumber, chapterNumber);
-      setText(refs.chapterName, chapterName);
+      setText(refs.chapterNumber, expeditionActive ? '秘境' : chapterNumber);
+      setText(refs.chapterName, expeditionActive ? state.zone : chapterName);
       setAttribute(root, 'data-chapter', chapter);
+      refs.mapRail.classList.toggle('is-expedition', expeditionActive);
+      refs.minimapButton.hidden = expeditionActive;
+      setAttribute(refs.expeditionEntry, 'aria-expanded', screen === 'expeditions');
+      if (screen === 'expeditions') {
+        renderExpeditions(state.expeditions);
+        setText(refs.expeditionCultivationNotice, state.cultivationNotice);
+      }
       if (previousElement !== element) {
         previousElement = element;
         root.dataset.element = element;
@@ -569,7 +689,7 @@ export function createHud(root, onAction) {
         setText(refs.bossName, state.boss.name);
         refs.bossFill.style.transform = `scaleX(${Math.max(0, Math.min(1, state.boss.health / state.boss.maxHealth))})`;
       }
-      updateMap(maps.mini, state.position, state.heading, state.markers ?? []);
+      if (!expeditionActive) updateMap(maps.mini, state.position, state.heading, state.markers ?? []);
       if (screen === 'map') {
         mapState = state;
         refs.atlasPager.hidden = chapter < 3;
@@ -607,6 +727,7 @@ export function createHud(root, onAction) {
         previousScreen = screen;
         refs.overlay.hidden = isPlaying;
         refs.sheet.classList.toggle('is-map', screen === 'map');
+        refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
           previousFocus = undefined;
@@ -616,29 +737,36 @@ export function createHud(root, onAction) {
           const isEnding = screen === 'chapter-end' || screen === 'win';
           const ending = isEnding ? endings[state.ending] : null;
           const tideEnding = screen === 'win' && chapter === 3;
-          const title = tideEnding ? '潮退见山' : ending?.title || data.title;
-          const defaultText = tideEnding ? '潮水退去，澄潮镜已复明。' : data.text;
+          const result = screen === 'expedition-end' ? state.expeditionResult : undefined;
+          const title = tideEnding ? '潮退见山' : result?.title || ending?.title || data.title;
+          const defaultText = tideEnding ? '潮水退去，澄潮镜已复明。' : result?.detail || data.text;
           refs.screenGlyph.innerHTML = icon(data.glyph);
           setText(refs.screenTitle, title);
           if (ending) setText(refs.endingChoice, `${tideEnding ? '前章故灯' : '结局'} · ${ending.choice}`);
           refs.endingChoice.hidden = !ending;
-          const screenText = screen === 'pause' ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
+          const screenText = screen === 'pause' && !expeditionActive ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
+          const activePause = screen === 'pause' && expeditionActive;
           setText(refs.screenText, screenText);
-          refs.screenText.hidden = !screenText;
+          refs.screenText.hidden = !screenText || activePause;
           refs.guide.hidden = screen !== 'help';
           refs.training.hidden = screen !== 'training';
           refs.largeMap.hidden = screen !== 'map';
+          refs.expeditionCatalog.hidden = screen !== 'expeditions';
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
-          const screenActions = data.actions.map(([action, label]) => [
+          const orderedActions = result?.success ? [...data.actions].reverse() : data.actions;
+          const screenActions = activePause
+            ? [['resume', '继续探索'], ['expeditions', '山行录'], ['help', '操作说明'], ['expedition-return', '退出秘境']]
+            : orderedActions.map(([action, label]) => [
             action,
             action === 'restart' && resumable ? `从${state.checkpointName || '山门'}重来` : label,
           ]);
-          if (screen === 'pause' && state.trainingAvailable) screenActions.splice(1, 0, ['training', state.training ? '切换修行印' : '选择修行印']);
+          if (screen === 'pause' && !expeditionActive && state.trainingAvailable) screenActions.splice(1, 0, ['training', state.training ? '切换修行印' : '选择修行印']);
           refs.screenActions.innerHTML = screenActions.map(([action, label]) => `<button type="button" data-action="${action}">${label}</button>`).join('');
           if (screen === 'map') refs.largeMap.scrollTop = 0;
-          const firstAction = screen === 'training'
-            ? refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild
-            : refs.screenActions.firstElementChild;
+          if (screen === 'expeditions') refs.expeditionCatalog.scrollTop = 0;
+          let firstAction = refs.screenActions.firstElementChild;
+          if (screen === 'training') firstAction = refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild;
+          if (screen === 'expeditions') firstAction = refs.expeditionCatalog;
           firstAction.focus({ preventScroll: true });
         }
       }
