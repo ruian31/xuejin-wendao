@@ -29,6 +29,10 @@ import { createCaveJourney } from './systems/cave.js';
 import { createWildEncounter, wildEncounterSeed } from './systems/wild-encounters.js';
 import { worldSky } from './systems/world-clock.js';
 import { createQuestBoard } from './systems/sect-quests.js';
+import { createTreasureVault } from './systems/treasures.ts';
+import { createOwnSect } from './systems/own-sect.ts';
+import { mountSectApp } from './ui/app/mount.tsx';
+import { SectOverlayApp } from './ui/app/SectOverlayApp.tsx';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
 import { createRegionLoader } from './regions/loader.js';
 
@@ -169,6 +173,14 @@ let realms = createRealmJourney();
 let dailyLedger = createDailyLedger();
 let economy = createSectEconomy();
 let questBoard = createQuestBoard();
+let treasures = createTreasureVault();
+let ownSect = createOwnSect();
+let sectOrderOpen = false;
+let sectOrderTab = 'identity';
+let sectOrderNotice = '';
+let furyUntil = 0;
+let fortuneUntil = 0;
+let soulBannerStacks = 0;
 let realm = realms.view();
 let cultivationStats = characterStats();
 let selectedMapRegion = 'sect';
@@ -237,6 +249,7 @@ const tide = createTideStory(state, {
   quenchWind: () => { windQuietUntil = clock + 14; state.tideGust = 0; },
 });
 const hud = createHud(document.querySelector('#hud'), handleAction);
+const sectUi = mountSectApp(document.querySelector('#sect-app-root'), SectOverlayApp);
 const techniques = createElementTechniques({
   enemies, player, level: towerPerk,
   hit(enemy, amount, color) { damageEnemy(enemy, amount, color, false, 0, '', 1); },
@@ -254,11 +267,16 @@ const techniques = createElementTechniques({
 
 function characterStats() {
   const stats = cultivation.stats();
-  const swordBonus = economy?.bonuses().damageBonus ?? 0;
+  const econBonuses = economy?.bonuses();
+  const swordBonus = econBonuses?.damageBonus ?? 0;
+  const treasureBonus = treasures ? treasures.bonuses(ownSect?.totalLevel() ?? 0, soulBannerStacks) : null;
+  const ownActive = economy?.view().faction.id === 'custom' && ownSect?.isFounded();
+  const doc = ownActive ? ownSect.doctrineBonuses() : null;
+  const furyScale = clock < furyUntil ? 1.3 : 1;
   return {
-    maxHealth: stats.maxHealth + realm.rank * 7,
-    maxSpirit: stats.maxSpirit + realm.rank * 6,
-    damageScale: stats.damageScale * (1 + realm.rank * .045) * (1 + swordBonus),
+    maxHealth: stats.maxHealth + realm.rank * 7 + (econBonuses?.temperHpBonus ?? 0) + (treasureBonus?.maxHealthBonus ?? 0) + (doc?.maxHpBonus ?? 0),
+    maxSpirit: stats.maxSpirit + realm.rank * 6 + (econBonuses?.temperSpiritBonus ?? 0),
+    damageScale: stats.damageScale * (1 + realm.rank * .045) * (1 + swordBonus) * (treasureBonus?.allDamageScale ?? 1) * (doc?.swordScale ?? 1) * furyScale,
   };
 }
 
@@ -732,6 +750,12 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     refreshHud();
     return;
   }
+  if (regionId === 'own-sect' && !ownSect.isFounded()) {
+    sectOrderTab = 'own-sect';
+    sectOrderNotice = '尚未开宗立派！筹足 360 灵石即可在此自定宗名与旗色、开辟专属 2.5D 山门。';
+    openSectOrder('own-sect');
+    return;
+  }
   const intercept = regionId === 'mist-reef' && customRegion?.id !== 'black-road' && economy.roadAmbush();
   const region = getRegion(intercept ? 'black-road' : regionId);
   if (!region || !isRegionUnlocked(region, { maxChapter: maxUnlockedStoryChapter() })) return;
@@ -779,6 +803,9 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     enterOutdoorVisit(customRegion.id);
+    if (customRegion.id === 'own-sect') {
+      customRegion.syncOwnSect(ownSect.view({ stones: economy.stones, realmRank: realm.rank }));
+    }
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
     if (customRegion.id === 'mist-sea') {
       mistSea.resetVisit();
@@ -837,11 +864,54 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
 function useConsumable(id) {
   const item = itemCatalog[id];
   if (!item || (item.category !== '符箓' && item.category !== '丹药')) return;
-  if (!economy.consumeItem(id)) {
-    notify(`${item.name}已用尽，可去藏宝阁购入或炼丹。`, 2.0);
+  if (id === 'revive_pill') {
+    notify('九转还魂丹存于储物袋中，濒死时会自动护主复生，无需手动服用。', 2.8);
     return;
   }
-  if (id === 'heal_pill') {
+  if (id === 'temper_pill') {
+    const res = economy.useTemperPill(realm.rank);
+    if (!res.ok) {
+      notify(res.error, 2.6);
+      sectOrderNotice = res.error;
+      refreshHud();
+      return;
+    }
+    applyCharacterStats();
+    fx.relic(player, 0x9ef5d0);
+    sound.play('breakthrough');
+    const msg = `服下凝元培基丹（${res.used}/${res.limit}）· 气血上限 +15、灵力上限 +10！`;
+    notify(msg, 3.0);
+    sectOrderNotice = msg;
+    refreshHud();
+    return;
+  }
+  if (!economy.consumeItem(id)) {
+    notify(`${item.name}已用尽，可去藏宝阁或宗门黑市购入、炼丹。`, 2.0);
+    return;
+  }
+  if (id === 'merit_pill') {
+    grantMerit(25);
+    fx.relic(player, 0xd8b8ff);
+    sound.play('breakthrough');
+    const msg = '服下紫霄洗髓丹 · 道行修为精进 +25！';
+    notify(msg, 2.8);
+    sectOrderNotice = msg;
+  } else if (id === 'fury_pill') {
+    furyUntil = clock + 30;
+    applyCharacterStats();
+    fx.relic(player, 0xff8c66);
+    sound.play('fire');
+    const msg = '服下赤焰狂灵丹 · 30 秒内全伤害 +30%（所受伤害 +15%）！';
+    notify(msg, 2.8);
+    sectOrderNotice = msg;
+  } else if (id === 'fortune_pill') {
+    fortuneUntil = clock + 300;
+    fx.relic(player, 0xffe494);
+    sound.play('pass');
+    const msg = '服下聚财招灵丹 · 5 分钟内猎妖灵石掉落 +50%！';
+    notify(msg, 3.0);
+    sectOrderNotice = msg;
+  } else if (id === 'heal_pill') {
     state.health = Math.min(state.maxHealth, state.health + 48);
     fx.burst(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1), 0x8ef2c8, 22, 2.2);
     fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1.8), '+48 气血', 0x9ef5d0, true);
@@ -922,6 +992,12 @@ function grantKillLoot(enemy) {
   let stones = isBoss ? 52 : 14;
   if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
   if (outdoorBloodMoon) stones = Math.round(stones * skyState.lootScale);
+  const stoneBoost = (economy.bonuses().lootStoneScale ?? 1) * (clock < fortuneUntil ? 1.5 : 1);
+  stones = Math.max(1, Math.round(stones * stoneBoost));
+  if (treasures.equipped().id === 'soul_banner' && soulBannerStacks < 5) {
+    soulBannerStacks += 1;
+    applyCharacterStats();
+  }
   const scattered = customRegion?.id === 'mist-reef' && !expedition && !isBoss;
   if (scattered) stoneDrops.put(enemy.actor.object.position, stones);
   else economy.addStones(stones);
@@ -1352,6 +1428,11 @@ function updateGoal() {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
         : computeSectLobbyGoal();
+    } else if (customRegion.id === 'own-sect') {
+      [state.objective, state.objectiveDetail] = [
+        `${ownSect.name()} · 自建山门`,
+        '中央聚灵主脉可收灵石与矿草，北殿建设四殿与委派弟子，东阁切换本命法宝与灵丹。',
+      ];
     } else if (customRegion.id === 'market') {
       [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
     } else if (customRegion.id === 'cave') {
@@ -1531,6 +1612,18 @@ function interactCustomRegion(nearby) {
     state.dialogue = null;
     dialogueQueue = [];
     teleportToRegion(region);
+    return;
+  }
+  if (id === 'own-sect-hall' || id === 'own-sect-garden') {
+    openSectOrder('own-sect');
+    return;
+  }
+  if (id === 'own-sect-treasury') {
+    openSectOrder('treasures');
+    return;
+  }
+  if (id === 'own-sect-vein') {
+    collectOwnSectProduction();
     return;
   }
   if (id === 'sect-cave') { teleportToRegion('cave'); return; }
@@ -2172,7 +2265,8 @@ function startDash() {
 
 function ringRelic() {
   if (state.lobby) return;
-  if (!state.relicUnlocked) {
+  const activeTreasure = treasures.equipped();
+  if (!state.relicUnlocked && activeTreasure.id === 'bell') {
     notify('镇魂铃仍封在阵中。', 1.6);
     return;
   }
@@ -2187,6 +2281,74 @@ function ringRelic() {
   const rules = combatRules(state.training);
   state.relicCooldown = rules.bellCooldown;
   state.guardReady = rules.bellGuard;
+
+  if (activeTreasure.id !== 'bell') {
+    const nearby = enemies.filter((e) => e.hp > 0 && e.delay <= 0 && e.actor.object.position.distanceTo(player) <= 7.8);
+    if (activeTreasure.id === 'frost_mirror') {
+      fx.relic(player, 0x8be8ff);
+      sound.play('frost');
+      state.dashCooldown = Math.max(0, state.dashCooldown - 0.4);
+      for (const foe of nearby) {
+        foe.stun = Math.max(foe.stun, foe.large ? 0.7 : 1.5);
+        damageEnemy(foe, 34, 0x99e8ff, true, 0.3, '冰魄镜');
+        hitPoise(foe, 14);
+      }
+      notify('祭出照雪冰魄镜 · 寒光凝霜！', 1.8);
+      return;
+    }
+    if (activeTreasure.id === 'crimson_furnace') {
+      fx.relic(player, 0xff9b66);
+      sound.play('fire');
+      const heal = Math.round(state.maxHealth * 0.2);
+      state.health = Math.min(state.maxHealth, state.health + heal);
+      fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1.8), `+${heal} 气血`, 0x9ef5d0, true);
+      for (const foe of nearby) {
+        damageEnemy(foe, 38, 0xffa26b, true, 0.2, '九龙离火');
+        hitPoise(foe, 12);
+      }
+      notify('祭出丹霞九龙炉 · 离火灼敌回春！', 1.9);
+      return;
+    }
+    if (activeTreasure.id === 'thunder_seal') {
+      fx.relic(player, 0xd4b8ff);
+      sound.play('heavenly-strike');
+      for (let i = 0; i < 5; i++) {
+        const foe = nearby[i % Math.max(1, nearby.length)];
+        const pos = foe ? foe.actor.object.position.clone() : player.clone().addScaledVector(heading, 2.5 + i * 1.1);
+        fx.reaction?.(pos, 'judgment', 2.4);
+        if (foe) {
+          damageEnemy(foe, 30, 0xd8c2ff, true, 0.15, '引雷印');
+          hitPoise(foe, 10);
+        }
+      }
+      notify('祭出九霄引雷印 · 五雷连降！', 1.9);
+      return;
+    }
+    if (activeTreasure.id === 'soul_banner') {
+      fx.relic(player, 0x9b86ff);
+      sound.play('relic');
+      pillShieldUntil = Math.max(pillShieldUntil, clock + 6);
+      pillShieldRatio = Math.min(pillShieldRatio, 0.65);
+      for (const foe of nearby) {
+        damageEnemy(foe, 36 + soulBannerStacks * 5, 0xb8a3ff, true, 0.35, '摄魂幡');
+        hitPoise(foe, 16);
+      }
+      notify('震荡玄冥摄魂幡 · 冥气护体！', 1.9);
+      return;
+    }
+    if (activeTreasure.id === 'sect_seal') {
+      const dmg = 34 + ownSect.totalLevel() * 6;
+      fx.relic(player, ownSect.bannerTint());
+      sound.play('victory');
+      for (const foe of nearby) {
+        damageEnemy(foe, dmg, 0xffe49e, true, 0.4, '镇宗剑阵');
+        hitPoise(foe, 20);
+      }
+      notify(`祭出护山镇宗印 · ${ownSect.name()}剑阵齐鸣！`, 2.0);
+      return;
+    }
+  }
+
   bellPressedAt = clock;
   relicPulse = 0.57;
   relicEffect = false;
@@ -2384,10 +2546,22 @@ function damageHero(amount, source) {
     amount = Math.ceil(amount * pillShieldRatio);
     fx.charge(player, 0xffe49e);
   }
-  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1));
+  const ownTakenScale = economy.view().faction.id === 'custom' && ownSect.isFounded() ? ownSect.doctrineBonuses().damageTakenScale : 1;
+  const furyTakenScale = clock < furyUntil ? 1.15 : 1;
+  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1) * ownTakenScale * furyTakenScale);
   if (expedition?.run.id === 'tower') towerDamageTaken += amount;
   else if (!expedition) storyDamageTaken += amount;
   state.health = Math.max(0, state.health - amount);
+  if (state.health <= 0 && economy.count('revive_pill') > 0 && economy.consumeItem('revive_pill')) {
+    state.health = Math.max(1, Math.round(state.maxHealth * 0.6));
+    invulnerable = 2.2;
+    fx.relic(player, 0xffe69c);
+    fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1.9), '九转还魂！', 0xffe89e, true);
+    sound.play('breakthrough');
+    notify('九转还魂丹自动护主 · 绝处逢生！', 3.4);
+    refreshHud();
+    return;
+  }
   invulnerable = 0.51;
   flash = 0.37;
   trauma = 0.55;
@@ -2415,6 +2589,9 @@ function damageHero(amount, source) {
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     enterOutdoorVisit(customRegion.id);
+    if (customRegion.id === 'own-sect') {
+      customRegion.syncOwnSect(ownSect.view({ stones: economy.stones, realmRank: realm.rank }));
+    }
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
     if (customRegion.id === 'mist-sea') {
       mistSea.resetVisit();
@@ -2721,6 +2898,275 @@ function updateEnemy(enemy, dt) {
   });
 }
 
+const elixirShopOrder = ['revive_pill', 'merit_pill', 'temper_pill', 'fury_pill', 'fortune_pill', 'foundation_pill', 'heal_pill', 'spirit_pill'];
+
+function buildTreasuresPanelView() {
+  const econ = economy.view();
+  const isRogue = econ.faction.id === 'rogue';
+  const activeBuffs = [];
+  if (clock < furyUntil) activeBuffs.push(`赤焰狂灵 +30% 伤 (${Math.ceil(furyUntil - clock)}秒)`);
+  if (clock < fortuneUntil) activeBuffs.push(`聚财招灵 +50% 灵石 (${Math.ceil((fortuneUntil - clock) / 60)}分)`);
+  if (treasures.equipped().id === 'soul_banner' && soulBannerStacks > 0) activeBuffs.push(`摄魂幡 ${soulBannerStacks} 层 (+${soulBannerStacks * 4}% 伤)`);
+  if (econ.items.revive_pill > 0) activeBuffs.push(`九转还魂丹护主 ×${econ.items.revive_pill}`);
+
+  return {
+    equippedId: treasures.equipped().id,
+    activeBuffs,
+    treasures: treasures.view({
+      stones: econ.stones,
+      factionId: econ.faction.id,
+      ownSectFounded: ownSect.isFounded(),
+    }),
+    elixirs: elixirShopOrder.map((id) => {
+      const item = itemCatalog[id];
+      const count = econ.items[id] ?? 0;
+      const price = Math.max(1, Math.round(item.price * (isRogue ? 0.92 : 1.15)));
+      return {
+        id,
+        name: item.name,
+        category: item.category,
+        summary: item.summary,
+        count,
+        price,
+        canBuy: econ.stones >= price,
+        canUse: id !== 'revive_pill',
+        buyLabel: `购入 · ${price} 灵石`,
+        useLabel: id === 'temper_pill' ? '服丹培基' : id === 'merit_pill' ? '服丹悟道' : '立即服用',
+      };
+    }),
+  };
+}
+
+function syncSectOverlay() {
+  if (!sectOrderOpen) {
+    sectUi.update({
+      open: false,
+      tab: sectOrderTab,
+      notice: '',
+      realmName: realm.name,
+      realmRank: realm.rank,
+      stones: economy.stones,
+      contribution: economy.view().contribution,
+      factionId: economy.view().faction.id,
+      factionName: '',
+      factionStyle: '',
+      factionSummary: '',
+      rankName: '',
+      items: {},
+      treasuresView: null,
+      ownSectView: null,
+      onAction: handleSectOverlayAction,
+      onClose: closeSectOrder,
+    });
+    return;
+  }
+  const econ = economy.view();
+  const ownView = ownSect.view({ stones: econ.stones, realmRank: realm.rank });
+  const isCustom = econ.faction.id === 'custom' && ownView.founded;
+  sectUi.update({
+    open: true,
+    tab: sectOrderTab,
+    notice: sectOrderNotice,
+    realmName: realm.name,
+    realmRank: realm.rank,
+    stones: econ.stones,
+    contribution: econ.contribution,
+    factionId: econ.faction.id,
+    factionName: isCustom ? ownView.name : econ.faction.name,
+    factionStyle: isCustom ? ownView.doctrineName : econ.faction.style,
+    factionSummary: isCustom ? `${ownView.doctrineName}：${ownView.doctrineSummary}` : econ.faction.summary,
+    rankName: isCustom ? '开山宗主' : econ.faction.id === 'rogue' ? '自在散修' : econ.rank.name,
+    items: econ.items,
+    treasuresView: buildTreasuresPanelView(),
+    ownSectView: ownView,
+    onAction: handleSectOverlayAction,
+    onClose: closeSectOrder,
+  });
+}
+
+function openSectOrder(tab = sectOrderTab) {
+  if (expedition) return;
+  sectOrderTab = tab;
+  sectOrderOpen = true;
+  keys.clear();
+  touch.set(0, 0);
+  syncSectOverlay();
+}
+
+function closeSectOrder() {
+  if (!sectOrderOpen) return;
+  sectOrderOpen = false;
+  sectOrderNotice = '';
+  syncSectOverlay();
+  refreshHud();
+}
+
+function collectOwnSectProduction() {
+  const res = ownSect.collectProduction();
+  if (!res.ok) {
+    sectOrderNotice = res.error;
+    notify(res.error, 2.4);
+    refreshHud();
+    return;
+  }
+  const { stones, merit, materials } = res.accrual;
+  if (stones) economy.addStones(stones);
+  if (merit) grantMerit(merit, undefined, false);
+  for (const [id, qty] of Object.entries(materials)) {
+    economy.addItem(id, qty);
+  }
+  const matCount = Object.values(materials).reduce((a, b) => a + b, 0);
+  const msg = `收取灵脉产出：+${stones} 灵石${merit ? `、+${merit} 道行` : ''}${matCount ? `、灵材 ×${matCount}` : ''}！`;
+  sectOrderNotice = msg;
+  notify(msg, 3.2);
+  fx.relic(player, ownSect.bannerTint());
+  sound.play('pass');
+  refreshHud();
+}
+
+function handleSectOverlayAction(action) {
+  if (action.startsWith('sect-tab:')) {
+    sectOrderTab = action.slice('sect-tab:'.length);
+    sectOrderNotice = '';
+    syncSectOverlay();
+    return;
+  }
+  if (action.startsWith('sect-join:')) {
+    const targetId = action.slice('sect-join:'.length);
+    if (targetId === 'custom' && !ownSect.isFounded()) {
+      sectOrderTab = 'own-sect';
+      sectOrderNotice = '请先开宗立派，建立属于你的山门。';
+      syncSectOverlay();
+      return;
+    }
+    const res = economy.joinFaction(targetId, { free: targetId === 'custom' || targetId === 'rogue' });
+    sectOrderNotice = res.ok
+      ? `已切换仙途为「${targetId === 'custom' ? ownSect.name() : res.faction.name}」！`
+      : res.error;
+    if (res.ok) {
+      applyCharacterStats();
+      sound.play('breakthrough');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('treasure-unlock:')) {
+    const id = action.slice('treasure-unlock:'.length);
+    const res = treasures.unlock(id, {
+      stones: economy.stones,
+      factionId: economy.view().faction.id,
+      ownSectFounded: ownSect.isFounded(),
+      spendStones: (n) => economy.spendStones(n),
+    });
+    sectOrderNotice = res.ok ? `凝炼成功！已获得并装备本命法宝「${res.treasure.name}」。` : res.error;
+    if (res.ok) {
+      state.relicUnlocked = true;
+      applyCharacterStats();
+      sound.play('breakthrough');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('treasure-equip:')) {
+    const id = action.slice('treasure-equip:'.length);
+    const res = treasures.equip(id);
+    sectOrderNotice = res.ok ? `已切换本命法宝为「${res.treasure.name}」（战斗按 Q 祭出）。` : res.error;
+    if (res.ok) {
+      applyCharacterStats();
+      sound.play('interact');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('elixir-buy:')) {
+    const id = action.slice('elixir-buy:'.length);
+    const res = economy.buyBlackMarket(id);
+    sectOrderNotice = res.ok ? `购入「${res.item.name}」（消耗 ${res.cost} 灵石）。` : res.error;
+    if (res.ok) sound.play('interact');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('elixir-use:')) {
+    useConsumable(action.slice('elixir-use:'.length));
+    syncSectOverlay();
+    return;
+  }
+  if (action.startsWith('own-sect-found:')) {
+    const [rawName, doctrineId, bannerId] = action.slice('own-sect-found:'.length).split('|');
+    const res = ownSect.found(
+      { name: decodeURIComponent(rawName || ''), doctrineId, bannerId },
+      { stones: economy.stones, realmRank: realm.rank, spendStones: (n) => economy.spendStones(n) },
+    );
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    economy.joinFaction('custom', { free: true });
+    treasures.grantFree('sect_seal');
+    treasures.equip('sect_seal');
+    state.relicUnlocked = true;
+    applyCharacterStats();
+    sectOrderNotice = `开宗大吉！「${res.name}」正式立山，获赠镇山至宝「护山镇宗印」与首位弟子！`;
+    sound.play('victory');
+    refreshHud();
+    return;
+  }
+  if (action === 'own-sect-collect') {
+    collectOwnSectProduction();
+    return;
+  }
+  if (action.startsWith('own-sect-upgrade:')) {
+    const bid = action.slice('own-sect-upgrade:'.length);
+    const res = ownSect.upgradeBuilding(bid, { stones: economy.stones, spendStones: (n) => economy.spendStones(n) });
+    sectOrderNotice = res.ok ? `「${res.building}」已升至 Lv.${res.level}！` : res.error;
+    if (res.ok) {
+      applyCharacterStats();
+      if (customRegion?.id === 'own-sect') customRegion.syncOwnSect(ownSect.view({ stones: economy.stones, realmRank: realm.rank }));
+      sound.play('breakthrough');
+    }
+    refreshHud();
+    return;
+  }
+  if (action === 'own-sect-recruit') {
+    const res = ownSect.recruitDisciple({ stones: economy.stones, spendStones: (n) => economy.spendStones(n) });
+    sectOrderNotice = res.ok ? `新弟子「${res.disciple.name}（${res.disciple.role}）」已入山门！` : res.error;
+    if (res.ok) {
+      if (customRegion?.id === 'own-sect') customRegion.syncOwnSect(ownSect.view({ stones: economy.stones, realmRank: realm.rank }));
+      sound.play('pass');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('own-sect-dispatch:')) {
+    const [discipleId, missionId] = action.slice('own-sect-dispatch:'.length).split('|');
+    const res = ownSect.dispatchMission(discipleId, missionId, { stones: economy.stones, spendStones: (n) => economy.spendStones(n) });
+    sectOrderNotice = res.ok ? `已委派「${res.disciple.name}」前往「${res.mission.name}」。` : res.error;
+    if (res.ok) sound.play('interact');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('own-sect-mission-collect:')) {
+    const discipleId = action.slice('own-sect-mission-collect:'.length);
+    const res = ownSect.collectMission(discipleId);
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    economy.addStones(res.stones);
+    for (const [id, qty] of Object.entries(res.materials)) economy.addItem(id, qty);
+    sectOrderNotice = `「${res.discipleName}」凯旋！带回 ${res.stones} 灵石与珍稀灵材，宗门威望 +${res.prestige}。`;
+    sound.play('victory');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('world-teleport:')) {
+    closeSectOrder();
+    teleportToRegion(action.slice('world-teleport:'.length));
+  }
+}
+
 function refreshHud() {
   currentPrompt = promptAtPlayer();
   state.prompt = currentPrompt?.text || '';
@@ -2764,7 +3210,7 @@ function refreshHud() {
         : boss.pattern === 'ring' ? '震地 · 可闪避或在落地前弹反' : '蓄势 · 落招前一瞬摇铃';
   }
   const activeEnemies = enemiesAlive() > 0;
-  state.lobby = customRegion?.id === 'sect' && !expedition && !activeEnemies;
+  state.lobby = (customRegion?.id === 'sect' || customRegion?.id === 'own-sect') && !expedition && !activeEnemies;
   if (!state.lobby) lobbyWalkTarget = null;
   if (state.lobby || expedition) closureData = null;
   state.closure = closureData;
@@ -2841,6 +3287,7 @@ function refreshHud() {
   }
   syncMusicMode();
   hud.update(state);
+  syncSectOverlay();
   lastHudAt = clock;
 }
 
@@ -3204,6 +3651,10 @@ function handleAction(action) {
     if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
   switch (action) {
+    case 'sect-order':
+      if (sectOrderOpen) closeSectOrder();
+      else if (['play', 'pause'].includes(state.screen) && !expedition) openSectOrder();
+      return;
     case 'closure-close':
       closureData = null;
       refreshHud();
@@ -3298,6 +3749,7 @@ function handleAction(action) {
     case 'pause':
     case 'help':
     case 'map': {
+      if (action === 'pause' && sectOrderOpen) { closeSectOrder(); return; }
       if (['win', 'chapter-end', 'death', 'expedition-end'].includes(state.screen) || (expedition && action === 'map')) return;
       const current = state.screen;
       setScreen(current === action || (action === 'pause' && current !== 'play') ? 'play' : action);
@@ -3335,7 +3787,7 @@ const keyActions = {
   Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
   Digit4: 'use-item:heal_pill', Digit5: 'use-item:spirit_pill', Digit6: 'use-item:thunder_talisman',
   Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training', KeyB: 'expeditions',
-  KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion', KeyP: 'companions',
+  KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion', KeyP: 'companions', KeyO: 'sect-order',
 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 
@@ -3412,7 +3864,7 @@ addEventListener('resize', resize);
 
 function updateCamera(dt) {
   const terminal = state.phase === 'win' || state.phase === 'complete';
-  const sect = !expedition && customRegion?.id === 'sect';
+  const sect = !expedition && (customRegion?.id === 'sect' || customRegion?.id === 'own-sect');
   const lead = sect ? 6.4 : terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
   cameraTarget.copy(player).addScaledVector(forward, lead);
   if (impactBeat?.kind === 'execution' && !reducedMotion.matches) cameraTarget.lerp(impactBeat.point, .36);
@@ -3489,9 +3941,10 @@ function frame(now) {
         refreshHud();
       }
     }
-    if (state.screen === 'cave-panel' && now >= nextCaveUpdate) {
+    if ((state.screen === 'cave-panel' || sectOrderOpen) && now >= nextCaveUpdate) {
       nextCaveUpdate = now + 950;
-      refreshHud();
+      if (sectOrderOpen) syncSectOverlay();
+      else refreshHud();
     }
     if (impactBeat) {
       impactBeat.remaining -= dt;
@@ -3500,7 +3953,7 @@ function frame(now) {
         delete game.dataset.impact;
       }
     }
-    const playing = state.screen === 'play';
+    const playing = state.screen === 'play' && !sectOrderOpen;
     const animating = playing || ['death', 'win', 'chapter-end', 'expedition-end'].includes(state.screen);
     if (playing) {
       const steps = Math.max(1, Math.ceil(dt / 0.035));

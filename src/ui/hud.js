@@ -341,6 +341,7 @@ export function createHud(root, onAction) {
       <div class="world-nav-row" aria-label="大世界与宗门入口">
         <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回照雪剑宗大厅" hidden>回照雪大厅</button>
         <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
+        <button type="button" class="world-nav-pill" data-action="sect-order" title="加入宗门 / 散修 / 开宗立派 / 法宝灵丹（O）">宗门仙途<kbd>O</kbd></button>
         <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
         <button type="button" class="world-nav-pill" data-action="pavilion" title="打开藏宝阁与储物袋（C）">藏宝阁<kbd>C</kbd></button>
         <button type="button" class="world-nav-pill" data-action="companions" title="打开伴灵谱（P）">伴灵谱<kbd>P</kbd></button>
@@ -360,6 +361,7 @@ export function createHud(root, onAction) {
       <button type="button" class="minimap" data-action="map" data-ref="minimapButton" aria-label="打开山行图与线索（Tab）" title="山行图与线索（Tab）">${minimap()}</button>
       <div class="map-label"><span data-ref="mapZone">寒灯山道</span><kbd>Tab</kbd></div>
       <div class="utilities">
+        <button type="button" class="utility-button" data-ref="lobbyOrder" data-action="sect-order" title="仙途宗门谱：加入宗门 / 散修 / 开宗立派 / 法宝灵丹（O）" aria-label="仙途宗门谱（O）">${icon('star')}</button>
         <button type="button" class="utility-button" data-ref="lobbyTravel" data-action="world-map" title="山海舆图（G）" aria-label="山海舆图（G）" hidden>${icon('map')}</button>
         ${utility('mute', 'sound', '切换声音（M）')}
         ${utility('help', 'help', '操作说明（H）')}
@@ -550,7 +552,8 @@ export function createHud(root, onAction) {
         <strong data-ref="teleportTitle">御剑遁光</strong>
         <span>正在按需加载该区域灵脉与景致…</span>
       </div>
-    </div>`;
+    </div>
+    <div id="sect-app-root" data-ref="sectAppRoot"></div>`;
 
   const query = (selector) => root.querySelector(selector);
   const refs = Object.fromEntries(Array.from(root.querySelectorAll('[data-ref]'), (node) => [node.dataset.ref, node]));
@@ -879,7 +882,10 @@ export function createHud(root, onAction) {
         refs.closureRealm.classList.toggle('is-ready', Boolean(state.closure.realmReady));
         setText(refs.closureNext, state.closure.nextLine || '');
       }
-      if (lobby) setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
+      if (lobby) {
+        setText(refs.lobbyLocation.firstElementChild, customRegion?.name || '照雪剑宗');
+        setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
+      }
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
       setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');

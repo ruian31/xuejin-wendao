@@ -31,6 +31,19 @@ export const worldRegions = [
     features: ['离线药园', '三阶灵脉', '炼丹真火炉与本命剑架'], lazy: true, load: () => import('./cave-world.js'),
   },
   {
+    id: 'own-sect',
+    name: '自建仙宗',
+    subtitle: '开宗立派 · 专属山门',
+    kind: 'sect',
+    x: 325,
+    y: 355,
+    realmHint: '360 灵石立宗',
+    summary: '自立山门开辟的专属 2.5D 宗门驻地。自定宗名与旗色，升级聚灵主脉、药矿坊、炼器宝库与传功堂，招徒委派赚灵石。',
+    features: ['自定义宗名与旗色', '离线灵脉税收', '招徒外出历练', '护山镇宗印'],
+    lazy: true,
+    load: () => import('./own-sect-world.js'),
+  },
+  {
     id: 'alchemy-sect',
     name: '丹霞赤焰谷',
     subtitle: '丹火宗门 · 炼丹增产',
@@ -139,6 +152,8 @@ export const worldRegions = [
 export const worldRoutes = [
   ['sect', 'cold-mountain'],
   ['sect', 'cave'],
+  ['sect', 'own-sect'],
+  ['own-sect', 'market'],
   ['sect', 'market'],
   ['sect', 'alchemy-sect'],
   ['sect', 'tower-peak'],
