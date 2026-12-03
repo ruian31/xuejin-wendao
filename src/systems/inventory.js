@@ -5,17 +5,27 @@ export const sectFactions = {
   snow_sword: {
     id: 'snow_sword', name: '照雪剑宗', short: '照雪', style: '剑修流',
     summary: '剑击伤害 +12%，精准弹反额外回复 8 点灵力并多削 15 点韧性。',
-    bonus: { factionSwordScale: 1.12, parrySpiritBonus: 8, parryPoiseBonus: 15, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1 },
+    bonus: { factionSwordScale: 1.12, parrySpiritBonus: 8, parryPoiseBonus: 15, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1, lootStoneScale: 1, sellPriceScale: 1 },
   },
   crimson_alchemy: {
     id: 'crimson_alchemy', name: '丹霞赤焰谷', short: '丹霞', style: '丹火流',
     summary: '开炉炼丹额外多成 1 枚丹药，玄火术法与火系攻击伤害 +18%。',
-    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 1, fireBonus: 0.18, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1 },
+    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 1, fireBonus: 0.18, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1, lootStoneScale: 1, sellPriceScale: 1 },
   },
   nine_thunder: {
     id: 'nine_thunder', name: '九霄雷音阁', short: '雷音', style: '雷符流',
     summary: '九霄引雷符追加第 4 道落雷且伤害 +25%，惊雷术法伤害 +18%。',
-    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0.18, talismanExtraBolts: 1, talismanDamageScale: 1.25 },
+    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0.18, talismanExtraBolts: 1, talismanDamageScale: 1.25, lootStoneScale: 1, sellPriceScale: 1 },
+  },
+  rogue: {
+    id: 'rogue', name: '自由散修', short: '散修', style: '孤客黑市流',
+    summary: '野外与首领灵石掉落 +25%，售卖灵材溢价 +20%，免阶位直入散修黑市购奇丹法宝。',
+    bonus: { factionSwordScale: 1.05, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 0, fireBonus: 0.05, thunderBonus: 0.05, talismanExtraBolts: 0, talismanDamageScale: 1, lootStoneScale: 1.25, sellPriceScale: 1.2 },
+  },
+  custom: {
+    id: 'custom', name: '自建仙宗', short: '宗主', style: '开宗立派',
+    summary: '统御自建山门，享灵脉税收、弟子委派与护山镇宗印成长加成。',
+    bonus: { factionSwordScale: 1.06, parrySpiritBonus: 4, parryPoiseBonus: 8, alchemyExtra: 0, fireBonus: 0.06, thunderBonus: 0.06, talismanExtraBolts: 0, talismanDamageScale: 1.08, lootStoneScale: 1.1, sellPriceScale: 1.08 },
   },
 };
 
@@ -53,6 +63,26 @@ export const itemCatalog = {
   foundation_pill: {
     id: 'foundation_pill', name: '筑基护劫丹', category: '丹药', floor: 2, price: 140, sellPrice: 65,
     summary: '破境或首领战前服用，获得 30 秒护劫灵盾（减伤 45%）。',
+  },
+  revive_pill: {
+    id: 'revive_pill', name: '九转还魂丹', category: '丹药', floor: 2, price: 190, sellPrice: 85,
+    summary: '存于储物袋中，濒死时自动生效免死，恢复 60% 气血并护体 2 秒。',
+  },
+  merit_pill: {
+    id: 'merit_pill', name: '紫霄洗髓丹', category: '丹药', floor: 2, price: 160, sellPrice: 70,
+    summary: '服用立刻精进 25 点道行修为，直逼渡劫门槛。',
+  },
+  temper_pill: {
+    id: 'temper_pill', name: '凝元培基丹', category: '丹药', floor: 2, price: 150, sellPrice: 65,
+    summary: '洗髓培元，永久 +15 气血上限与 +10 灵力上限（每大境界限服 2 枚）。',
+  },
+  fury_pill: {
+    id: 'fury_pill', name: '赤焰狂灵丹', category: '丹药', floor: 1, price: 95, sellPrice: 42,
+    summary: '散修黑市奇丹：服用后 30 秒全伤害 +30%（所受伤害 +15%）。',
+  },
+  fortune_pill: {
+    id: 'fortune_pill', name: '聚财招灵丹', category: '丹药', floor: 1, price: 90, sellPrice: 40,
+    summary: '服用后 5 分钟内击杀与采矿灵石掉落 +50%（配合血月翻至 3 倍！）。',
   },
   perfect_foundation_pill: {
     id: 'perfect_foundation_pill', name: '极品筑基护劫丹', category: '丹药', floor: 99, price: 0, sellPrice: 0,
@@ -122,6 +152,11 @@ export const alchemyRecipes = [
   },
   { id: 'brew_ember', output: 'spirit_pill', quantity: 2, name: '炼制 · 赤炎聚灵丹 ×2', stones: 18, materials: { ember_bloom: 1, monster_core: 1 }, summary: '用赤炎花代替寒霜草，成丹更省灵石。' },
   { id: 'brew_thunder', output: 'thunder_talisman', quantity: 2, name: '炼制 · 九霄引雷符 ×2', stones: 38, materials: { thunder_vine: 1, monster_core: 1 }, summary: '以紫雷藤染符，留用妖兽内丹中的灵火。' },
+  { id: 'brew_fury', output: 'fury_pill', quantity: 1, name: '炼制 · 赤焰狂灵丹', stones: 40, materials: { ember_bloom: 1, monster_core: 1 }, summary: '催动赤炎真火成狂灵奇丹，30 秒全伤暴涨 30%。' },
+  { id: 'brew_fortune', output: 'fortune_pill', quantity: 1, name: '炼制 · 聚财招灵丹', stones: 35, materials: { frost_herb: 2, monster_core: 1 }, summary: '服下后 5 分钟内猎妖灵石掉落大增 +50%。' },
+  { id: 'brew_merit', output: 'merit_pill', quantity: 1, name: '炼制 · 紫霄洗髓丹', stones: 75, materials: { thunder_vine: 1, ember_bloom: 1 }, summary: '凝紫霄雷露入丹，服之立增 25 点道行修为。' },
+  { id: 'brew_temper', output: 'temper_pill', quantity: 1, name: '炼制 · 凝元培基丹', stones: 70, materials: { frost_herb: 2, cold_iron: 1 }, summary: '淬体培基，永久提升气血与灵力上限。' },
+  { id: 'brew_revive', output: 'revive_pill', quantity: 1, name: '炼制 · 九转还魂丹', stones: 95, materials: { ember_bloom: 1, thunder_vine: 1, cold_iron: 1 }, summary: '绝境续命至宝，濒死自动复生 60% 气血。' },
 ];
 
 const safeInt = (value, max = maxNumber) => Number.isSafeInteger(value) ? Math.min(max, Math.max(0, value)) : 0;
@@ -178,6 +213,7 @@ function readProfile(getStorage) {
     caveKit: false,
     caveReceipts: [],
     wilderness: wildernessProfile(),
+    temperPillsUsed: 0,
   };
   try {
     const raw = JSON.parse(getStorage().getItem(storageKey));
@@ -208,6 +244,7 @@ function readProfile(getStorage) {
       caveKit: raw.caveKit === true,
       caveReceipts: receipts(raw.caveReceipts),
       wilderness: wildernessProfile(raw.wilderness),
+      temperPillsUsed: safeInt(raw.temperPillsUsed, 10),
     };
   } catch {
     return initial;
@@ -422,19 +459,52 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
         thunderBonus: f.thunderBonus,
         talismanExtraBolts: f.talismanExtraBolts,
         talismanDamageScale: f.talismanDamageScale,
+        lootStoneScale: f.lootStoneScale ?? 1,
+        sellPriceScale: f.sellPriceScale ?? 1,
+        temperHpBonus: (profile.temperPillsUsed ?? 0) * 15,
+        temperSpiritBonus: (profile.temperPillsUsed ?? 0) * 10,
       };
     },
-    joinFaction(factionId) {
+    joinFaction(factionId, { free = false } = {}) {
       const target = sectFactions[factionId];
-      if (!target) return { ok: false, error: '未知宗门。' };
+      if (!target) return { ok: false, error: '未知宗门或身份。' };
       const currentId = Object.hasOwn(sectFactions, profile.faction) ? profile.faction : 'snow_sword';
-      if (currentId === factionId) return { ok: false, error: `你已位列${target.name}门下。` };
-      const cost = 30;
+      if (currentId === factionId) return { ok: false, error: `你当前已处于「${target.name}」。` };
+      const cost = free || factionId === 'rogue' ? 0 : 30;
       if (profile.stones < cost) return { ok: false, error: `拜师贴礼金不足（需 ${cost} 灵石）。` };
       profile.stones -= cost;
       profile.faction = factionId;
       save();
       return { ok: true, faction: target, cost };
+    },
+    spendStones(amount) {
+      const value = safeInt(amount);
+      if (value <= 0 || profile.stones < value) return false;
+      profile.stones -= value;
+      save();
+      return true;
+    },
+    useTemperPill(realmRank = 0) {
+      const limit = (Math.max(0, Math.min(4, realmRank)) + 1) * 2;
+      if ((profile.temperPillsUsed ?? 0) >= limit) {
+        return { ok: false, error: `当前境界培基已达上限（${profile.temperPillsUsed}/${limit}），突破至下一大境后可继续服用。` };
+      }
+      if ((profile.items.temper_pill ?? 0) <= 0) return { ok: false, error: '储物袋中没有凝元培基丹。' };
+      consumeQuantity('temper_pill', 1);
+      profile.temperPillsUsed = (profile.temperPillsUsed ?? 0) + 1;
+      save();
+      return { ok: true, used: profile.temperPillsUsed, limit };
+    },
+    buyBlackMarket(id) {
+      const item = itemCatalog[id];
+      if (!item || item.price <= 0) return { ok: false, error: '该物品不可购入。' };
+      const isRogue = profile.faction === 'rogue';
+      const cost = Math.max(1, Math.round(item.price * (isRogue ? 0.92 : 1.15)));
+      if (profile.stones < cost) return { ok: false, error: `灵石不足（需 ${cost} 灵石）。` };
+      profile.stones -= cost;
+      profile.items[id] = Math.min(999, (profile.items[id] ?? 0) + 1);
+      save();
+      return { ok: true, item, cost };
     },
     count(id) {
       return profile.items[id] ?? 0;
@@ -485,7 +555,7 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       const qty = safeInt(quantity, 999);
       if (!item || item.sellPrice <= 0 || qty <= 0) return { ok: false, error: '该物品无法出售。' };
       if ((profile.items[id] ?? 0) < qty) return { ok: false, error: '储物袋中数量不足。' };
-      const earned = Math.max(1, Math.round(item.sellPrice * qty * bonus));
+      const earned = Math.max(1, Math.round(item.sellPrice * qty * bonus * this.bonuses().sellPriceScale));
       profile.items[id] -= qty;
       if (profile.items[id] <= 0) delete profile.items[id];
       profile.stones = Math.min(maxNumber, profile.stones + earned);

@@ -8,6 +8,8 @@ const stores = {
   quests: 'xuejin-quests',
   cave: 'xuejin-cave',
   mistSea: 'xuejin-mist-sea',
+  treasures: 'xuejin-treasures',
+  ownSect: 'xuejin-own-sect',
 };
 
 function fnv1aHex(text) {
