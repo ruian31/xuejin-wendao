@@ -11,6 +11,7 @@ export function createAudio() {
   let paused = false;
   let muted = false;
   const voices = new Set();
+  const recentReaction = new Map();
   const pitch = { frost: 523.25, fire: 329.63, thunder: 392 };
   try { muted = localStorage.getItem('xuejin-muted') === 'true'; } catch {}
 
@@ -81,10 +82,11 @@ export function createAudio() {
     context.resume().catch(() => {});
   }
 
-  function register(source) {
+  function register(source, ...nodes) {
     voices.add(source);
     source.onended = () => {
       source.disconnect();
+      nodes.forEach(node => node.disconnect());
       voices.delete(source);
     };
   }
@@ -101,7 +103,7 @@ export function createAudio() {
     gain.gain.exponentialRampToValueAtTime(level, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     source.connect(gain).connect(effectBus);
-    register(source);
+    register(source, gain);
     source.start(now);
     source.stop(now + duration + 0.025);
   }
@@ -121,7 +123,7 @@ export function createAudio() {
     gain.gain.exponentialRampToValueAtTime(volume, now + Math.min(duration / 3, 0.04));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     source.connect(filter).connect(gain).connect(effectBus);
-    register(source);
+    register(source, filter, gain);
     source.start(now, 0.019);
     source.stop(now + duration + 0.025);
   }
@@ -134,6 +136,11 @@ export function createAudio() {
 
   function play(kind, variant) {
     if (!context || muted) return;
+    if (kind.startsWith('reaction-')) {
+      const previous = recentReaction.get(kind) ?? -Infinity;
+      if (context.currentTime - previous < .074) return;
+      recentReaction.set(kind, context.currentTime);
+    }
     switch (kind) {
       case 'swing':
         sweep(variant === 3 ? 690 : 1080, variant === 3 ? 2980 : 2140, 0.18, 0.16);
@@ -180,6 +187,51 @@ export function createAudio() {
       case 'counter':
         sweep(870, 4370, .22, .20);
         tone(210, .21, .10, { to: 77, type: 'triangle' });
+        break;
+      case 'reaction-steam':
+        tone(128, .37, .30, { to: 39, type: 'triangle', attack: .006 });
+        sweep(1130, 170, .52, .23, 'lowpass');
+        sweep(5650, 890, .79, .27, 'bandpass', .023);
+        sweep(1620, 5140, .39, .081, 'bandpass', .17);
+        break;
+      case 'reaction-shatter':
+        tone(152, .19, .18, { to: 64, type: 'triangle', attack: .006 });
+        sweep(6100, 890, .16, .24, 'bandpass');
+        [1327, 2311, 2949, 1845].forEach((note, i) => tone(note, .17 + i * .025, .064 - i * .009,
+          { attack: .003, to: note * .86, delay: i * .018 }));
+        break;
+      case 'reaction-judgment':
+        tone(113, .28, .20, { to: 39, type: 'triangle', attack: .004 });
+        sweep(3750, 420, .25, .26, 'bandpass');
+        sweep(320, 93, .41, .21, 'lowpass', .028);
+        tone(331, .17, .07, { to: 114, type: 'sawtooth', delay: .032, attack: .006 });
+        break;
+      case 'reaction-parry':
+        // Inharmonic bell modes follow a sharp metal-on-metal contact.
+        tone(228, .13, .18, { to: 84, type: 'triangle', attack: .004 });
+        sweep(5810, 1230, .11, .16, 'bandpass');
+        [[698, .71, .18], [1104, .48, .112], [1488, .32, .08], [2133, .21, .062], [3337, .12, .035]]
+          .forEach(([note, length, level], i) => tone(note, length, level, { attack: .004 + i * .0008, to: note * .981 }));
+        break;
+      case 'reaction-execution':
+        tone(181, .6, .25, { to: 38, type: 'triangle', delay: .057, attack: .008 });
+        sweep(1180, 5220, .19, .24);
+        sweep(2920, 105, .49, .28, 'lowpass', .074);
+        chime(523, .09, .096);
+        chime(784, .06, .26);
+        break;
+      case 'reaction-shadow':
+        sweep(3120, 800, .18, .17);
+        tone(938, .24, .081, { to: 553, type: 'triangle', attack: .006 });
+        tone(1255, .21, .047, { to: 731, delay: .06, attack: .006 });
+        break;
+      case 'reaction-swords':
+        [419, 628, 837].forEach((note, i) => {
+          sweep(1380 + i * 421, 3800, .21, .096, 'bandpass', i * .095);
+          tone(note, .28, .074, { to: note * 1.13, attack: .01, delay: i * .095 });
+        });
+        tone(144, .22, .16, { to: 61, type: 'triangle', delay: .591, attack: .008 });
+        chime(837, .089, .617);
         break;
       case 'frost':
       case 'fire':
@@ -269,6 +321,7 @@ export function createAudio() {
       if (context) field.gain.setTargetAtTime(value ? 0.02 : 0.13, context.currentTime, 0.15);
     },
     stopTransient() {
+      recentReaction.clear();
       for (const source of voices) {
         try { source.stop(); } catch {}
       }

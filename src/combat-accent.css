@@ -1,0 +1,44 @@
+#game[data-impact]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+
+#game[data-impact="parry"] canvas { animation: parry-ink .23s ease-out both; }
+#game[data-impact="execution"] canvas { animation: execution-ink .38s ease-out both; }
+
+#game[data-impact="parry"]::after {
+  background: radial-gradient(ellipse at 50% 49%, transparent 25%, #28242142 57%, #0d0b13 105%);
+  animation: ink-vignette .22s ease-out both;
+}
+
+#game[data-impact="execution"]::after {
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 30%, #200b19a6 78%, #0d070b 102%),
+    linear-gradient(126deg, #1b0a17c9 4%, transparent 70%);
+  animation: ink-vignette .37s ease-out both;
+}
+
+@keyframes parry-ink {
+  0% { filter: saturate(.18) contrast(1.14); }
+  100% { filter: none; }
+}
+
+@keyframes execution-ink {
+  0% { filter: saturate(.10) contrast(1.19) sepia(.12); }
+  25% { filter: saturate(.18) contrast(1.14) sepia(.11); }
+  100% { filter: none; }
+}
+
+@keyframes ink-vignette {
+  0% { opacity: .5; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game[data-impact] canvas { animation: none; }
+  #game[data-impact]::after { display: none; }
+}

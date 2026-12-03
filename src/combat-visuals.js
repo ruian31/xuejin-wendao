@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './combat-accent.css';
 
 const tau = Math.PI * 2;
 const clamp = THREE.MathUtils.clamp;
@@ -166,6 +167,91 @@ const sigilFragment = `
   }
 `;
 
+const reactionFragment = `
+  varying vec2 coord;
+  uniform vec3 tint;
+  uniform float clock,head,alpha,mode;
+  ${proceduralNoise}
+  void main(){
+    vec2 p=coord*2.0-1.0;
+    float r=length(p);
+    if(r>.995) discard;
+    float a=atan(p.y,p.x);
+    float n=noise(p*13.0+vec2(-clock*2.0,clock*.91));
+    float paper=noise(p*40.0+vec2(clock*.9,-clock*.4));
+    float rim=r-head;
+    float mask=1.0-smoothstep(.93,.99,r);
+    vec3 bone=vec3(.91,.93,.91);
+    vec3 pigment=tint;
+    float paint;
+
+    if(mode<.5){
+      // The white steam front breaks into wet eddies with a trailing warm ash line.
+      float edge=.027*sin(a*19.0)+(n-.5)*.14;
+      float foam=line(rim+edge,.036)*mix(.51,1.0,paper);
+      float wake=line(rim+edge+.15,.105)*smoothstep(.16,.79,n);
+      float coal=line(rim+edge+.08,.022)*smoothstep(.46,.79,paper);
+      pigment=mix(tint,bone,clamp(foam*.93+wake*.28,0.,1.));
+      paint=foam*.88+wake*.81+coal*.67;
+    } else if(mode<1.5){
+      // A six-way brittle crack reads through the pale blue armor break.
+      float fault=line(sin(a*6.0+r*1.3+(n-.5)*.36),.12);
+      float split=line(abs(sin(a*3.0-r*3.1))-.31,.075);
+      float range=smoothstep(.09,.24,r)*(1.0-smoothstep(head*.77,head,r));
+      float ice=line(rim+.034*sin(a*12.0),.023)*smoothstep(.22,.62,paper);
+      float facet=(fault*.98+split*.38)*range;
+      pigment=mix(tint,vec3(.81,1.,1.),clamp(facet*.82+ice*.6,0.,1.));
+      paint=facet+ice*.63+range*smoothstep(.41,.86,n)*.17;
+    } else if(mode<2.5){
+      float ember=smoothstep(.29,.75,paper)*exp(-abs(rim+n*.11)*12.0);
+      float fork=line(sin(a*9.0+r*10.4+n*.82),.27)*smoothstep(.13,.39,r)*(1.0-smoothstep(head*.75,head,r));
+      float rimLight=line(rim-.027,.023)+.6*line(rim+.1,.018);
+      pigment=mix(tint,vec3(1.,.74,.42),clamp(fork*.81+rimLight*.45,0.,1.));
+      paint=ember*.72+fork*.97+rimLight*.41;
+    } else if(mode<4.5){
+      // Stitch white dry-brush fibers to the edge of a dark ink wash.
+      float ragged=(n-.5)*.16+.031*sin(a*13.0)+.017*sin(a*27.0);
+      float bristle=sin(a*47.0+r*27.0+paper*1.6)*.5+.5;
+      float crest=line(rim+ragged,.016)*smoothstep(.20,.58,paper+bristle*.21);
+      float ink=line(rim+.125+ragged,.153)*smoothstep(.18,.70,n);
+      float gild=line(rim+.074+ragged,.020)*smoothstep(.35,.70,bristle);
+      vec3 ash=mode<3.5?vec3(.022,.025,.033):vec3(.050,.015,.022);
+      pigment=mix(mix(ash,tint,gild*.44),bone,crest*.97);
+      paint=crest*.89+ink*.64+gild*.66;
+    } else {
+      float seal=line(r-.63,.017)*step(.21,fract(a/6.2831853*12.));
+      float trigram=line(abs(p.x)+abs(p.y)-.54,.020);
+      float live=(line(sin(a*8.0+r*11.0+(n-.5)*1.7),.13)*smoothstep(.14,.27,r))*(1.0-smoothstep(head*.74,head,r));
+      pigment=mix(tint,bone,clamp(live*.84,0.,1.));
+      paint=seal*.68+trigram*.59+live*.98;
+    }
+    gl_FragColor=vec4(pigment,clamp(paint*mask*alpha,0.,.95));
+    #include <colorspace_fragment>
+  }
+`;
+
+const executionFragment = `
+  varying vec2 coord;
+  uniform vec3 tint;
+  uniform float clock,head,alpha;
+  ${proceduralNoise}
+  void main(){
+    vec2 p=coord*2.0-1.0;
+    float tip=coord.y;
+    float reveal=smoothstep(1.0-head-.14,1.0-head,tip) * pow(max(0.,sin(tip*3.14159265)),.61);
+    float n=noise(vec2(tip*31.0,p.x*7.5+clock*2.1));
+    float center=.12*p.y*p.y-.17*p.y+(n-.46)*.039;
+    float dx=p.x-center;
+    float brush=line(dx,.18-.077*tip)*smoothstep(.16,.73,n);
+    float vein=line(dx+.04,.040);
+    float blood=line(dx-.102,.035)*smoothstep(.19,.77,n);
+    vec3 ink=mix(vec3(.035,.012,.024),tint,blood*.72);
+    vec3 rgb=mix(ink,vec3(1.0,.94,.83),vein*.96);
+    gl_FragColor=vec4(rgb,(brush*.82+vein*.94+blood*.65)*reveal*alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
 function visualMaterial(fragmentShader, hex, uniforms, additive = true) {
   return new THREE.ShaderMaterial({
     ...shaderBase, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -283,6 +369,32 @@ const ringedBell = new THREE.LatheGeometry([
 const bellRidge = new THREE.TorusGeometry(.56, .018, 4, 48).rotateX(Math.PI / 2);
 const bellLoop = new THREE.TorusGeometry(.093, .022, 6, 16);
 const bellCore = new THREE.OctahedronGeometry(.15, 0);
+
+function swordGeometry() {
+  const positions = [];
+  const colors = [];
+  function face(vertices, hex) {
+    const tint = new THREE.Color(hex);
+    for (const vertex of vertices) {
+      positions.push(...vertex);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  const blade = [[-.17, -.19, 0], [0, -.19, .047], [.17, -.19, 0], [0, -.19, -.047]];
+  const tip = [0, 1.44, 0];
+  const edgeColors = [0xe8fcff, 0x7ce9f7, 0xbefaff, 0x5c96dd];
+  blade.forEach((edge, index) => face([edge, blade[(index + 1) % blade.length], tip], edgeColors[index]));
+  face([[-.44, -.21, 0], [-.32, -.08, 0], [0, -.24, .09], [.44, -.21, 0], [0, -.24, .09], [.32, -.08, 0]], 0xffdc9f);
+  face([[-.09, -.20, 0], [0, -.76, .03], [.09, -.20, 0]], 0x6da5cb);
+  face([[-.13, -.64, 0], [0, -.77, 0], [.13, -.64, 0]], 0xf2ca89);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+}
+
+const spiritSword = swordGeometry();
+const spiritSwordMaterial = new THREE.MeshBasicMaterial({ ...shaderBase, vertexColors: true });
 
 function signal(position, hex, mode, order = 1) {
   const mesh = new THREE.Mesh(floorQuad, visualMaterial(radialFragment, hex, { clock: 0, radius: .08, alpha: 0, mode }));
@@ -757,6 +869,149 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     }
   }
 
+  function reactionWave(position, radius, color, mode, duration, delay = 0) {
+    const ink = mode === 3 || mode === 4;
+    const wave = new THREE.Mesh(floorQuad, visualMaterial(reactionFragment, color,
+      { clock: 0, alpha: 0, head: 0, mode }, !ink));
+    wave.position.copy(atGround(position, ink ? .105 : .083));
+    wave.rotation.y = random() * tau;
+    wave.scale.setScalar(radius * 1.09);
+    wave.renderOrder = ink ? 5 : 3;
+    sceneAdd(wave, duration + delay, (mesh, _, time) => {
+      const p = clamp((time - delay) / duration, 0, 1);
+      const alpha = time < delay ? 0 : (1 - smooth(.15, 1, p)) * (ink ? .91 : .94);
+      styleStroke(mesh, time, .13 + grow(p * 1.46) * .83, alpha);
+    });
+  }
+
+  function steamBlast(position, radius) {
+    reactionWave(position, radius, 0xf5a076, 0, .96);
+    bladeFlare(atGround(position, .51), 0xffe8d7, radius * .83, .92, .26, 0, .94);
+    const group = new THREE.Group();
+    const angleOffset = random() * tau;
+    const puffs = Array.from({ length: 6 }, (_, index) => {
+      const angle = angleOffset + index * tau / 6 + (random() - .5) * .38;
+      const direction = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+      const tone = index % 3 === 1 ? 0xe0b697 : 0xc3deeb;
+      const mesh = mist(position, tone);
+      group.add(mesh);
+      const impact = atGround(position.clone().addScaledVector(direction, radius * .64), .29);
+      burst(impact, index % 2 ? 0xff8247 : 0xffd8a6, 7, 3.05, direction, { variant: 'ember' });
+      return { mesh, direction, volume: .75 + random() * .49, delay: index * .037 };
+    });
+    sceneAdd(group, 1.33, (_, p, time) => {
+      for (const { mesh, direction, volume, delay } of puffs) {
+        const age = Math.max(0, time - delay);
+        const spread = grow(age / .68);
+        const fog = smooth(.02, .16, age) * (1 - smooth(.31, 1.19, age));
+        mesh.position.copy(position).addScaledVector(direction, (.15 + spread * .65) * radius);
+        mesh.position.y = (groundHeight?.(mesh.position.x, mesh.position.z) ?? 0) + .28 + p * 1.48 * volume;
+        applyMist(mesh, (.66 + spread * 1.65) * volume, (.49 + p * 1.12) * volume, fog * .73, age, camera);
+      }
+    });
+  }
+
+  function frostBreak(position, radius) {
+    reactionWave(position, radius, 0x61c6ff, 1, .78);
+    const impact = atGround(position, .38);
+    bladeFlare(impact, 0xdbf5ff, 1.88, 1.24, .35, 0, .94);
+    const shards = new THREE.InstancedMesh(iceShard, iceMaterial.clone(), 12);
+    shards.material.depthWrite = false;
+    shards.frustumCulled = false;
+    const offset = random() * tau;
+    const paths = Array.from({ length: shards.count }, (_, index) => {
+      const angle = offset + index * tau / shards.count;
+      return { direction: new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)), angle, delay: random() * .12, height: .47 + random() * .61 };
+    });
+    burst(impact, 0xc1f0ff, 29, 4.25, null, { variant: 'ice' });
+    sceneAdd(shards, .88, (_, p, time) => {
+      shards.material.opacity = 1 - smooth(.41, 1, p);
+      paths.forEach(({ angle, direction, delay, height }, index) => {
+        const age = clamp((time - delay) / .75, 0, 1);
+        const travel = grow(age);
+        matrix.position.copy(impact).addScaledVector(direction, radius * (.14 + .59 * travel));
+        matrix.position.y = (groundHeight?.(matrix.position.x, matrix.position.z) ?? 0) + .14 + Math.sin(Math.PI * age) * (height + .52);
+        matrix.rotation.set(age * 5.1, angle + age * 1.9, angle * .39 + age * 2.1);
+        const size = (.26 + height * .17) * smooth(0, .15, age) * (1 - age * .45) + .002;
+        matrix.scale.set(size, size * 2.75, size);
+        matrix.updateMatrix();
+        shards.setMatrixAt(index, matrix.matrix);
+      });
+      shards.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  function fallingJudgment(position, radius, shadow = false) {
+    const color = shadow ? 0x9fa1ff : 0xe77255;
+    const angle = random() * tau;
+    const turn = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    reactionWave(position, radius, color, shadow ? 5 : 2, shadow ? .66 : .75);
+    lightning(position, turn, color, shadow ? 2.92 : 5.62, shadow ? .035 : 0, shadow ? .066 : .115, shadow ? .76 : 1.15);
+    if (!shadow) burst(atGround(position, .21), 0xff9c63, 16, 3.25, null, { variant: 'ember' });
+  }
+
+  function inkImpact(position, radius, execution) {
+    const color = execution ? 0xcf5647 : 0xffdf9d;
+    reactionWave(position, radius, color, execution ? 4 : 3, execution ? .97 : .61);
+    if (execution) reactionWave(position, radius * .77, 0x892c42, 4, .61, .095);
+    burst(atGround(position, .87), color, execution ? 38 : 21, execution ? 4.65 : 3.02, null, { variant: 'seal' });
+    const strike = new THREE.Mesh(billboardQuad, visualMaterial(executionFragment, color,
+      { clock: 0, head: 0, alpha: 0 }, false));
+    strike.material.depthTest = false;
+    strike.renderOrder = 7;
+    const axis = new THREE.Vector3(0, 0, 1);
+    sceneAdd(strike, execution ? .64 : .3, (mesh, p, time) => {
+      mesh.position.copy(atGround(position, execution ? 2.9 : 1.73));
+      mesh.quaternion.copy(camera.quaternion);
+      mesh.rotateOnAxis(axis, execution ? -.31 + p * .06 : .75 + p * .16);
+      mesh.scale.set((execution ? 3.42 : 1.89) * (1 - p * .20), execution ? 5.14 : 2.57, 1);
+      styleStroke(mesh, time, .09 + grow(time * (execution ? 9 : 18)), (1 - smooth(.13, 1, p)) * .97);
+    });
+  }
+
+  function convergingSwords(position, radius) {
+    reactionWave(position, radius, 0x76bdea, 5, .84);
+    const swords = new THREE.InstancedMesh(spiritSword, spiritSwordMaterial.clone(), 6);
+    swords.frustumCulled = false;
+    swords.renderOrder = 5;
+    const target = atGround(position, .53);
+    const direction = new THREE.Vector3();
+    const angleOffset = random() * tau;
+    let landed = false;
+    sceneAdd(swords, 1.05, (_, p, time) => {
+      swords.material.opacity = (1 - smooth(.73, 1, p)) * .98;
+      for (let index = 0; index < swords.count; index++) {
+        const delay = index * .036;
+        const age = Math.max(0, time - delay);
+        const orbit = angleOffset + index * tau / swords.count + age * 1.54;
+        const drop = smooth(.26, .66, age);
+        const arrive = smooth(0, .14, age);
+        const ring = radius * (.87 - drop * .76);
+        matrix.position.set(target.x + Math.cos(orbit) * ring, target.y + .91 + 2.49 * (1 - drop), target.z + Math.sin(orbit) * ring);
+        direction.subVectors(target, matrix.position).normalize();
+        matrix.quaternion.setFromUnitVectors(upward, direction);
+        matrix.rotateY(orbit * .7);
+        matrix.scale.setScalar(.001 + .98 * arrive);
+        matrix.updateMatrix();
+        swords.setMatrixAt(index, matrix.matrix);
+      }
+      swords.instanceMatrix.needsUpdate = true;
+      if (time > .6 && !landed) {
+        landed = true;
+        bladeFlare(target, 0xbefaff, 1.25, 1.36, .27, 0, .98);
+        burst(target, 0xc2f4ff, 28, 3.65, null, { variant: 'slash' });
+      }
+    });
+  }
+
+  function reaction(position, kind, radius = 3.4) {
+    if (kind === 'steam') steamBlast(position, radius);
+    else if (kind === 'shatter') frostBreak(position, radius);
+    else if (kind === 'judgment' || kind === 'shadow') fallingJudgment(position, radius, kind === 'shadow');
+    else if (kind === 'parry' || kind === 'execution') inkImpact(position, radius, kind === 'execution');
+    else if (kind === 'swords') convergingSwords(position, radius);
+  }
+
   function dash(position, direction, hex) {
     for (let i = 0; i < 4; i++) {
       burst(position.clone().addScaledVector(direction, i * .72).addScaledVector(upward, .28), hex, 8, 1.48, direction, { variant: 'slash' });
@@ -772,5 +1027,5 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     else if (kind === 'thunder') thunder(position, direction, hex);
     else frost(position, direction, hex);
   }
-  return { slash, charge, dash, relic, impact, enemyStrike, tideWave, elementAttack };
+  return { slash, charge, dash, relic, impact, enemyStrike, tideWave, elementAttack, reaction };
 }
