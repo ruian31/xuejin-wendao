@@ -100,7 +100,7 @@ export function createRegion(scene) {
     { id: 'sect-quests', x: -7.8, z: -2, radius: 2.8, label: '查看任务殿悬赏（赚灵石与贡献）' },
     { id: 'sect-pavilion', x: 7.8, z: -2, radius: 2.8, label: '进入藏宝阁（购宝 / 炼丹 / 铸剑）' },
     { id: 'sect-duel', x: 0, z: -14.8, radius: 3.2, label: '登演武台 · 宗门大比切磋同门' },
-    { id: 'sect-cave', x: 8.2, z: -10.8, radius: 2.8, label: '洞府聚灵阵 · 打坐吐纳领俸禄' },
+    { id: 'sect-cave', x: 8.2, z: -10.8, radius: 2.8, label: '进入后山 · 九曲洞府' },
   ];
 
   return {

@@ -26,6 +26,11 @@ export const worldRegions = [
     load: () => import('./market-world.js'),
   },
   {
+    id: 'cave', name: '九曲洞府', subtitle: '灵田与聚灵台', kind: 'cave', x: 93, y: 360,
+    realmHint: '炼气可入', summary: '照雪剑宗后山崖洞。栽培三色灵草、升炼洞府灵脉，也可观赏随行法宝。',
+    features: ['离线药园', '三阶灵脉', '炼丹真火炉与本命剑架'], lazy: true, load: () => import('./cave-world.js'),
+  },
+  {
     id: 'cold-mountain',
     name: '寒灯山',
     subtitle: '主线一章 · 寒灯引',
@@ -94,6 +99,7 @@ export const worldRegions = [
 
 export const worldRoutes = [
   ['sect', 'cold-mountain'],
+  ['sect', 'cave'],
   ['sect', 'market'],
   ['sect', 'tower-peak'],
   ['market', 'cold-mountain'],

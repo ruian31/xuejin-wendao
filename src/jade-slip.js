@@ -6,6 +6,7 @@ const stores = {
   daily: 'xuejin-daily',
   sect: 'xuejin-sect',
   quests: 'xuejin-quests',
+  cave: 'xuejin-cave',
 };
 
 function fnv1aHex(text) {
