@@ -135,14 +135,24 @@ body { margin: 0; }
 #hud .utility-button .hud-icon { width: 16px; height: 16px; }
 
 .survival { position: absolute; left: var(--gap-left); bottom: calc(var(--gap-bottom) + 5px); display: flex; align-items: center; gap: 13px; width: min(358px, 34vw); }
-.spirit-seal {
-  width: clamp(52px, 5.1vw, 78px); height: clamp(52px, 5.1vw, 78px); flex: none;
+#hud .spirit-seal {
+  width: clamp(52px, 5.1vw, 78px); height: clamp(52px, 5.1vw, 78px); flex: none; padding: 0;
   border: 1px solid #d9bc7b8e; border-radius: 50%; display: grid; place-items: center; position: relative;
-  color: #f6dec1;
+  color: #f6dec1; cursor: pointer;
   background: radial-gradient(ellipse at 52% 15%, #82909692, #243a4d 36%, #101929 72%, #121923 100%);
   box-shadow: inset 0 0 0 4px #151c29b9, inset 0 0 0 5px #ccb68576, 0 3px 12px #070c17b9;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
-.spirit-seal::after { content: ""; position: absolute; inset: 12%; border: 1px solid #b9ac8252; transform: rotate(45deg); border-radius: 16%; }
+#hud .spirit-seal:hover { border-color: #f4d69c; transform: translateY(-1px); }
+#hud[data-realm="1"] .spirit-seal { border-color: #93d6c4b5; color: #dcfdf1; box-shadow: inset 0 0 0 4px #142228b9, inset 0 0 0 5px #81cdb97a, 0 3px 14px #1339359e; }
+#hud[data-realm="2"] .spirit-seal { border-color: #f0bc75cc; color: #ffebc7; box-shadow: inset 0 0 0 4px #241b14b9, inset 0 0 0 5px #eab66e94, 0 3px 16px #5736129e; }
+#hud[data-realm="3"] .spirit-seal { border-color: #b7a4f7cc; color: #ebe6ff; box-shadow: inset 0 0 0 4px #1b1730b9, inset 0 0 0 5px #a893ed96, 0 3px 18px #301f66ab; }
+#hud[data-realm="4"] .spirit-seal { border-color: #a9f4dfd9; color: #f4fffb; box-shadow: inset 0 0 0 4px #122425b9, inset 0 0 0 5px #ffd7999c, 0 0 20px #86e6ce8a; }
+#hud .spirit-seal.is-ready {
+  border-color: #ffe39f;
+  box-shadow: inset 0 0 0 4px #1d2130b9, inset 0 0 0 5px #ffe19cb0, 0 0 18px #ffcf7599;
+}
+.spirit-seal::after { content: ""; position: absolute; inset: 12%; border: 1px solid #b9ac8252; transform: rotate(45deg); border-radius: 16%; pointer-events: none; }
 .spirit-seal-inner { display: grid; text-align: center; position: relative; z-index: 1; gap: 1px; font: 500 clamp(12px, 1.3vw, 17px)/1 var(--serif); text-shadow: 0 1px 5px #000; }
 .vitals { width: 100%; min-width: 0; display: grid; gap: 9px; }
 .vital { display: grid; grid-template-columns: 32px minmax(40px, 1fr) 52px; align-items: center; gap: 7px; font-size: 11px; line-height: 1; white-space: nowrap; }
@@ -466,8 +476,49 @@ body { margin: 0; }
 #hud .expedition-catalog button:hover:not(:disabled) { border-color: var(--gold-bright); background: #5c4d3b; }
 #hud .expedition-catalog button:disabled { color: #aebcca; background: #101a2a; border-color: #8592a45c; cursor: default; }
 .expedition-cultivation-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
-.expedition-essence { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-bright); font: 600 13px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
-#hud .expedition-essence .hud-icon { width: 16px; height: 16px; }
+.expedition-essence, .expedition-insight { display: inline-flex; align-items: center; gap: 5px; color: var(--gold-bright); font: 600 13px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.expedition-insight { color: #cbb9ff; }
+#hud .expedition-essence .hud-icon, #hud .expedition-insight .hud-icon { width: 16px; height: 16px; }
+.realm-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 9px 10px; border: 1px solid #a997d97a; border-top-color: #d2c1ff;
+  background: linear-gradient(125deg, #2b2944, #141f31 68%);
+}
+.realm-card-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.realm-card-title strong { color: #fff0d7; font: 700 16px/1.25 var(--serif); }
+.realm-card-title span { color: #c7b8f6; font: 600 12px/1.25 var(--serif); }
+.realm-track { margin-top: 7px; height: 6px; border: 1px solid #a899d96e; background: #0e1627; overflow: hidden; }
+.realm-track > span { display: block; width: 100%; height: 100%; transform-origin: left; background: linear-gradient(90deg, #7f74c9, #e5c687); transition: transform .2s ease; }
+.daily-tower-card {
+  margin-top: 8px; padding: 10px;
+  border: 1px solid #d4b97c7a; border-top-color: #f3d28f;
+  background: linear-gradient(125deg, #3c342b, #162133 68%);
+  display: grid; gap: 7px;
+}
+.daily-tower-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.daily-record { color: #f0d49c; font: 600 11px/1.3 var(--serif); font-variant-numeric: tabular-nums; }
+.daily-summary { margin: 0; }
+.daily-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mode-toggle { display: inline-flex; gap: 5px; }
+#hud .mode-toggle button { min-height: 36px; padding: 4px 10px; background: #141f31; border-color: #9ba8ba5c; color: #c5d1dd; font-size: 11px; }
+#hud .mode-toggle button[aria-pressed="true"] { border-color: #f0cf8c; color: #fff0d0; background: linear-gradient(135deg, #5c4b37, #263347); }
+.jade-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 7px; align-items: stretch; }
+.jade-input {
+  min-width: 0; min-height: 44px; padding: 6px 9px;
+  border: 1px solid #b5a17a6b; background: #0f1828; color: #ece5d8;
+  font: 500 12px/1.3 ui-monospace, SFMono-Regular, monospace;
+}
+.jade-input:focus { outline: 1px solid #eccf95; border-color: #eccf95; }
+.expedition-catalog .jade-status { margin-top: 6px; color: #a8e4d4; min-height: 1.2em; }
+.expedition-catalog .jade-status:empty { margin: 0; min-height: 0; }
+.overlay-sheet.is-report {
+  width: min(100%, 490px); max-height: calc(100dvh - 40px); min-height: 0;
+  display: flex; flex-direction: column; padding: 18px clamp(14px, 3vw, 28px) 18px;
+}
+.report-preview { min-height: 0; overflow: auto; margin-top: 10px; display: grid; justify-items: center; gap: 8px; }
+.report-image { width: min(100%, 340px); height: auto; border: 1px solid #d4b67d7a; box-shadow: 0 8px 28px #040814bf; }
+.report-status { margin: 0; color: #a8e4d4; font: 600 12px/1.4 var(--serif); }
+.is-report .overlay-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
 .expedition-cultivation li {
   display: grid; grid-template-columns: minmax(0, 1fr) 47px 84px; align-items: center; gap: 8px;
   padding: 5px 6px; border-top: 1px solid #b8a58345;
@@ -498,6 +549,10 @@ body { margin: 0; }
   .expedition-activities li { grid-template: auto auto auto / minmax(0, 1fr) minmax(65px, auto); gap: 3px 7px; padding: 7px; }
   .expedition-activities li > button { grid-column: 2; grid-row: 1 / 4; align-self: center; }
   .expedition-cultivation li { grid-template-columns: minmax(0, 1fr) 39px 70px; gap: 5px; }
+  .realm-card { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .jade-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .jade-input { grid-column: 1 / -1; }
+  .is-report .overlay-actions { grid-template-columns: 1fr; }
 }
 
 #hud .action-slot.relic[data-bell-mode="parry"] .slot-face,

@@ -4,6 +4,7 @@ import { createHero, createMonster, createRelayKeeper, createTideKeeper } from '
 import { createHud } from './hud.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './sound.js';
+import { createMusic } from './music.js';
 import { createCampaign } from './campaign.js';
 import { bellTiming, combatRules, isPerfectEvade, isPreciseBell, isTraining } from './combat-rules.js';
 import { createElementTechniques } from './element-techniques.js';
@@ -12,6 +13,11 @@ import { station, trailNote, northArena, echoSites, finalLamps, clues, northernO
 import { createCultivation, createExpedition, expeditions, mirrorCache } from './expeditions.js';
 import { createExpeditionWorld, expeditionOriginZ } from './expedition-world.js';
 import { createSnowTower } from './snow-tower.js';
+import { createHeavenlyTrial, createRealmJourney } from './realms.js';
+import { createRealmVisuals } from './realm-visuals.js';
+import { createDailyLedger, dailyDateKey, dailySeedForDate, isChallengeMode } from './daily-tower.js';
+import { encodeJadeSlip, importJadeSlip } from './jade-slip.js';
+import { computeReportRank, formatShareText, renderReportCard } from './report-card.js';
 
 const game = document.querySelector('#game');
 const elementData = {
@@ -69,7 +75,10 @@ const secondForms = {
   warden: { fog: new THREE.Color(0x713a39), light: new THREE.Color(0xffa16f), call: '裴照 · 赤灯离焰', color: 'steam' },
   tideboss: { fog: new THREE.Color(0x624059), light: new THREE.Color(0xfa8da2), call: '听潮使 · 血月回潮', color: 'judgment' },
 };
-const expeditionFog = { trial: new THREE.Color(0x352b39), mirror: new THREE.Color(0x233951), star: new THREE.Color(0x25273e), tower: new THREE.Color(0x222333) };
+const expeditionFog = {
+  trial: new THREE.Color(0x352b39), mirror: new THREE.Color(0x233951), star: new THREE.Color(0x25273e),
+  tower: new THREE.Color(0x222333), breakthrough: new THREE.Color(0x292940),
+};
 scene.fog = new THREE.FogExp2(southFog, 0.017);
 scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
 const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
@@ -101,7 +110,10 @@ const expeditionWorld = createExpeditionWorld(scene);
 const groundHeight = (x, z) => z > 60 ? 0 : world.groundHeight(x, z);
 const fx = createEffects(scene, camera, game, { groundHeight });
 const sound = createAudio();
+const music = createMusic();
+music.setMuted(sound.muted);
 const hero = createHero();
+const realmVisuals = createRealmVisuals(hero.object, { rig: hero.visualRig, reducedMotion });
 const heroShadow = fx.contactShadow(0.66);
 scene.add(hero.object);
 const player = hero.object.position;
@@ -121,14 +133,25 @@ const raycaster = new THREE.Raycaster();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04);
 const pointer = new THREE.Vector2();
 const state = {};
-const campaign = createCampaign();
-const cultivation = createCultivation();
-let cultivationStats = cultivation.stats();
+let campaign = createCampaign();
+let cultivation = createCultivation();
+let realms = createRealmJourney();
+let dailyLedger = createDailyLedger();
+let realm = realms.view();
+let cultivationStats = characterStats();
+let towerMode = 'standard';
+let towerDailyDate = null;
+let towerDamageTaken = 0;
+let storyStartAt = 0;
+let storyDamageTaken = 0;
+let activeReport = null;
+let reportReturnScreen = 'play';
 let expedition;
 let expeditionBookReturn = 'play';
 let expeditionReturn;
 let fallingStar;
 let nextStarAt = 0;
+const heavenlyMarks = new Map();
 const expeditionTarget = new THREE.Vector3();
 let clock = 0;
 let hitstop = 0;
@@ -185,6 +208,58 @@ const techniques = createElementTechniques({
   },
 });
 
+function characterStats() {
+  const stats = cultivation.stats();
+  return {
+    maxHealth: stats.maxHealth + realm.rank * 7,
+    maxSpirit: stats.maxSpirit + realm.rank * 6,
+    damageScale: stats.damageScale * (1 + realm.rank * .045),
+  };
+}
+
+function applyCharacterStats() {
+  const next = characterStats();
+  for (const target of [state, expeditionReturn?.state].filter(Boolean)) {
+    if (target.health > 0) target.health += next.maxHealth - target.maxHealth;
+    target.spirit += next.maxSpirit - target.maxSpirit;
+    target.maxHealth = next.maxHealth;
+    target.maxSpirit = next.maxSpirit;
+  }
+  cultivationStats = next;
+}
+
+let musicMode = 'explore';
+function unlockAudio() {
+  sound.unlock();
+  music.unlock();
+}
+
+function syncMusicMode() {
+  const mode = expedition?.run.id === 'breakthrough' || (boss && boss.hp > 0 && boss.phase >= 2) ? 'ascendant'
+    : (boss && boss.hp > 0) ? 'boss'
+      : enemiesAlive() > 0 ? 'combat' : 'explore';
+  if (mode === musicMode) return;
+  musicMode = mode;
+  music.setMode(mode);
+}
+
+function grantMerit(amount, uniqueKey, announce = true) {
+  const wasReady = realm.available;
+  const granted = realms.merit(amount, uniqueKey);
+  realm = realms.view();
+  if (announce && granted > 0 && !wasReady && realm.available) {
+    notify(`道行齐备 · 可在山行录渡劫至${realm.nextName}境`, 3.8);
+  }
+  return granted;
+}
+
+function awardStoryMerit(checkpoint, announce = false) {
+  if (!checkpoint) return;
+  grantMerit(20, 'story:gate', announce);
+  if (checkpoint !== 'gate') grantMerit(24, 'story:epilogue', announce);
+  if (checkpoint === 'complete') grantMerit(36, 'story:complete', announce);
+}
+
 function towerPerk(id) {
   return expedition?.run.build?.[id] ?? 0;
 }
@@ -204,6 +279,7 @@ function clearCombat(resetTechniques = true) {
   fx.clear();
   sound.stopTransient();
   fallingStar = null;
+  heavenlyMarks.clear();
   attack = skill = spell = null;
   flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
   relicPulse = 0;
@@ -220,9 +296,12 @@ function clearCombat(resetTechniques = true) {
 function positionHero(x, z) {
   player.set(x, groundHeight(x, z), z);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  const shadowScale = 0.66 * (1 - Math.min(.24, realm.rank * .055));
+  heroShadow.scale.set(shadowScale, 1, shadowScale * 0.73);
   hero.object.rotation.set(0, Math.PI, 0);
   heading.copy(north);
   hero.update(0, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: false, element: state.element, combo: 0 });
+  realmVisuals.update(realm.rank, clock, 0, false);
   velocity.set(0, 0, 0);
   focus.copy(player).addScaledVector(forward, 3.4);
   focus.y = 0.4;
@@ -230,9 +309,41 @@ function positionHero(x, z) {
   touch.set(0, 0);
 }
 
+function buildStoryReport(chapter, ending, route, summary) {
+  const endingText = ending === 'rest' ? '留灯 · 送亡者归家' : ending === 'carry' ? '携灯 · 续未竟之路' : '';
+  const routeText = route === 'west' ? '西线引潮水道' : route === 'east' ? '东线风铃栈道' : '';
+  return {
+    kind: 'story',
+    headline: chapter >= 3 ? '第三章 · 潮生观 · 潮退见山' : '第二章 · 雪线以北 · 雪尽见归途',
+    realmName: realm.name,
+    chapter,
+    elapsed: Math.max(1, clock - storyStartAt),
+    noHit: storyDamageTaken === 0,
+    preciseBells,
+    executions,
+    endingText,
+    routeText,
+    summary,
+    url: location.href,
+    recordedAt: new Date().toLocaleString('zh-CN'),
+  };
+}
+
+function reloadProgressStores() {
+  campaign = createCampaign();
+  cultivation = createCultivation();
+  realms = createRealmJourney();
+  dailyLedger = createDailyLedger();
+  realm = realms.view();
+  cultivationStats = characterStats();
+}
+
 function reset(saved = null) {
   const fromCheckpoint = Boolean(saved);
+  awardStoryMerit(saved?.id);
   clearCombat();
+  storyStartAt = clock;
+  storyDamageTaken = 0;
   Object.assign(state, {
     maxHealth: cultivationStats.maxHealth, maxSpirit: cultivationStats.maxSpirit,
     health: cultivationStats.maxHealth, spirit: cultivationStats.maxSpirit,
@@ -250,9 +361,15 @@ function reset(saved = null) {
   lastHint = -100;
   windQuietUntil = clock + 1;
   windHitCooldown = 0;
-  if (state.phase === 'complete') speak('曲终', thirdEndingLine(state.ending), 13);
-  else if (state.screen === 'chapter-end') speak('尾声', secondEndingLine(state.ending), 12);
-  else if (state.chapter === 3) {
+  if (state.phase === 'complete') {
+    const text = thirdEndingLine(state.ending);
+    speak('曲终', text, 13);
+    activeReport = buildStoryReport(3, state.ending, state.route, text);
+  } else if (state.screen === 'chapter-end') {
+    const text = secondEndingLine(state.ending);
+    speak('尾声', text, 12);
+    activeReport = buildStoryReport(2, state.ending, state.route, text);
+  } else if (state.chapter === 3) {
     const line = saved.id === 'court' ? '潮声还在前方。再进潮生庭，这次我会听清两道落点。'
       : state.ending === 'rest' ? '旧灯留在山里，我仍看得见北路。海声里混着师父的剑鸣。'
       : '把阿芒给我的旧灯抬高些。海对岸有座观，灯火指着那里。';
@@ -266,6 +383,8 @@ function reset(saved = null) {
   if (state.chapter === 3) prepareTideKeeper();
   sound.setCoast(state.chapter === 3);
   sound.setPaused(state.screen !== 'play');
+  music.setPaused(state.screen !== 'play');
+  syncMusicMode();
   refreshHud();
 }
 
@@ -306,7 +425,7 @@ function enemiesAlive() {
   return enemies.reduce((count, enemy) => count + Number(enemy.hp > 0), 0);
 }
 
-function beginExpedition(id) {
+function beginExpedition(id, options = {}) {
   if (!expedition) {
     expeditionReturn = {
       state: { ...state, screen: expeditionBookReturn }, x: player.x, z: player.z,
@@ -314,6 +433,9 @@ function beginExpedition(id) {
     };
   }
   clearCombat();
+  const mode = id === 'tower' && isChallengeMode(options.mode) ? options.mode : 'standard';
+  towerDailyDate = id === 'tower' && options.dailyDate ? dailyDateKey(options.dailyDate) : null;
+  towerDamageTaken = 0;
   Object.assign(state, {
     expeditionActive: true, expeditionResult: null, phase: 'expedition', counterReady: 0, guardReady: 0,
     skillCooldown: 0, dashCooldown: 0, relicCooldown: 0, dialogue: null, notice: '', tideWard: false, tideGust: 0,
@@ -321,6 +443,10 @@ function beginExpedition(id) {
   if (id === 'tower') state.relicUnlocked = true;
   dialogueQueue = [];
   restorePlayer();
+  if (id === 'tower' && mode === 'mortal') {
+    state.maxHealth = 1;
+    state.health = 1;
+  }
   positionHero(0, expeditionOriginZ + 7);
   world.root.visible = false;
   expeditionWorld.open(id);
@@ -328,12 +454,12 @@ function beginExpedition(id) {
   sound.setCoast(false);
   nextStarAt = clock + 3.5;
   const hooks = {
-    spawn(kind, x, z, delay, options) {
-      const enemy = addEnemy(kind, x, expeditionOriginZ + z, delay, options);
+    spawn(kind, x, z, delay, enemyOptions) {
+      const enemy = addEnemy(kind, x, expeditionOriginZ + z, delay, enemyOptions);
       if (enemy.large) boss = enemy;
     },
     recover() {
-      state.health = Math.min(state.maxHealth, state.health + 26);
+      if (mode !== 'mortal') state.health = Math.min(state.maxHealth, state.health + 26);
       state.spirit = state.maxSpirit;
       state.skillCooldown = 0;
     },
@@ -348,8 +474,14 @@ function beginExpedition(id) {
       sound.play('pass');
     },
   };
-  expedition = id === 'tower' ? createSnowTower(crypto.getRandomValues(new Uint32Array(1))[0], hooks) : createExpedition(id, hooks);
+  const seed = towerDailyDate ? dailySeedForDate(towerDailyDate) : crypto.getRandomValues(new Uint32Array(1))[0];
+  expedition = id === 'tower' ? createSnowTower(seed, hooks) : createExpedition(id, hooks);
+  if (id === 'tower') {
+    expedition.run.mode = mode;
+    expedition.run.dailyDate = towerDailyDate;
+  }
   expedition.begin();
+  syncMusicMode();
   setScreen('play');
   document.activeElement?.blur();
 }
@@ -357,23 +489,164 @@ function beginExpedition(id) {
 function finishExpedition(success, reason) {
   const { entry, run } = expedition;
   let detail = reason;
+  let canReport = false;
   if (run.id === 'tower') {
+    canReport = true;
+    const noHit = towerDamageTaken === 0 && run.cleared > 0;
+    const mode = run.mode || 'standard';
     const earned = cultivation.towerReward(run.cleared, run.elapsed, success);
-    if (earned.earned) detail += ` 获得 ${earned.earned} 灵砂 · 用时 ${earned.seconds} 秒${earned.recordSet ? ' · 新纪录' : ''}。`;
+    const insight = run.cleared > 0 ? grantMerit(run.cleared * (success ? 5 : 3), undefined, false) : 0;
+    let dailySummary = '';
+    if (run.dailyDate) {
+      const dailyResult = dailyLedger.recordRun(run.dailyDate, { cleared: run.cleared, elapsed: run.elapsed, noHit, mode });
+      dailySummary = dailyResult.recordSet ? ` 已刷新今日同种纪录（${run.dailyDate}）。` : ` 今日同种种子：${run.dailyDate}。`;
+    }
+    const modeNote = mode === 'mortal' ? ' 化凡一命' : '';
+    const hitNote = noHit ? ' · 无伤' : '';
+    if (earned.earned) detail += ` 获得 ${earned.earned} 灵砂${insight ? `、${insight} 道行` : ''} · 用时 ${earned.seconds} 秒${modeNote}${hitNote}${earned.recordSet ? ' · 新纪录' : ''}。`;
+    else if (modeNote || hitNote) detail += `${modeNote}${hitNote}。`;
+    detail += dailySummary;
     if (!earned.saved) detail += ' 当前浏览器只保留本次会话的奖励。';
+    const build = expedition.draft().build;
+    activeReport = {
+      kind: run.dailyDate ? 'daily' : 'tower',
+      headline: run.dailyDate ? `每日同种雪塔 · 清至 ${run.cleared} 层` : `问剑雪塔 · 清至 ${run.cleared} 层`,
+      realmName: realm.name,
+      cleared: run.cleared,
+      elapsed: run.elapsed,
+      noHit,
+      mode,
+      dailyDate: run.dailyDate,
+      preciseBells,
+      executions,
+      build,
+      summary: detail,
+      url: location.href,
+      recordedAt: new Date().toLocaleString('zh-CN'),
+    };
   } else if (success) {
     const earned = cultivation.reward(run.id, run.elapsed, run.cache ? mirrorCache.bonus : 0);
-    detail = `${earned.first ? '首通' : '重游'}获得 ${earned.earned} 灵砂 · 本次用时 ${earned.seconds} 秒${earned.recordSet ? ' · 最佳纪录' : ''}。`
+    const meritTable = { trial: [16, 6], mirror: [22, 8], star: [28, 10] };
+    const [firstMerit, repeatMerit] = meritTable[run.id] ?? [10, 4];
+    const insight = grantMerit(earned.first ? firstMerit : repeatMerit, undefined, false);
+    detail = `${earned.first ? '首通' : '重游'}获得 ${earned.earned} 灵砂${insight ? `、${insight} 道行` : ''} · 本次用时 ${earned.seconds} 秒${earned.recordSet ? ' · 最佳纪录' : ''}。`
       + (run.cache ? ` 已含行者遗匣的 ${mirrorCache.bonus} 灵砂。` : '')
       + (earned.saved ? '' : ' 当前浏览器只保留本次会话的奖励。');
   }
   const result = run.id === 'tower' ? `${success ? '收剑' : '止步'} · 清至 ${run.cleared} 层` : success ? '通关' : '试炼中断';
-  state.expeditionResult = { title: `${entry.name} · ${result}`, detail, success };
+  const titlePrefix = run.dailyDate ? `每日雪塔（${run.dailyDate}）` : entry.name;
+  state.expeditionResult = { title: `${titlePrefix} · ${result}`, detail, success, canReport };
   setScreen('expedition-end');
   sound.play(success ? 'victory' : 'defeat');
 }
 
+function beginBreakthrough() {
+  const rank = realms.begin();
+  if (!rank) return;
+  if (!expedition) {
+    expeditionReturn = {
+      state: { ...state, screen: expeditionBookReturn }, x: player.x, z: player.z,
+      dialogueQueue: [...dialogueQueue], dialogueTime: dialogueExpiry - clock, noticeTime: noticeExpiry - clock,
+    };
+  }
+  clearCombat();
+  realm = realms.view();
+  Object.assign(state, {
+    expeditionActive: true, expeditionResult: null, phase: 'breakthrough', counterReady: 0, guardReady: 0,
+    skillCooldown: 0, dashCooldown: 0, relicCooldown: 0, dialogue: null, notice: '', tideWard: false, tideGust: 0,
+  });
+  dialogueQueue = [];
+  restorePlayer();
+  positionHero(0, expeditionOriginZ + 4);
+  world.root.visible = false;
+  expeditionWorld.open('breakthrough');
+  scene.background.copy(expeditionFog.breakthrough);
+  sound.setCoast(false);
+  expedition = createHeavenlyTrial(rank, {
+    position: () => ({ x: player.x, z: player.z - expeditionOriginZ }),
+    warn(impact) {
+      const marker = fx.telegraph(0xb290ff);
+      const worldPos = new THREE.Vector3(impact.x, 0, expeditionOriginZ + impact.z);
+      marker.show(worldPos, impact.radius, 0);
+      heavenlyMarks.set(impact.id, { marker, impact, started: expedition.run.elapsed, worldPos });
+      sound.play('heavenly-warn');
+    },
+    strike(impact) {
+      const record = heavenlyMarks.get(impact.id);
+      const worldPos = record?.worldPos ?? new THREE.Vector3(impact.x, 0, expeditionOriginZ + impact.z);
+      if (record) {
+        record.marker.hide();
+        heavenlyMarks.delete(impact.id);
+      }
+      fx.reaction?.(worldPos, 'judgment', impact.radius * 1.15);
+      fx.enemyStrike(worldPos, impact.radius, 0xb290ff, true);
+      sound.play('heavenly-strike');
+      trauma = Math.min(.84, trauma + .32);
+      const touches = player.distanceTo(worldPos) < impact.radius + 0.21;
+      if (!perfectSpent && isPerfectEvade(dashAge, dashOrigin, worldPos, impact.radius, touches)) {
+        perfectSpent = true;
+        state.spirit = Math.min(state.maxSpirit, state.spirit + 15);
+        fx.charge(player, 0xffe3a4);
+        sound.play('perfect');
+        notify('身法避劫 · 气机流转', 1.45);
+      } else if (touches) {
+        damageHero(impact.damage, worldPos);
+      }
+    },
+    signal(text) {
+      notify(text, 3.6);
+      sound.play('pass');
+    },
+    finish: finishBreakthrough,
+  });
+  expedition.begin();
+  syncMusicMode();
+  setScreen('play');
+  document.activeElement?.blur();
+}
+
+function finishBreakthrough(success, reason) {
+  const { entry } = expedition;
+  for (const { marker } of heavenlyMarks.values()) marker.hide();
+  heavenlyMarks.clear();
+  const promoted = realms.finish(success);
+  realm = realms.view();
+  if (promoted) {
+    applyCharacterStats();
+    restorePlayer();
+    fx.relic(player, 0xffe4a8);
+    fx.reaction?.(player, 'swords', 4.2);
+    impactBeat = { kind: 'breakthrough', point: player.clone(), remaining: .64 };
+    game.dataset.impact = 'breakthrough';
+    sound.play('breakthrough');
+  } else {
+    sound.play('defeat');
+  }
+  const detail = promoted
+    ? `${reason} 气血上限 ${cultivationStats.maxHealth}，灵力上限 ${cultivationStats.maxSpirit}，飞剑与剑光已进阶。`
+    : reason;
+  state.expeditionResult = {
+    title: promoted ? `破境成功 · ${realm.name}境` : `${entry.name} · 渡劫未成`,
+    detail,
+    success: promoted,
+    noRetry: promoted,
+  };
+  setScreen('expedition-end');
+}
+
+function updateHeavenlyMarks() {
+  if (expedition?.run.id !== 'breakthrough') return;
+  for (const { marker, impact, started, worldPos } of heavenlyMarks.values()) {
+    const progress = clamp((expedition.run.elapsed - started) / impact.lead, 0, 1);
+    marker.show(worldPos, impact.radius, progress);
+  }
+}
+
 function returnFromExpedition() {
+  if (expedition?.run.id === 'breakthrough' && expedition.run.stage === 'thunder') {
+    realms.finish(false);
+    realm = realms.view();
+  }
   const previous = expeditionReturn;
   clearCombat();
   expeditionWorld.close();
@@ -387,6 +660,7 @@ function returnFromExpedition() {
   positionHero(previous.x, previous.z);
   sound.setCoast(state.chapter === 3);
   updateGoal();
+  syncMusicMode();
   setScreen(previous.state.screen);
 }
 
@@ -643,6 +917,7 @@ function saveCheckpoint(id) {
   state.checkpoint = true;
   state.checkpointName = saved.name;
   state.saveStatus = campaign.status;
+  awardStoryMerit(id, true);
   return saved;
 }
 
@@ -651,8 +926,10 @@ function resolveEnding(choice) {
   state.phase = 'win';
   const lamp = finalLamps.find((item) => item.id === choice);
   fx.relic(lamp.point, choice === 'rest' ? 0xf8d9a0 : 0xadcfff);
-  speak('尾声', secondEndingLine(choice), 12);
+  const text = secondEndingLine(choice);
+  speak('尾声', text, 12);
   saveCheckpoint('epilogue');
+  activeReport = buildStoryReport(2, choice, null, text);
   setScreen('chapter-end');
   sound.play('victory');
 }
@@ -691,8 +968,10 @@ function startTideBoss() {
 
 function finishTide() {
   state.phase = 'complete';
-  speak('曲终', thirdEndingLine(state.ending), 13);
+  const text = thirdEndingLine(state.ending);
+  speak('曲终', text, 13);
   saveCheckpoint('complete');
+  activeReport = buildStoryReport(3, state.ending, state.route, text);
   signalTide(tideLandmarks.mirror, '澄潮镜复明', 0xade8d8, 'tide-mirror');
   setScreen('win');
   sound.play('victory');
@@ -885,7 +1164,7 @@ function startDash() {
   invulnerable = 0.34;
   state.dashCooldown = 0.85;
   rotateActor(hero.object, heading, 1);
-  fx.dash(player, heading, elementData[state.element].color);
+  fx.dash(player, heading, realmVisuals.tint(elementData[state.element].color, realm.rank));
   sound.play('dash');
 }
 
@@ -999,6 +1278,7 @@ function crossBossThreshold(enemy) {
   fx.reaction?.(enemy.actor.object.position, form.color, 6.1);
   sound.play('reaction-execution');
   notify(expedition ? `${enemy.actor.object.name} · 二阶段` : form.call, 3.3);
+  syncMusicMode();
 }
 
 function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制', scale = cultivationStats.damageScale) {
@@ -1086,6 +1366,8 @@ function damageHero(amount, source) {
     fx.charge(player, 0xd8bb7f);
   }
   amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1));
+  if (expedition?.run.id === 'tower') towerDamageTaken += amount;
+  else if (!expedition) storyDamageTaken += amount;
   state.health = Math.max(0, state.health - amount);
   invulnerable = 0.51;
   flash = 0.37;
@@ -1095,6 +1377,10 @@ function damageHero(amount, source) {
   fx.burst(position, 0xff987f, 12, 1.8);
   fx.label(position, `−${amount}`, 0xffa398, false);
   sound.play('hurt');
+  if (impactBeat?.kind !== 'execution') {
+    impactBeat = { kind: 'hurt', point: player.clone(), remaining: .24 };
+    game.dataset.impact = 'hurt';
+  }
   if (source) {
     aim.subVectors(player, source).setY(0).normalize();
     moveActor(player, aim.x * 0.4, aim.z * 0.4, 0.38);
@@ -1106,10 +1392,12 @@ function damageHero(amount, source) {
   }
   state.screen = 'death';
   sound.setPaused(true);
+  music.setPaused(true);
   sound.play('defeat');
   keys.clear();
   touch.set(0, 0);
   hero.update(0.016, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 1, dead: true, element: state.element, combo });
+  realmVisuals.update(realm.rank, clock, 0, true);
   refreshHud();
 }
 
@@ -1163,9 +1451,9 @@ function updateActions(dt) {
       const rules = combatRules(state.training);
       const damage = attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo];
       const distance = attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48;
-      const color = attack.counter ? 0xffecad : elementData[state.element].color;
+      const color = realmVisuals.tint(attack.counter ? 0xffecad : elementData[state.element].color, realm.rank);
       let contacts = 0;
-      fx.slash(player, attack.direction, combo, color);
+      fx.slash(player, attack.direction, combo, color, 1 + realm.rank * .045);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.delay > 0) continue;
         const delta = aim.subVectors(enemy.actor.object.position, player).setY(0);
@@ -1429,7 +1717,17 @@ function refreshHud() {
     state.tower = null;
     state.towerDraft = null;
   }
-  if (state.screen === 'expeditions') state.expeditions = cultivation.view(state.chapter, Boolean(expedition), inCombat);
+  state.realm = realm;
+  state.realmName = realm.name;
+  if (state.screen === 'expeditions') {
+    state.expeditions = {
+      ...cultivation.view(state.chapter, Boolean(expedition), inCombat),
+      realm,
+      daily: dailyLedger.today(),
+      towerMode,
+    };
+  }
+  syncMusicMode();
   hud.update(state);
   lastHudAt = clock;
 }
@@ -1478,14 +1776,21 @@ function step(dt) {
   }
   if (expedition && state.screen === 'play') {
     expedition.tick(dt, enemiesAlive());
-    if (state.screen === 'play') updateFallingStar();
+    if (state.screen === 'play') {
+      updateFallingStar();
+      updateHeavenlyMarks();
+    }
   }
+  const moveRatio = clamp(velocity.length() / 5.05, 0, 1);
   hero.update(dt, clock, {
-    moving: clamp(velocity.length() / 5.05, 0, 1),
+    moving: moveRatio,
     attack: attack ? clamp(attack.t / attack.duration, 0.001, 1) : 0,
     skill: skill ? clamp(skill.t / castDuration, 0.001, 1) : relicPulse ? 1 - relicPulse / 0.57 : 0,
     dash: dash ? 1 - dash / 0.25 : 0, hit: flash / 0.37, dead: state.health === 0, element: state.element, combo,
   });
+  realmVisuals.update(realm.rank, clock, moveRatio, state.health === 0);
+  const shadowScale = 0.66 * (1 - Math.min(.24, realm.rank * .055));
+  heroShadow.scale.set(shadowScale, 1, shadowScale * 0.73);
   if (clock - lastHudAt > 0.08 || currentPrompt?.id !== promptAtPlayer()?.id) refreshHud();
 }
 
@@ -1494,16 +1799,63 @@ function setScreen(screen) {
   keys.clear();
   touch.set(0, 0);
   sound.setPaused(screen !== 'play');
+  music.setPaused(screen !== 'play');
   refreshHud();
 }
 
 function handleAction(action) {
   if (typeof action === 'object' && action) {
+    if ('jadeImport' in action) {
+      if (state.screen !== 'expeditions' || expedition || state.expeditions?.inCombat) return;
+      const outcome = importJadeSlip(action.jadeImport);
+      if (!outcome.ok) {
+        state.jadeStatus = outcome.error;
+        refreshHud();
+        return;
+      }
+      reloadProgressStores();
+      state.jadeCode = action.jadeImport.trim();
+      state.jadeStatus = `玉简解封成功 · 已迁移 ${outcome.count} 项修行记录。`;
+      reset(campaign.read());
+      notify('玉简传功完成 · 主线、境界与战绩已同步', 3.6);
+      return;
+    }
     touch.set(action.moveX || 0, action.moveY || 0);
-    if (touch.lengthSq() > 0.01) sound.unlock();
+    if (touch.lengthSq() > 0.01) unlockAudio();
     return;
   }
-  sound.unlock();
+  unlockAudio();
+  if (state.screen === 'report' && typeof action === 'string') {
+    if (action === 'report-close' || action === 'pause') {
+      setScreen(reportReturnScreen);
+      return;
+    }
+    if (action === 'report-download' && state.report?.dataUrl) {
+      const link = document.createElement('a');
+      link.href = state.report.dataUrl;
+      link.download = `xuejin-wendao-${dailyDateKey()}.png`;
+      link.click();
+      state.report.status = '战报图已开始下载。';
+      refreshHud();
+      return;
+    }
+    if (action === 'report-copy' && state.report?.shareText) {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(state.report.shareText).then(() => {
+          state.report.status = '战报口令与直达链接已复制。';
+          refreshHud();
+        }).catch(() => {
+          state.report.status = '浏览器限制自动复制，可点击保存战报图分享。';
+          refreshHud();
+        });
+      } else {
+        state.report.status = '当前环境不支持自动复制，请保存战报图分享。';
+        refreshHud();
+      }
+      return;
+    }
+    return;
+  }
   if (state.screen === 'tower-draft' && typeof action === 'string') {
     if (action === 'tower-retire') expedition.retire();
     else if (action.startsWith('tower-pick:')) {
@@ -1523,21 +1875,45 @@ function handleAction(action) {
       setScreen(expeditionBookReturn);
       return;
     }
+    if (action === 'jade-export') {
+      const code = encodeJadeSlip();
+      state.jadeCode = code;
+      state.jadeStatus = '已生成玉简码，可复制到其他设备导入。';
+      refreshHud();
+      navigator.clipboard?.writeText(code).then(() => {
+        state.jadeStatus = '已生成并复制玉简码，可直接粘贴至其他设备。';
+        refreshHud();
+      }).catch(() => {});
+      return;
+    }
+    if (action.startsWith('tower-mode:')) {
+      const mode = action.slice('tower-mode:'.length);
+      if (isChallengeMode(mode)) {
+        towerMode = mode;
+        refreshHud();
+      }
+      return;
+    }
     const { inCombat } = state.expeditions;
+    if (!expedition && !inCombat && action === 'daily-tower') {
+      beginExpedition('tower', { dailyDate: dailyDateKey(), mode: towerMode });
+      return;
+    }
+    if (!expedition && !inCombat && action === 'realm-breakthrough' && realm.available) {
+      beginBreakthrough();
+      return;
+    }
     if (!expedition && !inCombat && action.startsWith('expedition:')) {
       const id = action.slice('expedition:'.length);
-      if (Object.hasOwn(expeditions, id) && cultivation.unlocked(id, state.chapter)) beginExpedition(id);
+      if (Object.hasOwn(expeditions, id) && cultivation.unlocked(id, state.chapter)) {
+        beginExpedition(id, id === 'tower' ? { mode: towerMode } : undefined);
+      }
       return;
     }
     if (!expedition && !inCombat && action.startsWith('cultivate:')) {
       const result = cultivation.upgrade(action.slice('cultivate:'.length));
       if (!result) return;
-      const stats = cultivation.stats();
-      state.health += stats.maxHealth - state.maxHealth;
-      state.spirit += stats.maxSpirit - state.maxSpirit;
-      state.maxHealth = stats.maxHealth;
-      state.maxSpirit = stats.maxSpirit;
-      cultivationStats = stats;
+      applyCharacterStats();
       const message = `${result.name} · 第 ${result.level} 阶${result.saved ? '' : '（仅此会话有效）'}`;
       state.cultivationNotice = message;
       notify(message, 3.5);
@@ -1561,11 +1937,29 @@ function handleAction(action) {
       if (['play', 'pause', 'chapter-end', 'win'].includes(state.screen)) {
         expeditionBookReturn = state.screen;
         state.cultivationNotice = '';
+        state.jadeStatus = '';
         setScreen('expeditions');
       }
       return;
+    case 'open-report':
+      if (activeReport && ['expedition-end', 'chapter-end', 'win'].includes(state.screen)) {
+        const rank = computeReportRank(activeReport);
+        const payload = { ...activeReport, rank };
+        reportReturnScreen = state.screen;
+        state.report = {
+          dataUrl: renderReportCard(payload),
+          shareText: formatShareText(payload),
+          status: '',
+        };
+        setScreen('report');
+      }
+      return;
     case 'expedition-retry':
-      if (expedition && state.screen === 'expedition-end') beginExpedition(expedition.run.id);
+      if (expedition && state.screen === 'expedition-end') {
+        if (expedition.run.id === 'breakthrough') beginBreakthrough();
+        else if (expedition.run.id === 'tower') beginExpedition('tower', { dailyDate: towerDailyDate, mode: towerMode });
+        else beginExpedition(expedition.run.id);
+      }
       return;
     case 'expedition-return':
       if (expedition && ['expedition-end', 'pause'].includes(state.screen)) returnFromExpedition();
@@ -1576,6 +1970,7 @@ function handleAction(action) {
       if (!saved && ['win', 'chapter-end'].includes(state.screen)) campaign.clear();
       reset(saved);
       sound.setPaused(false);
+      music.setPaused(false);
       return;
     }
     case 'continue':
@@ -1592,7 +1987,7 @@ function handleAction(action) {
       }
       setScreen('training');
       return;
-    case 'mute': sound.setMuted(!sound.muted); state.muted = sound.muted; refreshHud(); return;
+    case 'mute': sound.setMuted(!sound.muted); music.setMuted(sound.muted); state.muted = sound.muted; refreshHud(); return;
     case 'resume': if (!['win', 'chapter-end', 'death', 'expedition-end'].includes(state.screen)) setScreen('play'); return;
     case 'pause':
     case 'help':
@@ -1633,6 +2028,7 @@ const keyActions = {
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 addEventListener('keydown', (event) => {
+  if (event.target?.matches?.('input, textarea') && event.code !== 'Escape') return;
   if (event.altKey || event.metaKey || event.ctrlKey || (event.code === 'Tab' && state.screen !== 'play' && event.target.closest?.('button'))) return;
   if (state.screen === 'tower-draft' && /^Digit[123]$/.test(event.code)) {
     event.preventDefault();
@@ -1647,7 +2043,7 @@ addEventListener('keydown', (event) => {
   if (movementKeys.has(event.code)) {
     if (state.screen === 'play') {
       keys.add(event.code);
-      sound.unlock();
+      unlockAudio();
     }
     return;
   }
@@ -1663,7 +2059,7 @@ document.addEventListener('visibilitychange', () => {
 });
 renderer.domElement.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || event.pointerType === 'touch' || state.screen !== 'play') return;
-  sound.unlock();
+  unlockAudio();
   pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
   raycaster.setFromCamera(pointer, camera);
   const target = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
@@ -1761,6 +2157,9 @@ function frame(now) {
     }
     if (state.screen === 'death' || (state.screen === 'expedition-end' && state.health === 0)) {
       hero.update(dt, worldClock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: 0, dead: true, element: state.element, combo });
+      realmVisuals.update(realm.rank, worldClock, 0, true);
+    } else if (animating && !playing) {
+      realmVisuals.update(realm.rank, worldClock, 0, false);
     }
     if (animating) worldClock += dt;
     if (expedition) expeditionWorld.update(animating ? dt : 0, expedition.run);
@@ -1802,8 +2201,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       frameCount, frameMs: Math.round(recentFrame * 1000), dpr: renderer.getPixelRatio(), graphics: graphicsName, softwareGraphics,
       cooldowns: { skill: state.skillCooldown, dash: state.dashCooldown, relic: state.relicCooldown },
       notice: state.notice, invulnerable,
-      expedition: expedition ? { ...expedition.run, starWarning: fallingStar?.active ?? false } : null,
-      cultivation: cultivation.stats(),
+      expedition: expedition ? { ...expedition.run, starWarning: fallingStar?.active ?? false, heavenlyMarks: heavenlyMarks.size } : null,
+      cultivation: characterStats(),
+      realm: { ...realm },
+      musicMode,
       combat: { ...techniques.status(), preciseBells, executions, bellWindow: state.bellWindow, executionReady: state.executionReady },
     }),
     freeze: (frozen) => { freezeForCapture = frozen; },

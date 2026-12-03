@@ -166,8 +166,9 @@ const screens = {
   expeditions: { glyph: 'journal', title: '山行录', text: '', actions: [['close', '合上山行录']] },
   'tower-draft': { glyph: 'tower', title: '雪塔择诀', text: '选一枚道箓，带入下一层。', actions: [['tower-retire', '收剑离塔 · 结算本局']] },
   'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
-  'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['expeditions', '山行录']] },
-  win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['expeditions', '山行录'], ['restart', '从第一章重走']] },
+  'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['open-report', '生成问道战报'], ['expeditions', '山行录']] },
+  win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['open-report', '生成问道战报'], ['expeditions', '山行录'], ['restart', '从第一章重走']] },
+  report: { glyph: 'journal', title: '问道战报', text: '', actions: [['report-download', '保存战报图'], ['report-copy', '复制战报口令'], ['report-close', '返回']] },
   death: { glyph: 'sword', title: '道身已陨', text: '留意妖物出手前的预警，及时闪避。', actions: [['restart', '从第一章重走']] },
 };
 
@@ -364,9 +365,9 @@ export function createHud(root, onAction) {
       </button>
     </div>
     <div class="survival" aria-label="人物状态">
-      <div class="spirit-seal" aria-hidden="true">
-        <div class="spirit-seal-inner"><span data-ref="realmFirst">炼</span><span data-ref="realmSecond">气</span></div>
-      </div>
+      <button type="button" class="spirit-seal" data-action="expeditions" data-ref="realmSeal" aria-label="当前境界：炼气（打开山行录查看渡劫）" title="当前境界（按 B 查看渡劫与修行）">
+        <span class="spirit-seal-inner"><span data-ref="realmFirst">炼</span><span data-ref="realmSecond">气</span></span>
+      </button>
       <div class="vitals">
         <div class="vital health">
           <span class="vital-name">气血</span><div class="vital-track" role="meter" aria-label="气血"><span></span></div><span class="vital-value" data-ref="healthValue"></span>
@@ -408,6 +409,10 @@ export function createHud(root, onAction) {
           <div class="tower-draft-choices" data-ref="towerChoices" role="group" aria-label="三选一"></div>
           <ul class="tower-build" data-ref="towerDraftBuild" aria-label="当前构筑" hidden></ul>
         </div>
+        <div class="report-preview" data-ref="reportPreview" hidden>
+          <img class="report-image" data-ref="reportImage" alt="雪烬问道战报图" />
+          <p class="report-status" data-ref="reportStatus" role="status"></p>
+        </div>
         <div class="expedition-catalog" data-ref="expeditionCatalog" tabindex="0" aria-label="主线、秘境与修行" hidden>
           <section class="expedition-chapters" aria-labelledby="expedition-chapters-title">
             <h3 id="expedition-chapters-title">主线三章</h3>
@@ -417,6 +422,34 @@ export function createHud(root, onAction) {
             <h3 id="expedition-activities-title">秘境与试炼</h3>
             <p class="expedition-restriction" data-ref="expeditionRestriction" hidden></p>
             <ul data-ref="expeditionActivities"></ul>
+            <div class="daily-tower-card" data-ref="dailyTowerCard">
+              <div class="daily-tower-head">
+                <div class="expedition-activity-title">${icon('tower')}<h4 data-ref="dailyTitle">每日同种雪塔</h4></div>
+                <span class="daily-record" data-ref="dailyRecord"></span>
+              </div>
+              <p class="daily-summary">同一天所有玩家面对相同的敌阵与道箓机缘，适合比拼通关速度、无伤与化凡一命。</p>
+              <div class="daily-controls">
+                <div class="mode-toggle" role="group" aria-label="雪塔挑战模式">
+                  <button type="button" data-action="tower-mode:standard" data-ref="modeStandard" aria-pressed="true">常规问剑</button>
+                  <button type="button" data-action="tower-mode:mortal" data-ref="modeMortal" aria-pressed="false">化凡一命</button>
+                </div>
+                <button type="button" class="daily-enter" data-action="daily-tower" data-ref="dailyEnter">进入今日雪塔</button>
+              </div>
+            </div>
+          </section>
+          <section class="expedition-realm" aria-labelledby="expedition-realm-title">
+            <div class="expedition-cultivation-heading">
+              <h3 id="expedition-realm-title">境界渡劫</h3>
+              <span class="expedition-insight">${icon('thunder')}道行 <strong data-ref="realmInsight"></strong></span>
+            </div>
+            <div class="realm-card">
+              <div class="realm-card-info">
+                <div class="realm-card-title"><strong data-ref="realmCurrent"></strong><span data-ref="realmNext"></span></div>
+                <p data-ref="realmSummary"></p>
+                <div class="realm-track" role="meter" aria-label="道行进度" data-ref="realmMeter"><span data-ref="realmFill"></span></div>
+              </div>
+              <button type="button" data-action="realm-breakthrough" data-ref="realmAction"></button>
+            </div>
           </section>
           <section class="expedition-cultivation" aria-labelledby="expedition-cultivation-title">
             <div class="expedition-cultivation-heading">
@@ -425,6 +458,18 @@ export function createHud(root, onAction) {
             </div>
             <ul data-ref="expeditionUpgrades"></ul>
             <p class="expedition-cultivation-notice" data-ref="expeditionCultivationNotice" role="status"></p>
+          </section>
+          <section class="expedition-jade" aria-labelledby="expedition-jade-title">
+            <div class="expedition-cultivation-heading">
+              <h3 id="expedition-jade-title">玉简传功 · 跨设备存档</h3>
+            </div>
+            <p>将主线检查点、境界、经脉与雪塔战绩封入玉简码，在任意设备粘贴导入即可续玩。</p>
+            <div class="jade-controls">
+              <input type="text" class="jade-input" data-ref="jadeInput" placeholder="粘贴 XJWD1-... 玉简码，或点击生成" aria-label="玉简存档码" spellcheck="false" autocomplete="off" />
+              <button type="button" data-action="jade-export" data-ref="jadeExport">生成并复制</button>
+              <button type="button" data-action="jade-import" data-ref="jadeImport">导入玉简</button>
+            </div>
+            <p class="jade-status" data-ref="jadeStatus" role="status"></p>
           </section>
         </div>
         <div class="overlay-map" data-ref="largeMap" tabindex="0" aria-label="山行图与沿途拾记" hidden>
@@ -508,9 +553,40 @@ export function createHud(root, onAction) {
     const registry = JSON.stringify(journal);
     if (registry === expeditionRegistry) return;
     expeditionRegistry = registry;
-    const { chapters, activities, upgrades, essence, active, inCombat } = journal;
+    const { chapters, activities, upgrades, essence, active, inCombat, realm, daily, towerMode } = journal;
     const restricted = active || inCombat;
     const focused = document.activeElement;
+    if (daily) {
+      const rec = daily.record;
+      setText(refs.dailyTitle, `每日同种雪塔 · ${daily.dateKey}`);
+      const parts = [];
+      if (rec.bestFloor > 0) parts.push(`今日最高 ${rec.bestFloor} 层`);
+      if (rec.bestSeconds > 0) parts.push(`最快 ${bestExpeditionTime(rec.bestSeconds)}`);
+      if (rec.noHit) parts.push('已达成无伤');
+      if (rec.mortalBestFloor > 0) parts.push(`化凡 ${rec.mortalBestFloor} 层`);
+      setText(refs.dailyRecord, parts.length ? parts.join(' · ') : '今日尚未登塔');
+      setAttribute(refs.modeStandard, 'aria-pressed', towerMode !== 'mortal');
+      setAttribute(refs.modeMortal, 'aria-pressed', towerMode === 'mortal');
+      refs.dailyEnter.disabled = restricted;
+      refs.jadeImport.disabled = restricted;
+    }
+    if (realm) {
+      const capped = !realm.nextName;
+      const ratio = capped ? 1 : Math.min(1, realm.insight / Math.max(1, realm.requirement));
+      setText(refs.realmInsight, capped ? `${realm.insight} · 已圆满` : `${realm.insight} / ${realm.requirement}`);
+      setText(refs.realmCurrent, `${realm.name}境`);
+      setText(refs.realmNext, capped ? '已臻至境' : `下一境 · ${realm.nextName}`);
+      setText(refs.realmSummary, capped
+        ? '已历四重天劫，御剑悬月俱成。'
+        : '经由主线、秘境与雪塔积攒道行。道行齐备后可入雷台撑过二十秒天雷，提升体魄、灵力、伤害与剑光仪态。');
+      refs.realmFill.style.transform = `scaleX(${ratio})`;
+      setAttribute(refs.realmMeter, 'aria-valuemin', 0);
+      setAttribute(refs.realmMeter, 'aria-valuemax', capped ? Math.max(1, realm.insight) : realm.requirement);
+      setAttribute(refs.realmMeter, 'aria-valuenow', realm.insight);
+      refs.realmAction.disabled = capped || restricted || !realm.available;
+      setText(refs.realmAction, capped ? '已臻化神' : realm.available ? `渡劫至${realm.nextName}` : '道行未足');
+      setAttribute(refs.realmAction, 'aria-label', capped ? '已臻化神境' : realm.available ? `开始渡劫至${realm.nextName}境` : `需 ${realm.requirement} 道行方可渡劫至${realm.nextName}境`);
+    }
     setText(refs.expeditionEssence, essence);
     refs.expeditionRestriction.hidden = !restricted;
     setText(refs.expeditionRestriction, active ? '返回原处后可进入其他秘境或修行。' : '脱离战斗后可进入秘境或修行。');
@@ -593,6 +669,10 @@ export function createHud(root, onAction) {
     const button = event.target.closest('button[data-action]');
     if (!button || button.disabled) return;
     if (event.detail > 0) button.blur();
+    if (button.dataset.action === 'jade-import') {
+      onAction({ jadeImport: refs.jadeInput.value });
+      return;
+    }
     onAction(button.dataset.action);
   });
   refs.overlay.addEventListener('keydown', (event) => {
@@ -704,7 +784,8 @@ export function createHud(root, onAction) {
       setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');
       const chapter = state.chapter === 2 || state.chapter === 3 ? state.chapter : 1;
       const [chapterNumber, chapterName] = chapterNames[chapter - 1];
-      setText(refs.chapterNumber, expeditionActive ? '秘境' : chapterNumber);
+      const breakthrough = state.phase === 'breakthrough';
+      setText(refs.chapterNumber, breakthrough ? '渡劫' : expeditionActive ? '秘境' : chapterNumber);
       setText(refs.chapterName, expeditionActive ? state.zone : chapterName);
       setAttribute(root, 'data-chapter', chapter);
       refs.mapRail.classList.toggle('is-expedition', expeditionActive);
@@ -713,6 +794,14 @@ export function createHud(root, onAction) {
       if (screen === 'expeditions') {
         renderExpeditions(state.expeditions);
         setText(refs.expeditionCultivationNotice, state.cultivationNotice);
+        if (state.jadeCode && refs.jadeInput.value !== state.jadeCode && document.activeElement !== refs.jadeInput) {
+          refs.jadeInput.value = state.jadeCode;
+        }
+        setText(refs.jadeStatus, state.jadeStatus || '');
+      }
+      if (screen === 'report' && state.report) {
+        if (refs.reportImage.src !== state.report.dataUrl) refs.reportImage.src = state.report.dataUrl;
+        setText(refs.reportStatus, state.report.status || '');
       }
       if (screen === 'tower-draft') renderTowerDraft(state.towerDraft);
       refs.towerQuick.hidden = !tower || !isPlaying;
@@ -767,6 +856,13 @@ export function createHud(root, onAction) {
       meter('health', state.health ?? 100, state.maxHealth ?? 100);
       meter('spirit', state.spirit ?? 100, state.maxSpirit ?? 100);
       const [realmFirst, realmSecond] = state.realmName || '炼气';
+      const realmRank = state.realm?.rank ?? 0;
+      const realmReady = Boolean(state.realm?.available && !expeditionActive);
+      setAttribute(root, 'data-realm', realmRank);
+      refs.realmSeal.classList.toggle('is-ready', realmReady);
+      setAttribute(refs.realmSeal, 'aria-label', realmReady
+        ? `当前境界：${state.realmName || '炼气'}，可渡劫至${state.realm.nextName}（按 B 打开山行录）`
+        : `当前境界：${state.realmName || '炼气'}（按 B 查看山行录）`);
       setText(refs.realmFirst, realmFirst);
       setText(refs.realmSecond, realmSecond);
 
@@ -846,6 +942,7 @@ export function createHud(root, onAction) {
         refs.sheet.classList.toggle('is-map', screen === 'map');
         refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
         refs.sheet.classList.toggle('is-tower-draft', screen === 'tower-draft');
+        refs.sheet.classList.toggle('is-report', screen === 'report');
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
           previousFocus = undefined;
@@ -863,20 +960,24 @@ export function createHud(root, onAction) {
           setText(refs.screenTitle, title);
           if (ending) setText(refs.endingChoice, `${tideEnding ? '前章故灯' : '结局'} · ${ending.choice}`);
           refs.endingChoice.hidden = !ending;
-          const screenText = screen === 'pause' && tower ? `已过 ${tower.cleared} 层。阵中离开会放弃本局，清场后可收剑结算。`
-            : screen === 'pause' && !expeditionActive ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
+          const screenText = screen === 'pause' && breakthrough ? '渡劫中途离开不会损失道行，稍后可再次入阵。'
+            : screen === 'pause' && tower ? `已过 ${tower.cleared} 层。阵中离开会放弃本局，清场后可收剑结算。`
+              : screen === 'pause' && !expeditionActive ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
           const activePause = screen === 'pause' && expeditionActive;
           setText(refs.screenText, screenText);
-          refs.screenText.hidden = !screenText || (activePause && !tower);
+          refs.screenText.hidden = !screenText || (activePause && !tower && !breakthrough);
           refs.guide.hidden = screen !== 'help';
           refs.training.hidden = screen !== 'training';
           refs.largeMap.hidden = screen !== 'map';
           refs.expeditionCatalog.hidden = screen !== 'expeditions';
           refs.towerDraft.hidden = screen !== 'tower-draft';
+          refs.reportPreview.hidden = screen !== 'report';
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
-          const orderedActions = result?.success ? [...data.actions].reverse() : data.actions;
+          let filteredActions = result?.noRetry ? data.actions.filter(([action]) => action !== 'expedition-retry') : [...data.actions];
+          if (screen === 'expedition-end' && result?.canReport) filteredActions.splice(1, 0, ['open-report', '生成问道战报']);
+          const orderedActions = result?.success ? [...filteredActions].reverse() : filteredActions;
           const screenActions = activePause
-            ? [['resume', '继续探索'], ['expeditions', '山行录'], ['help', '操作说明'], ['expedition-return', tower ? '放弃本局' : '退出秘境']]
+            ? [['resume', breakthrough ? '继续渡劫' : '继续探索'], ['expeditions', '山行录'], ['help', '操作说明'], ['expedition-return', breakthrough ? '放弃渡劫' : tower ? '放弃本局' : '退出秘境']]
             : orderedActions.map(([action, label]) => [
             action,
             action === 'restart' && resumable ? `从${state.checkpointName || '山门'}重来` : label,
