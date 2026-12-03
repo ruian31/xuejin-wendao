@@ -220,7 +220,7 @@ body { margin: 0; }
 .boss-poise.is-broken .boss-poise-track { border-color: #ffd48fbd; box-shadow: 0 0 5px #ffc56b62; }
 .boss-warning { display: inline-block; max-width: 100%; width: max-content; margin-top: 8px; padding: 4px 10px; background: #321f29f0; border: 1px solid #df927e9e; color: #ffcfb8; font: 600 12px/1.45 var(--serif); }
 .hud-notice { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); max-width: 46%; padding: 8px 26px; text-align: center; color: #fff0d6; font: 600 13px/1.55 var(--serif); text-shadow: 0 2px 8px #070b17; background: linear-gradient(90deg, transparent, #122137e6 26% 74%, transparent); }
-.story-prompts { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--gap-bottom) + 120px); width: min(610px, calc(100% - 80px)); display: grid; justify-items: center; gap: 9px; }
+.story-prompts { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--gap-bottom) + 178px); width: min(610px, calc(100% - 80px)); display: grid; justify-items: center; gap: 9px; }
 .story-prompts:has(.dialogue-panel:not([hidden])) { left: auto; right: var(--gap-right); transform: none; width: min(445px, 38vw); }
 #hud .interact-prompt {
   display: flex; gap: 9px; align-items: center;
