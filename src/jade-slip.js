@@ -4,6 +4,8 @@ const stores = {
   cultivation: 'xuejin-cultivation',
   realms: 'xuejin-realms',
   daily: 'xuejin-daily',
+  sect: 'xuejin-sect',
+  quests: 'xuejin-quests',
 };
 
 function fnv1aHex(text) {
