@@ -109,6 +109,19 @@ export const worldRegions = [
     lazy: false,
   },
   {
+    id: 'mist-sea',
+    name: '沉舟雾海',
+    subtitle: '第四章 · 踏剑冻浪',
+    kind: 'wilds',
+    x: 865,
+    y: 92,
+    realmHint: '筑基～金丹',
+    summary: '潮生观东北的无边雾海。以寒霜术法冻浪成桥或踏剑飞海，点亮三座古礁残灯驱散迷雾，与沉舟渡人沧溟一战并启封许青砚的海上残信。',
+    features: ['寒霜冻浪造冰桥', '踏剑飞渡海沟', '三座灯塔照雾', '沉舟渡人·沧溟'],
+    lazy: true,
+    load: () => import('./mist-sea-world.js'),
+  },
+  {
     id: 'tower-peak',
     name: '问剑雪塔',
     subtitle: '宗门试炼 · 肉鸽爬塔',
@@ -139,6 +152,7 @@ export const worldRoutes = [
   ['mist-reef', 'tide-temple'],
   ['mist-reef', 'thunder-sect'],
   ['tide-temple', 'thunder-sect'],
+  ['tide-temple', 'mist-sea'],
 ];
 
 const ambushRoad = { id: 'black-road', name: '断雪古道', kind: 'wilds', lazy: true, load: () => import('./ambush-world.js') };

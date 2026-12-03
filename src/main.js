@@ -29,6 +29,7 @@ import { createCaveJourney } from './cave.js';
 import { createWildEncounter, wildEncounterSeed } from './wild-encounters.js';
 import { createWildEncounterVisuals } from './wild-encounter-visuals.js';
 import { worldSky } from './world-clock.js';
+import { constrainMistSeaGap, createMistSeaState, isOverMistSeaGap } from './mist-sea-story.js';
 import { createQuestBoard } from './sect-quests.js';
 
 const game = document.querySelector('#game');
@@ -378,6 +379,7 @@ function reloadProgressStores() {
   dailyLedger = createDailyLedger();
   economy = createSectEconomy();
   cave = createCaveJourney();
+  mistSea = createMistSeaState();
   auction = null;
   syncCompanion();
   questBoard = createQuestBoard();
@@ -387,6 +389,7 @@ function reloadProgressStores() {
 
 let auction = null;
 let cave = createCaveJourney();
+let mistSea = createMistSeaState();
 let caveSelection = 'vein';
 let nextCaveUpdate = 0;
 let wildVisit = null;
@@ -521,11 +524,13 @@ function handleCaveAction(action) {
 }
 
 function flightAllowed() {
-  return !expedition && (!customRegion || customRegion.id === 'mist-reef');
+  return !expedition && (!customRegion || customRegion.id === 'mist-reef' || customRegion.id === 'mist-sea');
 }
 
 function aboveFlightGap(point) {
-  if (customRegion || expedition) return false;
+  if (expedition) return false;
+  if (customRegion?.id === 'mist-sea') return isOverMistSeaGap(point, mistSea.view());
+  if (customRegion) return false;
   if (state.chapter === 2) return point.z < -38.95 && point.z > -43.05 && Math.abs(point.x) > 2.34;
   return state.chapter === 3 && !state.tideLow && point.z < tideChannelNear && point.z > tideChannelFar && Math.abs(point.x + 7) <= 2.12;
 }
@@ -725,6 +730,12 @@ async function teleportToRegion(regionId) {
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     enterOutdoorVisit(customRegion.id);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    if (customRegion.id === 'mist-sea') {
+      mistSea.resetVisit();
+      customRegion.syncMistState(mistSea.view());
+      addEnemy('sentinel', -5.2, -13.5, 0.4, { name: '雾海沉尸卫' });
+      addEnemy('frost', 5.4, -14.2, 0.65, { name: '雾礁霜魈' });
+    }
     if (customRegion.id === 'black-road') spawnRoadAmbush();
     const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
     if (customRegion.id === 'black-road') {
@@ -855,6 +866,14 @@ function grantKillLoot(enemy) {
   }
   notifyQuestUpdates(questBoard.record(isBoss ? 'kill_boss' : 'kill_any', 1));
   if (isBoss) notifyQuestUpdates(questBoard.record('gather_iron', inAnomaly ? 2 : 1));
+  if (customRegion?.id === 'mist-sea' && enemy.mistBoss) {
+    mistSea.markBossDefeated();
+    customRegion.syncMistState(mistSea.view());
+    speak('沉舟渡人·沧溟', '……我听见名字了。原来岸边的灯，真的亮到了雾海里。去舵台启封许先生留给你的名册吧。', 9);
+    notify('沉舟渡人归寂 · 去舵台启封沉舟名册', 4.0);
+    sound.play('victory');
+    return;
+  }
   if (customRegion?.id === 'mist-reef' && isBoss) {
     grantMerit(16);
     notify(`斩落寒林妖王！获 ${stones} 灵石与寒铁精髓`, 3.6);
@@ -1265,6 +1284,17 @@ function updateGoal() {
       [state.objective, state.objectiveDetail] = remaining > 0 ? ['断雪古道 · 半路截杀', '对付墨无归和他的血符纸傀，留意两道落印。']
         : economy.roadAmbush() === 'loot' ? ['拾取墨无归的储物袋', '搜取北边雪道上的灵石和丹符，再前往寒霜妖林。']
           : ['穿过断雪古道', '前往北端崖门，继续向寒霜妖林进发。'];
+    } else if (customRegion.id === 'mist-sea') {
+      const mView = mistSea.view();
+      [state.objective, state.objectiveDetail] = remaining > 0 && boss?.mistBoss
+        ? ['照见沉舟渡人 · 沧溟', '听清两道潮落，以镇魂铃破势并斩断迷雾执念。']
+        : !mView.iceBridge
+          ? ['第四章 · 沉舟雾海', '以寒霜术法（E）冻浪造冰桥，或按住 Shift 踏剑飞渡海沟，点亮三座古礁残灯。']
+          : !mView.allLit
+            ? [`点亮雾海礁灯 (${mView.litCount}/${mView.totalBeacons})`, '逐一点亮西礁、东礁与沉舟桅灯，驱散迷雾唤出渡人。']
+            : !mView.bossDefeated
+              ? ['登上沉舟舵台', '三灯齐明，前往北端残船摇铃唤出沉舟渡人沧溟。']
+              : ['启封沉舟名册', '在沉舟舵台阅读许青砚留下的海上残信。'];
     } else if (customRegion.id === 'mist-reef') {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['寒霜妖林 · 猎妖采药', `林中尚有 ${remaining} 只妖物。击杀掉灵石与内丹，两侧可采寒霜灵草与寒铁矿脉。`]
@@ -1400,6 +1430,48 @@ function interactCustomRegion(nearby) {
     panelNotice = '';
     worldPanelReturn = 'play';
     setScreen('quests');
+    return;
+  }
+  if (id === 'mist-pier-hint') {
+    speak('寒浪海沟', '海浪刺骨。切换「寒霜」朝海沟施放灵诀（E）即可冻浪成桥，也可按住 Shift 踏剑直接飞渡！', 7);
+    return;
+  }
+  if (id.startsWith('mist-beacon:')) {
+    const res = mistSea.lightBeacon(id.slice('mist-beacon:'.length));
+    if (!res) return;
+    customRegion.syncMistState(mistSea.view());
+    fx.relic(new THREE.Vector3(res.beacon.x, 0.2, res.beacon.z), 0xffd796);
+    sound.play('tide-bell');
+    speak(res.beacon.name, res.beacon.line, 7.5);
+    notify(res.allLit ? '三座雾海礁灯齐明 · 迷雾散尽！' : `已点亮${res.beacon.name}（${res.litCount}/3）`, 3.4);
+    updateGoal();
+    return;
+  }
+  if (id === 'mist-boss') {
+    if (enemiesAlive() > 0) return;
+    restorePlayer();
+    boss = addEnemy('tideboss', 0, -19.2, 0.9, { name: '沉舟渡人·沧溟', hp: 335, damage: 24, mistBoss: true });
+    speak('沉舟渡人·沧溟', '这片雾海留了三艘没有靠岸的船。你若能接住我的潮声，我就把许青砚留下的名册还你。', 8);
+    fx.relic(boss.actor.object.position, 0x8de8df);
+    sound.play('tide-foe');
+    syncMusicMode();
+    updateGoal();
+    return;
+  }
+  if (id === 'mist-ledger') {
+    const claimed = mistSea.claimLedger();
+    if (!claimed.ok) {
+      notify(claimed.error, 2.4);
+      return;
+    }
+    economy.addStones(claimed.reward.stones);
+    economy.addItem('cold_iron', claimed.reward.iron);
+    grantMerit(claimed.reward.insight);
+    fx.relic(player, 0xffe4a8);
+    sound.play('breakthrough');
+    speak('许青砚 · 海上残信', claimed.epilogue, 11);
+    notify(`沉舟雾海圆满！获 ${claimed.reward.stones} 灵石、${claimed.reward.insight} 道行、寒铁精髓 ×${claimed.reward.iron}`, 4.5);
+    refreshHud();
     return;
   }
   if (['sect-rejoin', 'alchemy-join', 'thunder-join'].includes(id)) {
@@ -1792,6 +1864,9 @@ function moveActor(position, x, z, radius) {
     }
     position.x = clamp(position.x, customRegion.bounds.minX + radius, customRegion.bounds.maxX - radius);
     position.z = clamp(position.z, customRegion.bounds.minZ + radius, customRegion.bounds.maxZ - radius);
+    if (customRegion.id === 'mist-sea') {
+      constrainMistSeaGap(position, fromZ, radius, { iceBridge: mistSea.view().iceBridge, flying });
+    }
     position.y = customRegion.groundHeight(position.x, position.z);
     return;
   }
@@ -2164,6 +2239,12 @@ function damageHero(amount, source) {
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
     enterOutdoorVisit(customRegion.id);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    if (customRegion.id === 'mist-sea') {
+      mistSea.resetVisit();
+      customRegion.syncMistState(mistSea.view());
+      addEnemy('sentinel', -5.2, -13.5, 0.4, { name: '雾海沉尸卫' });
+      addEnemy('frost', 5.4, -14.2, 0.65, { name: '雾礁霜魈' });
+    }
     if (customRegion.id === 'black-road') spawnRoadAmbush();
     notify(customRegion.id === 'sect' ? '演武切磋落败 · 休整后可再登演武台' : '道身受创 · 已遁回传送阵旁调息', 3.2);
     sound.play('defeat');
@@ -2190,6 +2271,15 @@ function updateSkill(dt) {
       spell = { age: 0, origin: player.clone(), element: skill.element, direction: skill.direction, hits: new Set() };
       fx.elementAttack(spell.origin, spell.direction, spell.element, elementData[spell.element].color);
       sound.play('wave', spell.element);
+      if (customRegion?.id === 'mist-sea' && skill.element === 'frost' && player.z <= 2 && player.z >= -12.5) {
+        if (mistSea.freezeBridge()) {
+          customRegion.syncMistState(mistSea.view());
+          fx.reaction?.(new THREE.Vector3(0, 0.2, -6.2), 'shatter', 4.8);
+          sound.play('reaction-shatter');
+          notify('寒霜冻浪成桥 · 可踏冰直渡雾海！', 3.4);
+          updateGoal();
+        }
+      }
     }
     if (skill.t >= castDuration) skill = null;
   }
@@ -3135,6 +3225,7 @@ function updateCamera(dt) {
   if (expedition) scene.fog.color.copy(expeditionFog[expedition.run.id]);
   else if (customRegion) scene.fog.color.setHex(customRegion.fogColor);
   else scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
+  scene.fog.density = customRegion?.id === 'mist-sea' ? mistSea.view().fogDensity : 0.017;
   const secondForm = boss && secondForms[boss.kind];
   bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
   moon.color.copy(moonlight);
