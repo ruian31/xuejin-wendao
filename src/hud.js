@@ -1,6 +1,7 @@
 import './style.css';
 import { echoSites, finalLamps, northArena, station, trailNote } from './story.js';
 import { tideLandmarks as tidePoints } from './tide-story.js';
+import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
 
 const icons = {
   sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
@@ -164,6 +165,9 @@ const screens = {
   map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
   training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
   expeditions: { glyph: 'journal', title: '山行录', text: '', actions: [['close', '合上山行录']] },
+  'world-map': { glyph: 'map', title: '山海大舆图', text: '选定九州节点，御剑遁光传送（场景按需加载）。', actions: [['close', '收起大舆图']] },
+  quests: { glyph: 'journal', title: '宗门任务殿', text: '承接除妖悬赏与灵材委托，赚取灵石与宗门贡献。', actions: [['close', '离开任务殿']] },
+  pavilion: { glyph: 'star', title: '藏宝阁与储物袋', text: '以灵石与宗门贡献换取丹药、符箓、功法玉简并铸炼本命飞剑。', actions: [['close', '收起藏宝阁']] },
   'tower-draft': { glyph: 'tower', title: '雪塔择诀', text: '选一枚道箓，带入下一层。', actions: [['tower-retire', '收剑离塔 · 结算本局']] },
   'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
   'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['open-report', '生成问道战报'], ['expeditions', '山行录']] },
@@ -214,7 +218,8 @@ const guide = [
   ['Space', '滑步闪避'],
   ['Q', '摇镇魂铃 · 命中前可弹反，破势后可处决'],
   ['R', '选择修行印 · 获得镇魂铃后'],
-  ['B', '山行录 · 秘境、试炼与修行'],
+  ['B / G / V / C', '山行录 / 山海舆图 / 任务殿 / 藏宝阁与储物袋'],
+  ['4 / 5 / 6', '回春丹 / 聚灵丹 / 九霄引雷符'],
   ['F', '交互 / 继续对话'],
   ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
   ['Tab / Esc', '地图与线索 / 暂停'],
@@ -322,6 +327,12 @@ export function createHud(root, onAction) {
         <div class="chapter-label"><span class="chapter-glyph" aria-hidden="true">◇</span><span data-ref="chapterNumber">第一章</span><span class="chapter-divider"></span><span data-ref="chapterName">寒灯引</span></div>
         <button type="button" class="expedition-entry" data-action="expeditions" data-ref="expeditionEntry" aria-haspopup="dialog" aria-expanded="false" title="山行录（B）">${icon('journal')}<span>山行录</span><kbd>B</kbd></button>
       </div>
+      <div class="world-nav-row" aria-label="大世界与宗门入口">
+        <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
+        <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
+        <button type="button" class="world-nav-pill" data-action="pavilion" title="打开藏宝阁与储物袋（C）">藏宝阁<kbd>C</kbd></button>
+        <span class="world-currency-chip" data-ref="currencyChip">灵石 90 <span>· 外门弟子</span></span>
+      </div>
       <article class="objective-panel">
         <div class="objective-crest" aria-hidden="true">${icon('interact')}</div>
         <div>
@@ -387,6 +398,11 @@ export function createHud(root, onAction) {
         ${slot('dash', 'dash', '闪避', 'Space')}
         ${slot('relic', 'lock', '法宝', 'Q')}
       </div>
+      <div class="quick-consumables" aria-label="丹药与符箓快捷栏">
+        <button type="button" class="consumable-slot" data-action="use-item:heal_pill" data-ref="quickHeal" title="回春丹（4）"><kbd>4</kbd>回春丹 <strong data-ref="quickHealCount">0</strong></button>
+        <button type="button" class="consumable-slot" data-action="use-item:spirit_pill" data-ref="quickSpirit" title="聚灵丹（5）"><kbd>5</kbd>聚灵丹 <strong data-ref="quickSpiritCount">0</strong></button>
+        <button type="button" class="consumable-slot" data-action="use-item:thunder_talisman" data-ref="quickThunder" title="九霄引雷符（6）"><kbd>6</kbd>引雷符 <strong data-ref="quickThunderCount">0</strong></button>
+      </div>
       <span class="hidden-announcement" role="status" data-ref="counterCue"></span>
       <span class="hidden-announcement" role="status" data-ref="relicCue"></span>
     </div>
@@ -409,6 +425,7 @@ export function createHud(root, onAction) {
           <div class="tower-draft-choices" data-ref="towerChoices" role="group" aria-label="三选一"></div>
           <ul class="tower-build" data-ref="towerDraftBuild" aria-label="当前构筑" hidden></ul>
         </div>
+        <div class="world-panel-body" data-ref="worldPanel" hidden></div>
         <div class="report-preview" data-ref="reportPreview" hidden>
           <img class="report-image" data-ref="reportImage" alt="雪烬问道战报图" />
           <p class="report-status" data-ref="reportStatus" role="status"></p>
@@ -491,7 +508,14 @@ export function createHud(root, onAction) {
         </div>
         <div class="overlay-actions" data-ref="screenActions"></div>
       </div>
-    </section>`;
+    </section>
+    <div class="teleport-veil" data-ref="teleportVeil" hidden>
+      <div class="teleport-veil-inner">
+        <div class="teleport-veil-ring" aria-hidden="true"></div>
+        <strong data-ref="teleportTitle">御剑遁光</strong>
+        <span>正在按需加载该区域灵脉与景致…</span>
+      </div>
+    </div>`;
 
   const query = (selector) => root.querySelector(selector);
   const refs = Object.fromEntries(Array.from(root.querySelectorAll('[data-ref]'), (node) => [node.dataset.ref, node]));
@@ -772,12 +796,14 @@ export function createHud(root, onAction) {
   let activeCounterWindow = 0;
   let counterVisible = false;
   let previousTraining;
+  let previousWorldPanelSig = '';
   return {
     update(state) {
       const element = elements[state.element] ? state.element : 'frost';
       const screen = screens[state.screen] ? state.screen : 'play';
       const isPlaying = screen === 'play';
       const expeditionActive = Boolean(state.expeditionActive);
+      const customRegion = state.customRegion;
       const tower = state.tower;
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
@@ -785,12 +811,47 @@ export function createHud(root, onAction) {
       const chapter = state.chapter === 2 || state.chapter === 3 ? state.chapter : 1;
       const [chapterNumber, chapterName] = chapterNames[chapter - 1];
       const breakthrough = state.phase === 'breakthrough';
-      setText(refs.chapterNumber, breakthrough ? '渡劫' : expeditionActive ? '秘境' : chapterNumber);
-      setText(refs.chapterName, expeditionActive ? state.zone : chapterName);
+      setText(refs.chapterNumber, breakthrough ? '渡劫' : expeditionActive ? '秘境' : customRegion ? '九州' : chapterNumber);
+      setText(refs.chapterName, expeditionActive ? state.zone : customRegion ? customRegion.name : chapterName);
       setAttribute(root, 'data-chapter', chapter);
-      refs.mapRail.classList.toggle('is-expedition', expeditionActive);
-      refs.minimapButton.hidden = expeditionActive;
+      refs.mapRail.classList.toggle('is-expedition', expeditionActive || Boolean(customRegion));
+      refs.minimapButton.hidden = expeditionActive || Boolean(customRegion);
       setAttribute(refs.expeditionEntry, 'aria-expanded', screen === 'expeditions');
+      if (state.economy) {
+        const econ = state.economy;
+        const chipHtml = `灵石 ${econ.stones} <span>· ${econ.rank.name}</span>`;
+        if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
+        const q = econ.quickBar;
+        setText(refs.quickHealCount, q.heal_pill);
+        setText(refs.quickSpiritCount, q.spirit_pill);
+        setText(refs.quickThunderCount, q.thunder_talisman);
+        refs.quickHeal.disabled = q.heal_pill <= 0 || !isPlaying;
+        refs.quickSpirit.disabled = q.spirit_pill <= 0 || !isPlaying;
+        refs.quickThunder.disabled = q.thunder_talisman <= 0 || !isPlaying;
+      }
+      refs.teleportVeil.hidden = !state.teleporting;
+      if (state.teleporting) setText(refs.teleportTitle, `御剑前往 · ${state.teleporting}`);
+      if (screen === 'world-map' && state.worldMap) {
+        const sig = 'wm:' + JSON.stringify(state.worldMap);
+        if (sig !== previousWorldPanelSig) {
+          previousWorldPanelSig = sig;
+          renderWorldMapPanel(refs.worldPanel, state.worldMap);
+        }
+      } else if (screen === 'quests' && state.questsPanel) {
+        const sig = 'qp:' + JSON.stringify(state.questsPanel);
+        if (sig !== previousWorldPanelSig) {
+          previousWorldPanelSig = sig;
+          renderQuestsPanel(refs.worldPanel, state.questsPanel);
+        }
+      } else if (screen === 'pavilion' && state.pavilionPanel) {
+        const sig = 'pp:' + JSON.stringify(state.pavilionPanel);
+        if (sig !== previousWorldPanelSig) {
+          previousWorldPanelSig = sig;
+          renderPavilionPanel(refs.worldPanel, state.pavilionPanel);
+        }
+      } else {
+        previousWorldPanelSig = '';
+      }
       if (screen === 'expeditions') {
         renderExpeditions(state.expeditions);
         setText(refs.expeditionCultivationNotice, state.cultivationNotice);
@@ -939,10 +1000,12 @@ export function createHud(root, onAction) {
         if (previousScreen === 'play' && !isPlaying) previousFocus = document.activeElement;
         previousScreen = screen;
         refs.overlay.hidden = isPlaying;
+        const isWorldPanel = ['world-map', 'quests', 'pavilion'].includes(screen);
         refs.sheet.classList.toggle('is-map', screen === 'map');
         refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
         refs.sheet.classList.toggle('is-tower-draft', screen === 'tower-draft');
         refs.sheet.classList.toggle('is-report', screen === 'report');
+        refs.sheet.classList.toggle('is-world-panel', isWorldPanel);
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
           previousFocus = undefined;
@@ -972,6 +1035,7 @@ export function createHud(root, onAction) {
           refs.expeditionCatalog.hidden = screen !== 'expeditions';
           refs.towerDraft.hidden = screen !== 'tower-draft';
           refs.reportPreview.hidden = screen !== 'report';
+          refs.worldPanel.hidden = !['world-map', 'quests', 'pavilion'].includes(screen);
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
           let filteredActions = result?.noRetry ? data.actions.filter(([action]) => action !== 'expedition-retry') : [...data.actions];
           if (screen === 'expedition-end' && result?.canReport) filteredActions.splice(1, 0, ['open-report', '生成问道战报']);
