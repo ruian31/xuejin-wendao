@@ -1514,7 +1514,7 @@ function interactCustomRegion(nearby) {
     const readyQuests = questBoard.view().filter((q) => q.status === 'ready').length;
     const todayRec = dailyLedger.today().record;
     const towerLine = todayRec.bestFloor > 0 ? `今日雪塔最高 ${todayRec.bestFloor} 层` : '今日雪塔尚未登榜';
-    speak('照雪宗门告示', `【天象】${skyState.label}（余 ${mins}:${secs}）${skyState.marketNight ? ' · 血月夜拍正开！' : ''}。【山海异象】${anomaly.title}（${anomaly.regionName}）。【战绩】${towerLine}${readyQuests ? ` · 任务殿有 ${readyQuests} 单悬赏待领赏` : ''}。`, 10);
+    speak('照雪宗门告示', `【天象】${skyState.label}（余 ${mins}:${secs}）${skyState.marketNight ? ' · 血月夜拍正开！' : ''}。【山海异象】${anomaly.title}。【战绩】${towerLine}${readyQuests ? ` · 任务殿有 ${readyQuests} 单悬赏待领赏` : ''}。`, 10);
     return;
   }
   if (id === 'sect-tower') {
