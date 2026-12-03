@@ -17,6 +17,8 @@ const icons = {
   map: '<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/>',
   journal: '<path d="M5 4h14v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 0v16m5-11h5m-5 4h6m-6 4h4"/>',
   star: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19m7-17 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/>',
+  tower: '<path d="M12 2v2M6 9l6-5 6 5H6Zm2 0v3m8-3v3M4 15l4-3h8l4 3H4Zm3 0v3m10-3v3M2 21l5-3h10l5 3H2Zm10-6v3"/>',
+  execution: '<path d="m3 19 4-4m3 0-1-1-2-2m1 4L19.5 4.5 22 2l-2.5 5.5L9 17.7m2.8-.1c3.4.1 6.4-1.1 8.8-3.3M5.6 9.2c2.4-2.3 5.7-3.5 9-3.4"/>',
   interact: '<path d="m12 2 3.5 6.5L22 12l-6.5 3.5L12 22l-3.5-6.5L2 12l6.5-3.5L12 2Z"/><path d="M12 8v8m-4-4h8"/>',
   flow: '<path d="M3 13c4-5 7-5 10-3s5 2 8 0m-15 6c4-3 9-.4 12-1.5M6 7c2-1.6 4.5-2.2 7.1-.4"/><path d="m17.2 6.5 3.8 3.5-4.9 2.1"/>',
   guard: '<path d="M3 17 8.4 8l2.5 3.6L15 4l6 13H3Z"/><path d="M3 20h18m-11-6 1-2m4-3 2 4"/>',
@@ -162,6 +164,7 @@ const screens = {
   map: { glyph: 'map', title: '山行图', text: '', actions: [['resume', '收起地图']] },
   training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
   expeditions: { glyph: 'journal', title: '山行录', text: '', actions: [['close', '合上山行录']] },
+  'tower-draft': { glyph: 'tower', title: '雪塔择诀', text: '选一枚道箓，带入下一层。', actions: [['tower-retire', '收剑离塔 · 结算本局']] },
   'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
   'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['expeditions', '山行录']] },
   win: { glyph: 'interact', title: '雪尽见归途', text: '寒灯山的封印已经重续。', actions: [['expeditions', '山行录'], ['restart', '从第一章重走']] },
@@ -206,14 +209,17 @@ const markerShapes = {
 const guide = [
   ['WASD / ↑↓←→', '移动'],
   ['J / 鼠标左键', '连斩 · 完美闪避后可反击'],
-  ['E', '释放当前元素术法'],
+  ['E', '释放元素术法 · 异元素叠加可引发反应'],
   ['Space', '滑步闪避'],
-  ['Q', '使用已拾取的法宝'],
+  ['Q', '摇镇魂铃 · 命中前可弹反，破势后可处决'],
   ['R', '选择修行印 · 获得镇魂铃后'],
   ['B', '山行录 · 秘境、试炼与修行'],
   ['F', '交互 / 继续对话'],
   ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
   ['Tab / Esc', '地图与线索 / 暂停'],
+  ['霜＋火', '雪烬爆破 · 范围冲击'],
+  ['霜＋雷', '寒雷碎甲 · 削减首领韧性'],
+  ['火＋雷', '业火天劫 · 连续追踪落雷'],
 ];
 
 function setText(node, message) {
@@ -240,6 +246,26 @@ function bestExpeditionTime(best) {
   if (!Number.isFinite(best) || best <= 0) return '';
   const seconds = Math.ceil(best);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+const towerCategories = {
+  剑诀: ['sword', 'blade'],
+  心法: ['interact', 'mind'],
+  法宝: ['relic', 'relic'],
+  法宝词条: ['relic', 'relic'],
+};
+
+function renderTowerBuild(list, build = []) {
+  const signature = JSON.stringify(build);
+  if (list.dataset.build === signature) return;
+  list.dataset.build = signature;
+  list.replaceChildren(...build.map((entry) => {
+    const item = document.createElement('li');
+    const rank = document.createElement('span');
+    rank.textContent = `×${entry.rank}`;
+    item.append(document.createTextNode(entry.name), rank);
+    return item;
+  }));
 }
 
 function updateMap(map, position, heading, markers) {
@@ -312,10 +338,20 @@ export function createHud(root, onAction) {
         ${utility('help', 'help', '操作说明（H）')}
         ${utility('pause', 'pause', '暂停（Esc）')}
       </div>
+      <details class="tower-quick" data-ref="towerQuick" hidden>
+        <summary>${icon('tower')}<span data-ref="towerFloor"></span></summary>
+        <div class="tower-quick-sheet">
+          <ul class="tower-build" data-ref="towerQuickBuild" aria-label="当前构筑"></ul>
+          <span data-ref="towerQuickEmpty">尚未习得道箓</span>
+        </div>
+      </details>
     </aside>
     <div class="boss-banner" data-ref="boss" hidden>
-      <div class="boss-name" data-ref="bossName"></div>
-      <div class="boss-track"><div class="boss-fill" data-ref="bossFill"></div></div>
+      <div class="boss-heading"><span class="boss-name" data-ref="bossName"></span><span class="boss-phase" data-ref="bossPhase" hidden></span></div>
+      <div class="boss-track" role="meter" aria-label="首领气血" data-ref="bossHealth"><div class="boss-fill" data-ref="bossFill"></div></div>
+      <div class="boss-poise" data-ref="bossPoise" hidden>
+        <span>韧性</span><div class="boss-poise-track" role="meter" aria-label="首领韧性" data-ref="bossPoiseMeter"><div class="boss-poise-fill" data-ref="bossPoiseFill"></div></div>
+      </div>
       <div class="boss-warning" data-ref="warning" role="status" hidden></div>
     </div>
     <div class="hud-notice" data-ref="notice" role="status" hidden></div>
@@ -329,7 +365,7 @@ export function createHud(root, onAction) {
     </div>
     <div class="survival" aria-label="人物状态">
       <div class="spirit-seal" aria-hidden="true">
-        <div class="spirit-seal-inner"><span>炼</span><span>气</span></div>
+        <div class="spirit-seal-inner"><span data-ref="realmFirst">炼</span><span data-ref="realmSecond">气</span></div>
       </div>
       <div class="vitals">
         <div class="vital health">
@@ -351,6 +387,7 @@ export function createHud(root, onAction) {
         ${slot('relic', 'lock', '法宝', 'Q')}
       </div>
       <span class="hidden-announcement" role="status" data-ref="counterCue"></span>
+      <span class="hidden-announcement" role="status" data-ref="relicCue"></span>
     </div>
     <div class="keyboard-hint" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span><i></i><kbd>F</kbd><span>交互</span></div>
     <div class="touch-move" data-ui-surface aria-label="方向摇杆"><div></div></div>
@@ -366,6 +403,10 @@ export function createHud(root, onAction) {
             <span class="training-mark">${icon(id)}</span>
             <span class="training-description"><strong>${seal.name}</strong><span>${seal.text}</span></span>
           </button>`).join('')}
+        </div>
+        <div class="tower-draft" data-ref="towerDraft" hidden>
+          <div class="tower-draft-choices" data-ref="towerChoices" role="group" aria-label="三选一"></div>
+          <ul class="tower-build" data-ref="towerDraftBuild" aria-label="当前构筑" hidden></ul>
         </div>
         <div class="expedition-catalog" data-ref="expeditionCatalog" tabindex="0" aria-label="主线、秘境与修行" hidden>
           <section class="expedition-chapters" aria-labelledby="expedition-chapters-title">
@@ -432,6 +473,35 @@ export function createHud(root, onAction) {
   let mapRegion = 'snow';
   let mapState;
   let expeditionRegistry;
+  let towerChoiceRegistry;
+
+  function renderTowerDraft(draft) {
+    const build = draft?.build ?? [];
+    renderTowerBuild(refs.towerDraftBuild, build);
+    refs.towerDraftBuild.hidden = !build.length;
+    const choices = draft?.choices ?? [];
+    const signature = JSON.stringify(choices);
+    if (signature === towerChoiceRegistry) return;
+    towerChoiceRegistry = signature;
+    const moveFocus = refs.towerChoices.contains(document.activeElement);
+    refs.towerChoices.replaceChildren(...choices.map((choice, index) => {
+      const button = document.createElement('button');
+      const [glyph, kind] = Object.hasOwn(towerCategories, choice.category) ? towerCategories[choice.category] : towerCategories.剑诀;
+      button.type = 'button';
+      button.className = 'tower-choice';
+      button.dataset.action = `tower-pick:${choice.id}`;
+      button.dataset.kind = kind;
+      button.innerHTML = `
+        <span class="tower-choice-top">${icon(glyph)}<span></span><kbd>${index + 1}</kbd></span>
+        <strong></strong><span class="tower-choice-summary"></span><span class="tower-choice-rank"></span>`;
+      setText(button.querySelector('.tower-choice-top > span'), choice.category);
+      setText(button.querySelector('strong'), choice.name);
+      setText(button.querySelector('.tower-choice-summary'), choice.summary);
+      setText(button.querySelector('.tower-choice-rank'), choice.temporary ? '仅下一层' : choice.rank > 0 ? `升至第 ${choice.rank + 1} 阶` : '初习');
+      return button;
+    }));
+    if (moveFocus) refs.towerChoices.firstElementChild?.focus({ preventScroll: true });
+  }
 
   function renderExpeditions(journal) {
     if (!journal) return;
@@ -451,7 +521,7 @@ export function createHud(root, onAction) {
       row.children[2].hidden = chapter.unlocked;
       row.classList.toggle('is-locked', !chapter.unlocked);
     });
-    const activityGlyphs = { trial: 'sword', mirror: 'frost', star: 'star' };
+    const activityGlyphs = { trial: 'sword', mirror: 'frost', star: 'star', tower: 'tower' };
     activities.forEach((activity, index) => {
       const glyph = Object.hasOwn(activityGlyphs, activity.id) ? activityGlyphs[activity.id] : 'interact';
       const row = catalogRow(refs.expeditionActivities, index, `
@@ -466,13 +536,16 @@ export function createHud(root, onAction) {
       const best = bestExpeditionTime(activity.best);
       const rewardLabel = typeof activity.reward === 'number' ? `灵砂 ×${activity.reward}` : activity.reward;
       setText(reward, activity.unlocked ? rewardLabel : activity.unlockText || '完成前置探索后开放');
-      setText(record, activity.completions ? `通关 ${activity.completions} 次${best ? ` · 最快 ${best}` : ''}` : '');
-      record.hidden = !activity.completions;
+      const recordLabel = activity.id === 'tower'
+        ? activity.highestFloor > 0 ? `最高 ${activity.highestFloor} 层` : ''
+        : activity.completions ? `通关 ${activity.completions} 次${best ? ` · 最快 ${best}` : ''}` : '';
+      setText(record, recordLabel);
+      record.hidden = !recordLabel;
       const button = row.querySelector('button');
       setAttribute(button, 'data-action', `expedition:${activity.id}`);
       setAttribute(button, 'aria-label', activity.unlocked ? `进入${activity.name}` : `${activity.name}未开放`);
       button.disabled = !activity.unlocked || restricted;
-      setText(button, activity.unlocked ? (activity.completions ? '再次挑战' : '进入') : '未开放');
+      setText(button, activity.unlocked ? (recordLabel ? '再次挑战' : '进入') : '未开放');
     });
     upgrades.forEach((upgrade, index) => {
       const row = catalogRow(refs.expeditionUpgrades, index, `
@@ -535,6 +608,7 @@ export function createHud(root, onAction) {
     if (!refs.training.hidden) first = refs.training.firstElementChild;
     if (!refs.largeMap.hidden) first = refs.largeMap;
     if (!refs.expeditionCatalog.hidden) first = refs.expeditionCatalog;
+    if (!refs.towerDraft.hidden && refs.towerChoices.firstElementChild) first = refs.towerChoices.firstElementChild;
     const last = actions[actions.length - 1];
     if (event.shiftKey && event.target === first) {
       event.preventDefault();
@@ -601,8 +675,15 @@ export function createHud(root, onAction) {
     if (active) setText(count, seconds < 1 ? seconds.toFixed(1) : Math.ceil(seconds));
   }
 
+  function bossMeter(meter, fill, value, maximum) {
+    const actual = Math.max(0, Math.min(maximum, value));
+    fill.style.transform = `scaleX(${actual / maximum})`;
+    setAttribute(meter, 'aria-valuemax', maximum);
+    setAttribute(meter, 'aria-valuenow', Math.ceil(actual));
+  }
+
   let previousElement;
-  let previousRelic;
+  let previousBellMode;
   let previousMute;
   let previousScreen;
   let previousFocus;
@@ -617,6 +698,7 @@ export function createHud(root, onAction) {
       const screen = screens[state.screen] ? state.screen : 'play';
       const isPlaying = screen === 'play';
       const expeditionActive = Boolean(state.expeditionActive);
+      const tower = state.tower;
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
       setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');
@@ -632,19 +714,40 @@ export function createHud(root, onAction) {
         renderExpeditions(state.expeditions);
         setText(refs.expeditionCultivationNotice, state.cultivationNotice);
       }
+      if (screen === 'tower-draft') renderTowerDraft(state.towerDraft);
+      refs.towerQuick.hidden = !tower || !isPlaying;
+      if (tower) {
+        setText(refs.towerFloor, `第 ${tower.floor} 层 · 道箓`);
+        if (isPlaying && refs.towerQuick.open) {
+          const build = tower.build ?? [];
+          renderTowerBuild(refs.towerQuickBuild, build);
+          refs.towerQuickEmpty.hidden = build.length > 0;
+        }
+      }
+      if (!tower || !isPlaying) {
+        refs.towerQuick.open = false;
+      }
       if (previousElement !== element) {
         previousElement = element;
         root.dataset.element = element;
         for (const button of root.querySelectorAll('.element-button')) setAttribute(button, 'aria-pressed', button.dataset.action === 'element:' + element);
         actionSlots.skill.art.innerHTML = icon(element);
       }
-      if (previousRelic !== Boolean(state.relicUnlocked)) {
-        previousRelic = Boolean(state.relicUnlocked);
-        actionSlots.relic.art.innerHTML = icon(previousRelic ? 'relic' : 'lock');
-        actionSlots.relic.button.classList.toggle('is-locked', !previousRelic);
-        actionSlots.relic.button.title = previousRelic ? '法宝（Q）' : '法宝尚未获得';
+      const bellMode = !state.relicUnlocked ? 'locked'
+        : isPlaying && state.executionReady ? 'execution'
+          : isPlaying && state.bellWindow > 0 ? 'parry' : 'relic';
+      if (previousBellMode !== bellMode) {
+        const labels = { locked: '法宝尚未获得', execution: '处决（Q）', parry: '镇魂铃弹反中', relic: '镇魂铃（Q）' };
+        previousBellMode = bellMode;
+        actionSlots.relic.art.innerHTML = icon(bellMode === 'locked' ? 'lock' : bellMode === 'execution' ? 'execution' : 'relic');
+        actionSlots.relic.button.classList.toggle('is-locked', bellMode === 'locked');
+        setAttribute(actionSlots.relic.button, 'data-bell-mode', bellMode);
+        setAttribute(actionSlots.relic.button, 'aria-label', labels[bellMode]);
+        setAttribute(actionSlots.relic.button, 'title', labels[bellMode]);
+        setText(actionSlots.relic.label, bellMode === 'execution' ? '处决' : bellMode === 'parry' ? '弹反中' : '法宝');
+        setText(refs.relicCue, bellMode === 'execution' ? '首领破势，可以处决' : bellMode === 'parry' ? '镇魂铃弹反窗口已开启' : '');
       }
-      actionSlots.relic.button.classList.toggle('is-ready', Boolean(state.relicReady && previousRelic));
+      actionSlots.relic.button.classList.toggle('is-ready', Boolean(state.relicReady && state.relicUnlocked));
       actionSlots.relic.button.classList.toggle('is-guard', isPlaying && state.guardReady > 0);
       const counterSeconds = isPlaying ? Math.max(0, state.counterReady || 0) : 0;
       activeCounterWindow = counterSeconds > 0 ? Math.max(activeCounterWindow, counterSeconds) : 0;
@@ -660,9 +763,12 @@ export function createHud(root, onAction) {
       }
       cooldown('skill', state.skillCooldown || 0);
       cooldown('dash', state.dashCooldown || 0);
-      cooldown('relic', state.relicCooldown || 0);
+      cooldown('relic', bellMode === 'execution' || bellMode === 'parry' ? 0 : state.relicCooldown || 0);
       meter('health', state.health ?? 100, state.maxHealth ?? 100);
       meter('spirit', state.spirit ?? 100, state.maxSpirit ?? 100);
+      const [realmFirst, realmSecond] = state.realmName || '炼气';
+      setText(refs.realmFirst, realmFirst);
+      setText(refs.realmSecond, realmSecond);
 
       setText(refs.mapZone, state.zone || '寒灯山道');
       setText(refs.objective, state.objective);
@@ -687,7 +793,18 @@ export function createHud(root, onAction) {
       refs.boss.hidden = !state.boss || !isPlaying;
       if (state.boss) {
         setText(refs.bossName, state.boss.name);
-        refs.bossFill.style.transform = `scaleX(${Math.max(0, Math.min(1, state.boss.health / state.boss.maxHealth))})`;
+        const hasPoise = state.boss.maxPoise > 0 && Number.isFinite(state.boss.poise);
+        const phase = state.boss.phase || 1;
+        refs.bossPhase.hidden = phase < 2;
+        setText(refs.bossPhase, phase === 2 ? '二阶段' : `第 ${phase} 阶段`);
+        bossMeter(refs.bossHealth, refs.bossFill, state.boss.health, state.boss.maxHealth || 1);
+        refs.bossPoise.hidden = !hasPoise;
+        if (hasPoise) {
+          bossMeter(refs.bossPoiseMeter, refs.bossPoiseFill, state.boss.poise, state.boss.maxPoise);
+          const broken = state.boss.poise <= 0;
+          refs.bossPoise.classList.toggle('is-broken', broken);
+          setText(refs.bossPoise.firstElementChild, broken ? '破势' : '韧性');
+        }
       }
       if (!expeditionActive) updateMap(maps.mini, state.position, state.heading, state.markers ?? []);
       if (screen === 'map') {
@@ -728,6 +845,7 @@ export function createHud(root, onAction) {
         refs.overlay.hidden = isPlaying;
         refs.sheet.classList.toggle('is-map', screen === 'map');
         refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
+        refs.sheet.classList.toggle('is-tower-draft', screen === 'tower-draft');
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
           previousFocus = undefined;
@@ -738,24 +856,27 @@ export function createHud(root, onAction) {
           const ending = isEnding ? endings[state.ending] : null;
           const tideEnding = screen === 'win' && chapter === 3;
           const result = screen === 'expedition-end' ? state.expeditionResult : undefined;
-          const title = tideEnding ? '潮退见山' : result?.title || ending?.title || data.title;
+          const towerTitle = screen === 'tower-draft' && state.towerDraft?.floor > 0 ? `第 ${state.towerDraft.floor} 层 · 择诀` : '';
+          const title = tideEnding ? '潮退见山' : towerTitle || result?.title || ending?.title || data.title;
           const defaultText = tideEnding ? '潮水退去，澄潮镜已复明。' : result?.detail || data.text;
           refs.screenGlyph.innerHTML = icon(data.glyph);
           setText(refs.screenTitle, title);
           if (ending) setText(refs.endingChoice, `${tideEnding ? '前章故灯' : '结局'} · ${ending.choice}`);
           refs.endingChoice.hidden = !ending;
-          const screenText = screen === 'pause' && !expeditionActive ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
+          const screenText = screen === 'pause' && tower ? `已过 ${tower.cleared} 层。阵中离开会放弃本局，清场后可收剑结算。`
+            : screen === 'pause' && !expeditionActive ? checkpointHint(state) : isEnding && state.dialogue ? state.dialogue.text : defaultText;
           const activePause = screen === 'pause' && expeditionActive;
           setText(refs.screenText, screenText);
-          refs.screenText.hidden = !screenText || activePause;
+          refs.screenText.hidden = !screenText || (activePause && !tower);
           refs.guide.hidden = screen !== 'help';
           refs.training.hidden = screen !== 'training';
           refs.largeMap.hidden = screen !== 'map';
           refs.expeditionCatalog.hidden = screen !== 'expeditions';
+          refs.towerDraft.hidden = screen !== 'tower-draft';
           const resumable = state.checkpoint && (screen === 'pause' || screen === 'death');
           const orderedActions = result?.success ? [...data.actions].reverse() : data.actions;
           const screenActions = activePause
-            ? [['resume', '继续探索'], ['expeditions', '山行录'], ['help', '操作说明'], ['expedition-return', '退出秘境']]
+            ? [['resume', '继续探索'], ['expeditions', '山行录'], ['help', '操作说明'], ['expedition-return', tower ? '放弃本局' : '退出秘境']]
             : orderedActions.map(([action, label]) => [
             action,
             action === 'restart' && resumable ? `从${state.checkpointName || '山门'}重来` : label,
@@ -767,7 +888,8 @@ export function createHud(root, onAction) {
           let firstAction = refs.screenActions.firstElementChild;
           if (screen === 'training') firstAction = refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild;
           if (screen === 'expeditions') firstAction = refs.expeditionCatalog;
-          firstAction.focus({ preventScroll: true });
+          if (screen === 'tower-draft') firstAction = refs.towerChoices.firstElementChild || firstAction;
+          firstAction?.focus({ preventScroll: true });
         }
       }
     },

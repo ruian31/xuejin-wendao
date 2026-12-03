@@ -1,0 +1,638 @@
+{
+  "tower-desktop": {
+    "result": "PASS",
+    "errors": [],
+    "milestones": {
+      "tower-entry": {
+        "health": 100,
+        "screen": "play",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "515421780",
+          "floor": 1,
+          "cleared": 0,
+          "stage": "combat",
+          "elapsed": 0.13339999999999985,
+          "complete": false,
+          "defeated": false,
+          "build": {},
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "",
+          "reactions": 0,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "frost",
+            "hp": 56,
+            "phase": 1,
+            "poise": 0,
+            "stage": "idle",
+            "timer": 0,
+            "x": 4.6,
+            "z": 85.8
+          },
+          {
+            "kind": "ember",
+            "hp": 60,
+            "phase": 1,
+            "poise": 0,
+            "stage": "idle",
+            "timer": 0,
+            "x": -4.6,
+            "z": 85.8
+          }
+        ],
+        "drawCalls": 75,
+        "triangles": 15886
+      },
+      "tower-first-draft": {
+        "health": 100,
+        "screen": "tower-draft",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "515421780",
+          "floor": 1,
+          "cleared": 1,
+          "stage": "draft",
+          "elapsed": 2.6566599999999982,
+          "complete": false,
+          "defeated": false,
+          "build": {},
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "",
+          "reactions": 0,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "frost",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "mark": "fire",
+            "stage": "dead",
+            "timer": 0,
+            "x": 3.1852686504785197,
+            "z": 87.89374718663765
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "mark": "fire",
+            "stage": "dead",
+            "timer": 0.08669999999999983,
+            "x": -1.4908795053996062,
+            "z": 88.52283401279544
+          }
+        ],
+        "drawCalls": 151,
+        "triangles": 28240
+      },
+      "tower-build-active": {
+        "health": 100,
+        "screen": "play",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "515421780",
+          "floor": 2,
+          "cleared": 1,
+          "stage": "combat",
+          "elapsed": 6.124552000000014,
+          "complete": false,
+          "defeated": false,
+          "build": {
+            "swords": 1
+          },
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "swords",
+          "reactions": 0,
+          "techniques": 1,
+          "intent": 1,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "ember",
+            "hp": 26,
+            "phase": 1,
+            "poise": 0,
+            "stage": "recover",
+            "timer": 0.07860799999999937,
+            "x": 0.623076437853738,
+            "z": 85.84446104694369
+          },
+          {
+            "kind": "frost",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.08659999999999943,
+            "x": 1.774245474412234,
+            "z": 85.53236046628558
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": -0.013300000000000228,
+            "x": 4.359735464801444,
+            "z": 87.11766613197517
+          }
+        ],
+        "drawCalls": 185,
+        "triangles": 30148
+      },
+      "tower-settlement": {
+        "health": 100,
+        "screen": "expedition-end",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "515421780",
+          "floor": 2,
+          "cleared": 2,
+          "stage": "closed",
+          "elapsed": 6.440560000000017,
+          "complete": true,
+          "defeated": false,
+          "build": {
+            "swords": 1
+          },
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "swords",
+          "reactions": 0,
+          "techniques": 1,
+          "intent": 1,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": -0.008700000000001457,
+            "x": 0.7944359817180587,
+            "z": 85.88723575973147
+          },
+          {
+            "kind": "frost",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.08659999999999943,
+            "x": 1.774245474412234,
+            "z": 85.53236046628558
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": -0.013300000000000228,
+            "x": 4.359735464801444,
+            "z": 87.11766613197517
+          }
+        ],
+        "drawCalls": 158,
+        "triangles": 24552
+      }
+    }
+  },
+  "tower-portrait": {
+    "result": "PASS",
+    "errors": [],
+    "milestones": {
+      "tower-entry": {
+        "health": 100,
+        "screen": "play",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "443690442",
+          "floor": 1,
+          "cleared": 0,
+          "stage": "combat",
+          "elapsed": 0.13329999999999995,
+          "complete": false,
+          "defeated": false,
+          "build": {},
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "",
+          "reactions": 0,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "frost",
+            "hp": 56,
+            "phase": 1,
+            "poise": 0,
+            "stage": "idle",
+            "timer": 0,
+            "x": -5.7,
+            "z": 81.2
+          },
+          {
+            "kind": "ember",
+            "hp": 60,
+            "phase": 1,
+            "poise": 0,
+            "stage": "idle",
+            "timer": 0,
+            "x": 0,
+            "z": 79.6
+          }
+        ],
+        "drawCalls": 57,
+        "triangles": 15508
+      },
+      "tower-first-draft": {
+        "health": 100,
+        "screen": "tower-draft",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "443690442",
+          "floor": 1,
+          "cleared": 1,
+          "stage": "draft",
+          "elapsed": 3.7272679999999987,
+          "complete": false,
+          "defeated": false,
+          "build": {},
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "",
+          "reactions": 0,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "frost",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "mark": "fire",
+            "stage": "dead",
+            "timer": 0,
+            "x": -4.435325656583931,
+            "z": 85.44531919734457
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "mark": "fire",
+            "stage": "dead",
+            "timer": 0.44,
+            "x": -0.2897658156647733,
+            "z": 85.30586439578015
+          }
+        ],
+        "drawCalls": 111,
+        "triangles": 23570
+      },
+      "tower-build-active": {
+        "health": 87,
+        "screen": "play",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "443690442",
+          "floor": 2,
+          "cleared": 1,
+          "stage": "combat",
+          "elapsed": 7.1773280000000295,
+          "complete": false,
+          "defeated": false,
+          "build": {
+            "swords": 1
+          },
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "swords",
+          "reactions": 0,
+          "techniques": 1,
+          "intent": 1,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.02000000000000003,
+            "x": 0.2408952041530429,
+            "z": 89.33909298669907
+          },
+          {
+            "kind": "frost",
+            "hp": 2,
+            "phase": 1,
+            "poise": 0,
+            "stage": "walk",
+            "timer": 0,
+            "x": 0.5516317743714326,
+            "z": 87.09261071132399
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.7367000000000007,
+            "x": -1.1907661402368948,
+            "z": 88.76336588498737
+          }
+        ],
+        "drawCalls": 126,
+        "triangles": 25356
+      },
+      "tower-settlement": {
+        "health": 87,
+        "screen": "expedition-end",
+        "relic": true,
+        "expedition": {
+          "id": "tower",
+          "seed": "443690442",
+          "floor": 2,
+          "cleared": 2,
+          "stage": "closed",
+          "elapsed": 7.335678000000032,
+          "complete": true,
+          "defeated": false,
+          "build": {
+            "swords": 1
+          },
+          "boon": null,
+          "starWarning": false
+        },
+        "combat": {
+          "last": "swords",
+          "reactions": 0,
+          "techniques": 1,
+          "intent": 1,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.02000000000000003,
+            "x": 0.2408952041530429,
+            "z": 89.33909298669907
+          },
+          {
+            "kind": "frost",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0,
+            "x": 0.5516317743714326,
+            "z": 87.09261071132399
+          },
+          {
+            "kind": "ember",
+            "hp": 0,
+            "phase": 1,
+            "poise": 0,
+            "stage": "dead",
+            "timer": 0.7367000000000007,
+            "x": -1.1907661402368948,
+            "z": 88.76336588498737
+          }
+        ],
+        "drawCalls": 124,
+        "triangles": 25398
+      }
+    }
+  },
+  "tidewarden-techniques": {
+    "result": "PASS",
+    "errors": [],
+    "milestones": {
+      "reaction-steam": {
+        "health": 77,
+        "screen": "play",
+        "relic": true,
+        "expedition": null,
+        "combat": {
+          "last": "steam",
+          "reactions": 1,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 203,
+            "phase": 1,
+            "poise": 100,
+            "stage": "recover",
+            "timer": 0.7559160000000007,
+            "x": -0.2119897359136621,
+            "z": -98.68094326171948
+          }
+        ],
+        "drawCalls": 199,
+        "triangles": 147666
+      },
+      "reaction-shatter": {
+        "health": 54,
+        "screen": "play",
+        "relic": true,
+        "expedition": null,
+        "combat": {
+          "last": "shatter",
+          "reactions": 2,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 107,
+            "phase": 2,
+            "poise": 44,
+            "stage": "recover",
+            "timer": 0.62,
+            "x": -0.26785059999248495,
+            "z": -98.42509627112132
+          }
+        ],
+        "drawCalls": 200,
+        "triangles": 147852
+      },
+      "reaction-judgment": {
+        "health": 77,
+        "screen": "play",
+        "relic": true,
+        "expedition": null,
+        "combat": {
+          "last": "judgment",
+          "reactions": 1,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 0,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 211,
+            "phase": 1,
+            "poise": 100,
+            "stage": "recover",
+            "timer": 0.7933000000000003,
+            "x": -0.17406735804100137,
+            "z": -98.54607817274771
+          }
+        ],
+        "drawCalls": 208,
+        "triangles": 150850
+      },
+      "precise-parry": {
+        "health": 77,
+        "screen": "play",
+        "relic": true,
+        "expedition": null,
+        "combat": {
+          "last": "shatter",
+          "reactions": 1,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 1,
+          "executions": 0,
+          "bellWindow": 0,
+          "executionReady": true
+        },
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 154,
+            "phase": 2,
+            "poise": 0,
+            "stage": "recover",
+            "timer": 0.58,
+            "x": -0.17104062015749663,
+            "z": -98.64480498967002
+          }
+        ],
+        "drawCalls": 187,
+        "triangles": 145846
+      },
+      "execution": {
+        "health": 77,
+        "screen": "play",
+        "relic": true,
+        "expedition": null,
+        "combat": {
+          "last": "shatter",
+          "reactions": 1,
+          "techniques": 0,
+          "intent": 0,
+          "preciseBells": 1,
+          "executions": 1,
+          "bellWindow": 0,
+          "executionReady": false
+        },
+        "enemies": [
+          {
+            "kind": "tideboss",
+            "hp": 37,
+            "phase": 2,
+            "poise": 100,
+            "stage": "recover",
+            "timer": 0.58,
+            "x": -0.17104062015749663,
+            "z": -98.64480498967002
+          }
+        ],
+        "drawCalls": 186,
+        "triangles": 145844
+      }
+    }
+  }
+}

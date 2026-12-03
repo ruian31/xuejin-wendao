@@ -17,6 +17,10 @@ const signs = {
     title: '星 隕 天 階', shade: '#292740', clay: '#565371', grain: '#a190b8',
     rock: 0x5d546e, edge: 0x47415c, metal: 0xbf9a68, light: 0xbca3ff, core: 0xffe0a8,
   },
+  tower: {
+    title: '問 劍 雪 塔', shade: '#232335', clay: '#52586c', grain: '#9ea3b3',
+    rock: 0x575a72, edge: 0x464760, metal: 0xbb8b61, light: 0xaab7ff, core: 0xffe0a8,
+  },
 };
 
 function randomFrom(seed) {
@@ -471,6 +475,38 @@ function mirrorRoom(root, kit, palette) {
   return frames;
 }
 
+function towerRoom(root, kit, palette) {
+  const props = trialRoom(root, kit, palette);
+  const rafters = new THREE.MeshStandardMaterial({color: 0x555470, roughness: .8, metalness: .22});
+  const strokes = new THREE.MeshBasicMaterial({color: palette.light, transparent: true, depthWrite: false, opacity: .55});
+  const beam = new THREE.TorusGeometry(1.8, .027, 5, 72);
+  const ring = mesh(root, beam, strokes, 0, 4.7, -15.85);
+  const blades = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const y = 1.1 + i * 1.08, x = side * (3.55 - i * .30);
+      mesh(root, kit.box, rafters, x, y, -16.14).scale.set(.24, 2.15, .36);
+      const blade = mesh(root, kit.crystal, strokes, x * .56, y, -15.9);
+      blade.scale.set(.17, .68, .1);
+      blades.push([blade, y]);
+    }
+  }
+  props.push((time, run) => {
+    const champion = run?.floor % 5 === 0;
+    const cadence = champion ? 2.3 : 1.15;
+    const hue = champion ? 0xffa772 : palette.light;
+    strokes.color.setHex(hue);
+    strokes.opacity = .46 + .26 * Math.cos(time * cadence);
+    ring.rotation.z = time * .24;
+    for (const [i, [blade, y]] of blades.entries()) {
+      blade.position.y = y + Math.sin(time * cadence + i * 1.2) * .27;
+      blade.rotation.y = time * (.37 + .12 * (i % 2));
+      blade.rotation.z = (i < 4 ? -.26 : .26) + Math.sin(i + time * .9) * .14;
+    }
+  });
+  return props;
+}
+
 function starRoom(root, kit, palette) {
   const paver = new THREE.MeshStandardMaterial({ color: 0x8b7c8c, roughness: .93, flatShading: true });
   const metal = new THREE.MeshStandardMaterial({ color: palette.metal, roughness: .67, metalness: .24 });
@@ -521,7 +557,7 @@ export function createExpeditionWorld(scene) {
   let active;
   let age = 0;
   const rooms = new Map();
-  const builders = { trial: trialRoom, mirror: mirrorRoom, star: starRoom };
+  const builders = { trial: trialRoom, mirror: mirrorRoom, star: starRoom, tower: towerRoom };
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   function build(id) {

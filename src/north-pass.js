@@ -735,9 +735,44 @@ function createCourtyard(root,height,glowTexture) {
   root.add(ink);
   const pane=planeGlow(root,glowTexture,0,height(0,-54)+.044,-54,16.6,15.7,0x965ec5,.06);
   pane.renderOrder=1;
-  return (strength,time) => {
+  const flames=[];
+  const flameGeometry=new THREE.PlaneGeometry(1.9,3.1);
+  const flameMaterial=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+    uniforms:{t:{value:0},heat:{value:0}},
+    vertexShader:'varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:`
+      uniform float t,heat; varying vec2 p;
+      void main(){
+        float y=p.y, curve=sin(y*14.0-t*9.2)*.08*y+sin(y*23.0-t*12.0)*.043;
+        float edge=abs(p.x-.5-curve)/max(.04,.44*(1.0-y));
+        float shape=(1.0-smoothstep(.2,1.0,edge+y*.12))*(1.0-smoothstep(.25,1.0,y));
+        vec3 ink=mix(vec3(.98,.08,.018),vec3(1.,.69,.24),shape*shape);
+        gl_FragColor=vec4(ink,shape*heat*.83);
+        #include <colorspace_fragment>
+      }`,
+  });
+  for(let i=0;i<8;i++) {
+    const phase=i*TAU/8+.4,x=Math.sin(phase)*7.1,z=-54+Math.cos(phase)*7.1;
+    const flame=new THREE.Mesh(flameGeometry,flameMaterial);
+    flame.position.set(x,height(x,z)+1.46,z);
+    flame.rotation.y=(i%2===0?.48:-.18);
+    flame.visible=false;
+    root.add(flame);
+    flames.push(flame);
+  }
+  const cold=new THREE.Color(0xe5a3bc),hot=new THREE.Color(0xff6641);
+  return (strength,time,heat) => {
     ink.material.opacity=.22+Math.min(1,strength)*.55+Math.sin(time*1.27)*.055;
+    ink.material.color.copy(cold).lerp(hot,heat);
     pane.material.opacity=.055+.155*strength;
+    flameMaterial.uniforms.t.value=time;
+    flameMaterial.uniforms.heat.value=heat;
+    for(let i=0;i<flames.length;i++) {
+      const flame=flames[i];
+      flame.visible=heat>.015;
+      flame.scale.y=.8+Math.sin(time*7+i*2.3)*.15;
+    }
   };
 }
 
@@ -871,6 +906,7 @@ export function createNorthPass(root, groundHeight, obstacles, glowTexture) {
   const wound=makeMoonWound(north,groundHeight,glowTexture);
   const choices=createChoices(north,groundHeight,glowTexture);
   let charge=0;
+  let heat=0;
   return (dt,time,phase,state={}) => {
     river.value=time;
     for (const curtain of aurora) curtain.clock.value=time;
@@ -878,7 +914,8 @@ export function createNorthPass(root, groundHeight, obstacles, glowTexture) {
     for(let i=0;i<echoes.length;i++) echoes[i](time,state.echoes?.[i]);
     const target=phase==='warden'?1:phase==='resolve'?.52:phase==='win'?.25:phase==='rift' ? .59 : state.riftActive ? .41 : .035;
     charge=THREE.MathUtils.lerp(charge,target,1-Math.exp(-Math.max(dt,0)*2.17));
-    court(charge,time);
+    heat=THREE.MathUtils.lerp(heat,phase==='warden' && state.boss?.phase===2 ? 1 : 0,1-Math.exp(-Math.max(dt,0)*4.8));
+    court(charge,time,heat);
     wound(time,charge);
     choices(time,phase);
   };

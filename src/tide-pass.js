@@ -29,11 +29,12 @@ function createSeawater(root) {
   const samples = { value: 0 };
   const low = { value: 0 };
   const gust = { value: 0 };
+  const bloodTide = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { samples, low, gust },
+    uniforms: { samples, low, gust, bloodTide },
     vertexShader: `varying vec2 coast; void main(){coast=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader: `
-      uniform float samples,low,gust;
+      uniform float samples,low,gust,bloodTide;
       varying vec2 coast;
       float h(vec2 a){a=fract(a*vec2(.1031,.11369));a+=dot(a,a.yx+14.797);return fract((a.x+a.y)*a.y);}
       float n(vec2 x){vec2 p=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(h(p),h(p+vec2(1,0)),f.x),mix(h(p+vec2(0,1)),h(p+1.0),f.x),f.y);}
@@ -53,7 +54,9 @@ function createSeawater(root) {
         float seaHeight=mix(.31,-.32,low);
         float depth=seaHeight-floorHeight;
         float channel=split*(1.0-smoothstep(1.0,4.2,abs(p.x)));
+        float swell=smoothstep(87.0,97.0,nNear)*bloodTide;
         vec2 travel=vec2(p.x*.48 - samples*(.36+gust*.04),p.y*1.22 + sin(p.x*.19)*.82+cos(samples*.43)*.12);
+        travel.y+=samples*swell*1.9;
         float broad = n(travel*.48)*.59+n(travel*1.12+4.1)*.41;
         float sheet = n(vec2(p.x*.91-samples*.52,p.y*3.28+sin(travel.x*.64)*1.39))* .77+n(travel*4.3)*.23;
         float grains =n(vec2(p.x*7.75 + samples*1.12, p.y*16.2));
@@ -69,6 +72,8 @@ function createSeawater(root) {
         color += vec3(.167,.330,.314)*(flash*.59 + bank*(foam*.36+.13) + channel*pow(max(0.0,eddy),4.0)*sheet*.09);
         float offshore=smoothstep(11.0,32.0,abs(p.x));
         color=mix(color,vec3(.07,.14,.18),offshore*.59);
+        float wash = pow(max(0.0, sin(p.y*2.9+samples*5.7+broad*2.3)),6.0);
+        color=mix(color, vec3(.26,.063,.12) + vec3(.45,.15,.19)*wash, swell*.79);
         gl_FragColor=vec4(color,1.0);
       }
     `,
@@ -77,11 +82,49 @@ function createSeawater(root) {
   water.name = '潮生观外的活水与潮汐反光';
   water.position.y = .31;
   root.add(water);
-  return (time, easedLow, wind) => {
+  return (time, easedLow, wind, secondForm) => {
     samples.value = time;
     low.value = easedLow;
     gust.value = wind;
+    bloodTide.value = secondForm;
     water.position.y = lerp(.31, -.32, easedLow);
+  };
+}
+
+function createBloodMoon(root, kit) {
+  const texture = kit.textureFromCanvas(256, (ctx, size) => {
+    const c = size * .5;
+    const halo = ctx.createRadialGradient(c, c, c * .39, c, c, c);
+    halo.addColorStop(0, '#f58753');
+    halo.addColorStop(.45, '#d74b62ac');
+    halo.addColorStop(1, '#7f254400');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, size, size);
+    const radius = c * .51;
+    const disc = ctx.createRadialGradient(c * .89, c * .74, 2, c, c, radius);
+    disc.addColorStop(0, '#ffebba');
+    disc.addColorStop(.64, '#ff9d79');
+    disc.addColorStop(1, '#b73857');
+    ctx.beginPath();
+    ctx.arc(c, c, radius, 0, TAU);
+    ctx.fillStyle = disc;
+    ctx.fill();
+    ctx.clip();
+    for (let i = 0; i < 33; i++) {
+      ctx.fillStyle = i % 2 ? '#a43c5b2d' : '#ffe6aa38';
+      ctx.beginPath();
+      ctx.ellipse(c + Math.sin(i * 2.8) * radius, c + Math.cos(i * 4.9) * radius, 8 + i % 8, 2 + i % 5, .22, 0, TAU);
+      ctx.fill();
+    }
+  });
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthWrite:false,transparent:true,toneMapped:false,opacity:0}));
+  moon.position.set(-1.7, 6.9, -116.5);
+  moon.scale.set(11.6, 11.6, 1);
+  moon.visible = false;
+  root.add(moon);
+  return (amount) => {
+    moon.visible = amount > .018;
+    moon.material.opacity = amount * .89;
   };
 }
 
@@ -756,6 +799,7 @@ export function createTidePass(root,height,obstacles,glow,kit) {
   coast.name='第三章「潮生观」';
   root.add(coast);
   const seawater=createSeawater(coast);
+  const moon=createBloodMoon(coast,kit);
   addSeaCliffs(coast,height,obstacles,kit);
   const guideLamps=buildCauseways(coast,height,obstacles,kit);
   const lookout=buildLookout(coast,height,obstacles,glow,kit);
@@ -772,6 +816,7 @@ export function createTidePass(root,height,obstacles,glow,kit) {
   let door=0;
   let courtCharge=0;
   let mirrorCharge=0;
+  let bloodTide=0;
   let entered=false;
   function update(dt,time,phase,state={}) {
     const targetLow=state.tideLow?1:0;
@@ -785,7 +830,9 @@ export function createTidePass(root,height,obstacles,glow,kit) {
     door=lerp(door,fighting||resolved?1:0,k);
     courtCharge=lerp(courtCharge,phase==='tide-warden'?1:fighting?.52:resolved?.38:.08,k);
     mirrorCharge=lerp(mirrorCharge,resolved?1:0,k);
-    seawater(time,low,wind);
+    bloodTide=lerp(bloodTide,phase==='tide-warden' && state.boss?.phase===2 ? 1 : 0,k);
+    seawater(time,low,wind,bloodTide);
+    moon(bloodTide);
     lookout(time,state.tideLetter);
     sluice(time,low,state.route==='west');
     bell(time,wind,state.route==='east');

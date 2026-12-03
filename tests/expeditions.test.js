@@ -90,3 +90,16 @@ test('first and repeat rewards, route unlocks, best times and upgrades survive r
   assert.equal(profile.activities[0].completions, 2);
   assert.equal(profile.essence, 50);
 });
+
+test('tower records rank by floor before time and failed climbs keep a smaller reward', () => {
+  const keys = new Map();
+  const storage = { getItem: (key) => keys.get(key), setItem: (key, value) => keys.set(key, value) };
+  const cultivation = createCultivation(() => storage);
+  assert.equal(cultivation.towerReward(0, 20, false).earned, 0);
+  assert.equal(cultivation.towerReward(5, 55, true).earned, 55);
+  assert.equal(cultivation.towerReward(4, 20, true).recordSet, false);
+  assert.equal(cultivation.towerReward(6, 75, false).earned, 38);
+  const profile = createCultivation(() => storage).view(1, false, false);
+  const tower = profile.activities.find((activity) => activity.id === 'tower');
+  assert.deepEqual([tower.highestFloor, tower.best, tower.completions], [6, 75, 3]);
+});

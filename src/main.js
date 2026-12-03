@@ -5,11 +5,13 @@ import { createHud } from './hud.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './sound.js';
 import { createCampaign } from './campaign.js';
-import { combatRules, isPerfectEvade, isTraining } from './combat-rules.js';
+import { bellTiming, combatRules, isPerfectEvade, isPreciseBell, isTraining } from './combat-rules.js';
+import { createElementTechniques } from './element-techniques.js';
 import { constrainTideChannel, createTideStory, secondEndingLine, thirdEndingLine, tideChannelFar, tideChannelNear, tideGustAt, tideLandmarks, zoneAtCoast } from './tide-story.js';
 import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story.js';
 import { createCultivation, createExpedition, expeditions, mirrorCache } from './expeditions.js';
 import { createExpeditionWorld, expeditionOriginZ } from './expedition-world.js';
+import { createSnowTower } from './snow-tower.js';
 
 const game = document.querySelector('#game');
 const elementData = {
@@ -62,7 +64,12 @@ scene.background = new THREE.Color(0x182b46);
 const southFog = new THREE.Color(0x1d2f48);
 const northFog = new THREE.Color(0x24324b);
 const tideFog = new THREE.Color(0x173943);
-const expeditionFog = { trial: new THREE.Color(0x352b39), mirror: new THREE.Color(0x233951), star: new THREE.Color(0x25273e) };
+const moonlight = new THREE.Color(0xc3defe);
+const secondForms = {
+  warden: { fog: new THREE.Color(0x713a39), light: new THREE.Color(0xffa16f), call: '裴照 · 赤灯离焰', color: 'steam' },
+  tideboss: { fog: new THREE.Color(0x624059), light: new THREE.Color(0xfa8da2), call: '听潮使 · 血月回潮', color: 'judgment' },
+};
+const expeditionFog = { trial: new THREE.Color(0x352b39), mirror: new THREE.Color(0x233951), star: new THREE.Color(0x25273e), tower: new THREE.Color(0x222333) };
 scene.fog = new THREE.FogExp2(southFog, 0.017);
 scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
 const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
@@ -129,6 +136,10 @@ let trauma = 0;
 let queuedAttack = false;
 let relicPulse = 0;
 let relicEffect = false;
+let bellPressedAt = -Infinity;
+let impactBeat;
+let preciseBells = 0;
+let executions = 0;
 let freezeForCapture = false;
 let lastHint = -100;
 let noticeExpiry = 0;
@@ -152,14 +163,37 @@ let currentPrompt;
 let worldPhase;
 let windQuietUntil = 0;
 let windHitCooldown = 0;
+let bossMood = 0;
 const tide = createTideStory(state, {
   speak, converse, remember, signal: signalTide, spawn: addEnemy,
   startBoss: startTideBoss, finish: finishTide, restore: restorePlayer,
   quenchWind: () => { windQuietUntil = clock + 14; state.tideGust = 0; },
 });
 const hud = createHud(document.querySelector('#hud'), handleAction);
+const techniques = createElementTechniques({
+  enemies, player, level: towerPerk,
+  hit(enemy, amount, color) { damageEnemy(enemy, amount, color, false, 0, '', 1); },
+  push: pushEnemyAway,
+  fracture: hitPoise,
+  cue(text, point, primary = true) {
+    fx.label(point.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, primary ? 2.5 : 2.0), text, 0xffdda5, primary);
+    if (primary) notify(text, 1.75);
+  },
+  effects(kind, point, radius) {
+    fx.reaction?.(point, kind, radius);
+    sound.play(`reaction-${kind}`);
+  },
+});
 
-function clearCombat() {
+function towerPerk(id) {
+  return expedition?.run.build?.[id] ?? 0;
+}
+
+function towerBoon(id) {
+  return expedition?.run.boon === id;
+}
+
+function clearCombat(resetTechniques = true) {
   for (const enemy of enemies) {
     scene.remove(enemy.actor.object);
     enemy.actor.dispose();
@@ -173,6 +207,11 @@ function clearCombat() {
   attack = skill = spell = null;
   flash = dash = invulnerable = combo = comboTimer = trauma = hitstop = 0;
   relicPulse = 0;
+  bellPressedAt = -Infinity;
+  impactBeat = undefined;
+  delete game.dataset.impact;
+  techniques.clear(resetTechniques);
+  if (resetTechniques) preciseBells = executions = 0;
   dashAge = Infinity;
   perfectSpent = true;
   relicEffect = queuedAttack = queuedCounter = false;
@@ -279,6 +318,7 @@ function beginExpedition(id) {
     expeditionActive: true, expeditionResult: null, phase: 'expedition', counterReady: 0, guardReady: 0,
     skillCooldown: 0, dashCooldown: 0, relicCooldown: 0, dialogue: null, notice: '', tideWard: false, tideGust: 0,
   });
+  if (id === 'tower') state.relicUnlocked = true;
   dialogueQueue = [];
   restorePlayer();
   positionHero(0, expeditionOriginZ + 7);
@@ -287,7 +327,7 @@ function beginExpedition(id) {
   scene.background.copy(expeditionFog[id]);
   sound.setCoast(false);
   nextStarAt = clock + 3.5;
-  expedition = createExpedition(id, {
+  const hooks = {
     spawn(kind, x, z, delay, options) {
       const enemy = addEnemy(kind, x, expeditionOriginZ + z, delay, options);
       if (enemy.large) boss = enemy;
@@ -302,7 +342,13 @@ function beginExpedition(id) {
       sound.play('pass');
     },
     finish: finishExpedition,
-  });
+    offer() {
+      techniques.clear();
+      setScreen('tower-draft');
+      sound.play('pass');
+    },
+  };
+  expedition = id === 'tower' ? createSnowTower(crypto.getRandomValues(new Uint32Array(1))[0], hooks) : createExpedition(id, hooks);
   expedition.begin();
   setScreen('play');
   document.activeElement?.blur();
@@ -311,13 +357,18 @@ function beginExpedition(id) {
 function finishExpedition(success, reason) {
   const { entry, run } = expedition;
   let detail = reason;
-  if (success) {
+  if (run.id === 'tower') {
+    const earned = cultivation.towerReward(run.cleared, run.elapsed, success);
+    if (earned.earned) detail += ` 获得 ${earned.earned} 灵砂 · 用时 ${earned.seconds} 秒${earned.recordSet ? ' · 新纪录' : ''}。`;
+    if (!earned.saved) detail += ' 当前浏览器只保留本次会话的奖励。';
+  } else if (success) {
     const earned = cultivation.reward(run.id, run.elapsed, run.cache ? mirrorCache.bonus : 0);
     detail = `${earned.first ? '首通' : '重游'}获得 ${earned.earned} 灵砂 · 本次用时 ${earned.seconds} 秒${earned.recordSet ? ' · 最佳纪录' : ''}。`
       + (run.cache ? ` 已含行者遗匣的 ${mirrorCache.bonus} 灵砂。` : '')
       + (earned.saved ? '' : ' 当前浏览器只保留本次会话的奖励。');
   }
-  state.expeditionResult = { title: `${entry.name} · ${success ? '通关' : '试炼中断'}`, detail, success };
+  const result = run.id === 'tower' ? `${success ? '收剑' : '止步'} · 清至 ${run.cleared} 层` : success ? '通关' : '试炼中断';
+  state.expeditionResult = { title: `${entry.name} · ${result}`, detail, success };
   setScreen('expedition-end');
   sound.play(success ? 'victory' : 'defeat');
 }
@@ -688,6 +739,7 @@ function addEnemy(kind, x, z, delay, options) {
   const enemy = {
     actor, kind, shadow, large, ...stats, maxHealth: stats.hp, cooldown: 0.6, hit: 0, delay,
     stage: 'idle', t: 0, stun: 0, deadFor: 0, chain: 0, chilled: 0,
+    poise: large ? 100 : 0, maxPoise: large ? 100 : 0, poiseAt: 0, brokenUntil: 0, phase: 1, launched: 0, mark: null,
     destination: new THREE.Vector3(), direction: new THREE.Vector3(), pattern: 'mark',
     marker: fx.telegraph(stats.color), lifeBar: fx.healthBar(large),
     secondary: kind === 'warden' || kind === 'tideboss'
@@ -812,7 +864,7 @@ function startSkill() {
   queuedAttack = false;
   relicPulse = 0;
   state.spirit -= 23;
-  state.skillCooldown = 2.25;
+  state.skillCooldown = 2.25 * (1 - towerPerk('focus') * .08) * (towerBoon('breath') ? .75 : 1);
   faceTarget(7.3);
   skill = { t: 0, released: false, element: state.element, direction: heading.clone() };
   fx.charge(player, elementData[state.element].color);
@@ -842,23 +894,119 @@ function ringRelic() {
     notify('镇魂铃仍封在阵中。', 1.6);
     return;
   }
-  if (state.relicCooldown > 0 || dash > 0) return;
+  if (dash > 0) return;
+  if (canExecute(boss)) {
+    executeBoss(boss);
+    return;
+  }
+  if (state.relicCooldown > 0) return;
   attack = skill = null;
   queuedAttack = false;
   const rules = combatRules(state.training);
   state.relicCooldown = rules.bellCooldown;
   state.guardReady = rules.bellGuard;
+  bellPressedAt = clock;
   relicPulse = 0.57;
   relicEffect = false;
   sound.play('relic');
   fx.charge(player, 0xffd994);
 }
 
+function pushEnemyAway(enemy, source, amount) {
+  const position = enemy.actor.object.position;
+  aim.subVectors(position, source).setY(0).normalize();
+  moveActor(position, aim.x * amount, aim.z * amount, enemy.radius);
+  if (!enemy.large && amount >= 1) {
+    enemy.launched = .37;
+    enemy.stun = Math.max(enemy.stun, .35);
+  }
+}
+
+function hitPoise(enemy, amount) {
+  if (!enemy.maxPoise || enemy.hp <= 0 || enemy.poise <= 0) return;
+  enemy.poise = Math.max(0, enemy.poise - amount);
+  enemy.poiseAt = clock + 6;
+  if (enemy.poise > 0) return;
+  enemy.brokenUntil = clock + bellTiming.executionWindow;
+  enemy.stun = Math.max(enemy.stun, bellTiming.executionWindow);
+  enemy.stage = 'recover';
+  enemy.t = .58;
+  hideMarks(enemy);
+  notify(state.relicUnlocked ? '破势 · 近身再摇镇魂铃可处决' : '破势 · 趁敌失衡进攻', 2.65);
+}
+
+function canExecute(enemy) {
+  return enemy && enemy.hp > 0 && enemy.brokenUntil > clock
+    && player.distanceToSquared(enemy.actor.object.position) <= bellTiming.executionRange ** 2;
+}
+
+function presentImpact(kind, position, radius) {
+  fx.reaction?.(position, kind, radius);
+  sound.play(`reaction-${kind}`);
+  impactBeat = { kind, point: position.clone(), remaining: kind === 'execution' ? .50 : .24 };
+  game.dataset.impact = kind;
+}
+
+function executeBoss(enemy) {
+  attack = skill = spell = null;
+  relicPulse = 0;
+  bellPressedAt = -Infinity;
+  queuedAttack = false;
+  rotateActor(hero.object, heading.subVectors(enemy.actor.object.position, player).setY(0).normalize(), .94);
+  const point = enemy.actor.object.position;
+  enemy.brokenUntil = 0;
+  enemy.poise = enemy.maxPoise;
+  enemy.stun = .85;
+  state.relicCooldown = Math.min(state.relicCooldown, 2.1);
+  invulnerable = Math.max(invulnerable, .46);
+  executions++;
+  presentImpact('execution', point, 4.5);
+  damageEnemy(enemy, 74 + Math.round(enemy.maxHealth * .14), 0xffde9e, true, 0, '处决', 1);
+  hitstop = Math.max(hitstop, .15);
+}
+
+function tryPreciseBell(enemy, touches) {
+  if (!isPreciseBell(clock - bellPressedAt, touches)) return false;
+  bellPressedAt = -Infinity;
+  relicPulse = 0;
+  relicEffect = true;
+  state.relicCooldown = bellTiming.rearm;
+  state.guardReady = Math.max(state.guardReady, .62);
+  state.spirit = Math.min(state.maxSpirit, state.spirit + 16);
+  invulnerable = Math.max(invulnerable, .31);
+  enemy.stage = 'recover';
+  enemy.t = enemy.recover;
+  enemy.stun = enemy.large ? .74 : 1.12;
+  hideMarks(enemy);
+  preciseBells++;
+  presentImpact('parry', player, 4.2);
+  damageEnemy(enemy, enemy.large ? 29 : 38, 0xffe8a3, true, .12, '精准弹反', 1);
+  hitPoise(enemy, enemy.hp <= enemy.maxHealth * .38 ? 100 : 62);
+  if (enemy.poise > 0 || !enemy.large) notify('精准弹反 · 余音扫开敌势', 1.7);
+  hitstop = Math.max(hitstop, .105);
+  return true;
+}
+
+function crossBossThreshold(enemy) {
+  const form = secondForms[enemy.kind];
+  if (!form || enemy.phase !== 1 || enemy.hp <= 0 || enemy.hp > enemy.maxHealth / 2) return;
+  enemy.phase = 2;
+  enemy.stage = 'recover';
+  enemy.t = .62;
+  enemy.stun = Math.max(enemy.stun, .70);
+  enemy.cooldown = Math.max(enemy.cooldown, 1.0);
+  hideMarks(enemy);
+  fx.reaction?.(enemy.actor.object.position, form.color, 6.1);
+  sound.play('reaction-execution');
+  notify(expedition ? `${enemy.actor.object.name} · 二阶段` : form.call, 3.3);
+}
+
 function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克制', scale = cultivationStats.damageScale) {
   if (enemy.hp <= 0) return;
-  amount = Math.round(amount * scale);
+  const building = scale !== 1 || reaction === '反击' || reaction === '克制';
+  amount = Math.round(amount * scale * (building ? (1 + .07 * towerPerk('temper')) * (towerBoon('edge') ? 1.18 : 1) : 1));
   const position = enemy.actor.object.position;
-  if (enemy.kind === 'sentinel' && ['idle', 'walk'].includes(enemy.stage) && reaction !== '反击') {
+  if (enemy.kind === 'sentinel' && ['idle', 'walk'].includes(enemy.stage) && reaction && reaction !== '反击') {
     amount = Math.ceil(amount * .64);
   }
   enemy.hp = Math.max(0, enemy.hp - amount);
@@ -871,10 +1019,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
       enemy.marker.hide();
     }
   }
-  if (push) {
-    aim.subVectors(position, player).setY(0).normalize();
-    moveActor(position, aim.x * push, aim.z * push, enemy.radius);
-  }
+  if (push) pushEnemyAway(enemy, player, push);
   const point = position.clone().add(new THREE.Vector3(0, enemy.large ? 2.45 : 1, 0));
   if (fx.impact) fx.impact(point, color, weakness, heading);
   else fx.burst(point, color, weakness ? 17 : 8, weakness ? 2.3 : 1.55);
@@ -882,6 +1027,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   sound.play(weakness ? 'break' : 'hit', amount);
   trauma = Math.min(0.8, trauma + (weakness ? 0.28 : 0.17));
   hitstop = Math.max(hitstop, weakness ? 0.064 : 0.035);
+  crossBossThreshold(enemy);
   if (enemy.hp > 0) return;
 
   enemy.stage = 'dead';
@@ -939,6 +1085,7 @@ function damageHero(amount, source) {
     amount = Math.ceil(amount * .6);
     fx.charge(player, 0xd8bb7f);
   }
+  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1));
   state.health = Math.max(0, state.health - amount);
   invulnerable = 0.51;
   flash = 0.37;
@@ -1001,7 +1148,9 @@ function updateSkill(dt) {
     const weak = data.weak === enemy.kind || exposed;
     if (element === 'frost') enemy.chilled = 2.2;
     if (element === 'thunder') enemy.stun = Math.max(enemy.stun, enemy.large ? 0.2 : 0.6);
-    damageEnemy(enemy, exposed ? 65 : weak ? 59 : 34, data.color, weak, element === 'fire' ? 0.65 : 0.15);
+    techniques.contact(enemy, spell, clock, () => {
+      damageEnemy(enemy, exposed ? 65 : weak ? 59 : 34, data.color, weak, element === 'fire' ? 0.65 : 0.15);
+    });
   }
   if (age >= .35) spell = null;
 }
@@ -1015,18 +1164,20 @@ function updateActions(dt) {
       const damage = attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo];
       const distance = attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48;
       const color = attack.counter ? 0xffecad : elementData[state.element].color;
-      let landed = false;
+      let contacts = 0;
       fx.slash(player, attack.direction, combo, color);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.delay > 0) continue;
         const delta = aim.subVectors(enemy.actor.object.position, player).setY(0);
         const length = Math.max(0.001, delta.length());
         if (length < distance + enemy.radius && delta.divideScalar(length).dot(attack.direction) > (combo === 3 ? -0.06 : 0.17)) {
-          landed = true;
+          contacts += 1;
           damageEnemy(enemy, damage, color, attack.counter, combo === 3 ? 0.35 : 0.12, '反击');
+          if (combo === 3) hitPoise(enemy, attack.counter ? 13 : 6);
         }
       }
-      if (landed && attack.counter) state.dashCooldown = Math.max(0, state.dashCooldown - rules.dashRefund);
+      if (contacts && attack.counter) state.dashCooldown = Math.max(0, state.dashCooldown - rules.dashRefund);
+      techniques.blade(contacts);
     }
     if (attack.t >= attack.duration) {
       attack = null;
@@ -1041,8 +1192,9 @@ function updateActions(dt) {
 
   if (relicPulse > 0) {
     relicPulse = Math.max(0, relicPulse - dt);
-    if (!relicEffect && relicPulse <= 0.42) {
+    if (!relicEffect && clock - bellPressedAt >= bellTiming.pulseAt) {
       relicEffect = true;
+      bellPressedAt = -Infinity;
       fx.relic(player, 0xffd798);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.delay > 0 || enemy.actor.object.position.distanceTo(player) > 6.15) continue;
@@ -1052,6 +1204,7 @@ function updateActions(dt) {
         enemy.stun = enemy.large ? 0.55 : 1.15;
         hideMarks(enemy);
         damageEnemy(enemy, enemy.large && interrupted ? 44 : 25, 0xfed69a, interrupted, 0.22, '破势', 1);
+        if (interrupted) hitPoise(enemy, 10);
         if (interrupted) notify('镇魂铃打断了敌人的蓄势', 2.4);
       }
     }
@@ -1063,38 +1216,44 @@ function hideMarks(enemy) {
   enemy.secondary?.marker.hide();
 }
 
+function hasReturningStrike(enemy) {
+  return enemy.pattern === 'undertow' || enemy.pattern === 'undertow-ring';
+}
+
 function markEnemyStrike(enemy, position, delta) {
   enemy.stage = 'windup';
   enemy.chain += 1;
   enemy.direction.copy(delta);
   const tideBoss = enemy.kind === 'tideboss';
-  const ring = enemy.large && enemy.chain % 3 === (enemy.kind === 'warden' ? 2 : 0);
-  const split = enemy.kind === 'warden' && !ring;
-  enemy.pattern = ring ? 'ring' : tideBoss ? 'undertow' : split ? 'split' : 'mark';
+  const warden = enemy.kind === 'warden';
+  const ring = enemy.large && (warden ? (enemy.phase === 2 ? enemy.chain % 2 === 0 : enemy.chain % 3 === 2) : enemy.chain % 3 === 0);
+  const split = warden && !ring;
+  enemy.pattern = ring ? (tideBoss && enemy.phase === 2 ? 'undertow-ring' : 'ring') : tideBoss ? 'undertow' : split ? 'split' : 'mark';
   enemy.zoneRadius = ring ? (tideBoss ? 4.48 : enemy.kind === 'warden' ? 4.35 : 3.65)
     : split || tideBoss ? 1.94 : enemy.large || enemy.kind === 'sentinel' ? 2.20 : 1.46;
-  enemy.duration = ring ? 1.27 : enemy.windup;
+  enemy.duration = (ring ? 1.27 : enemy.windup) * (enemy.phase === 2 ? .87 : 1);
   enemy.destination.copy(ring ? position : player);
   enemy.t = enemy.duration;
-  enemy.cooldown = enemy.large ? 1.75 : 1.2;
+  enemy.cooldown = enemy.large ? (enemy.phase === 2 ? 1.49 : 1.75) : 1.2;
   enemy.marker.show(enemy.destination, enemy.zoneRadius, 0);
-  if (split || enemy.pattern === 'undertow') {
+  if (split || hasReturningStrike(enemy)) {
     const side = enemy.chain % 2 === 0 ? -1 : 1;
-    enemy.secondary.destination.copy(enemy.destination).addScaledVector(right, side * 2.8);
+    enemy.secondary.destination.copy(ring ? player : enemy.destination).addScaledVector(right, side * 2.8);
     enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, 0);
   }
   if (enemy.large) sound.play(enemy.kind === 'boss' ? 'warning' : 'warden-warning');
 }
 
 function strikeMark(enemy, point, radius, heavy) {
+  const touches = player.distanceTo(point) < radius + 0.21;
+  if (tryPreciseBell(enemy, touches)) return true;
   if (enemy.kind === 'tideboss' || enemy.kind === 'sentinel') {
-    const returning = enemy.pattern === 'undertow' && point === enemy.secondary.destination;
+    const returning = hasReturningStrike(enemy) && point === enemy.secondary.destination;
     fx.tideWave(point, radius, returning);
     sound.play(returning ? 'tide-return' : 'tide-hit');
   } else {
     fx.enemyStrike(point, radius, enemy.color, heavy);
   }
-  const touches = player.distanceTo(point) < radius + 0.21;
   if (!perfectSpent && isPerfectEvade(dashAge, dashOrigin, point, radius, touches)) {
     perfectSpent = true;
     state.counterReady = combatRules(state.training).counterWindow;
@@ -1102,9 +1261,11 @@ function strikeMark(enemy, point, radius, heavy) {
     fx.charge(player, 0xffe3a4);
     sound.play('perfect');
     notify('完美闪避 · 接剑击可反击', 1.7);
+    state.dashCooldown = Math.max(0, state.dashCooldown - techniques.evade(dashOrigin));
   } else if (touches) {
     damageHero(enemy.damage, enemy.actor.object.position);
   }
+  return false;
 }
 
 function updateEnemy(enemy, dt) {
@@ -1126,6 +1287,11 @@ function updateEnemy(enemy, dt) {
   enemy.hit = Math.max(0, enemy.hit - dt);
   enemy.chilled = Math.max(0, enemy.chilled - dt);
   enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+  if (enemy.maxPoise && clock >= enemy.poiseAt && !enemy.brokenUntil) enemy.poise = Math.min(enemy.maxPoise, enemy.poise + 9 * dt);
+  if (enemy.brokenUntil && clock >= enemy.brokenUntil) {
+    enemy.brokenUntil = 0;
+    enemy.poise = enemy.maxPoise;
+  }
   const delta = work.subVectors(player, position).setY(0);
   const dist = Math.max(0.0001, delta.length());
   delta.divideScalar(dist);
@@ -1140,17 +1306,18 @@ function updateEnemy(enemy, dt) {
     attackProgress = 0.45 * (1 - Math.max(0, enemy.t) / enemy.duration);
     const progress = clamp(1 - enemy.t / enemy.duration, 0, 1);
     enemy.marker.show(enemy.destination, enemy.zoneRadius, progress);
-    if (enemy.pattern === 'split' || enemy.pattern === 'undertow') {
-      enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, enemy.pattern === 'undertow' ? progress * .66 : progress);
+    const returning = hasReturningStrike(enemy);
+    if (enemy.pattern === 'split' || returning) {
+      enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, returning ? progress * .66 : progress);
     }
     if (enemy.t <= 0) {
       enemy.stage = 'strike';
-      enemy.t = enemy.pattern === 'undertow' ? .57 : enemy.large ? .24 : .18;
+      enemy.t = returning ? .57 : enemy.large ? .24 : .18;
       enemy.marker.hide();
-      if (enemy.pattern !== 'undertow') enemy.secondary?.marker.hide();
-      strikeMark(enemy, enemy.destination, enemy.zoneRadius, enemy.large);
-      if (enemy.pattern === 'split') strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
-      if (enemy.kind !== 'tideboss' && enemy.kind !== 'sentinel') sound.play(enemy.large ? 'slam' : 'claw');
+      if (!returning) enemy.secondary?.marker.hide();
+      const parried = strikeMark(enemy, enemy.destination, enemy.zoneRadius, enemy.large);
+      if (!parried && enemy.pattern === 'split') strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
+      if (!parried && enemy.kind !== 'tideboss' && enemy.kind !== 'sentinel') sound.play(enemy.large ? 'slam' : 'claw');
     }
   } else if (enemy.stage === 'strike') {
     enemy.t -= dt;
@@ -1159,14 +1326,14 @@ function updateEnemy(enemy, dt) {
       const lunge = enemy.kind === 'sentinel' ? 6.15 : 4.4;
       moveActor(position, enemy.direction.x * dt * lunge, enemy.direction.z * dt * lunge, enemy.radius);
     }
-    if (enemy.pattern === 'undertow' && enemy.t > 0) {
+    if (hasReturningStrike(enemy) && enemy.t > 0) {
       const progress = .66 + (1 - enemy.t / .57) * .34;
       enemy.secondary.marker.show(enemy.secondary.destination, enemy.secondary.radius, progress);
     }
     if (enemy.t <= 0) {
-      if (enemy.pattern === 'undertow') {
+      if (hasReturningStrike(enemy)) {
         enemy.secondary.marker.hide();
-        strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false);
+        if (strikeMark(enemy, enemy.secondary.destination, enemy.secondary.radius, false)) return;
       }
       enemy.stage = 'recover';
       enemy.t = enemy.recover;
@@ -1194,7 +1361,10 @@ function updateEnemy(enemy, dt) {
       moveActor(position, near.x, near.z, enemy.radius);
     }
   }
-  enemy.shadow.position.copy(position).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
+  const floor = groundHeight(position.x, position.z);
+  enemy.launched = Math.max(0, enemy.launched - dt);
+  position.y = floor + (enemy.launched > 0 ? Math.sin(Math.PI * enemy.launched / .37) * .76 : 0);
+  enemy.shadow.position.set(position.x, floor + .05, position.z);
   enemy.lifeBar.visible = !enemy.large && (enemy.hit > 0 || dist < 5.5);
   if (enemy.lifeBar.visible) fx.positionHealth(enemy.lifeBar, position, enemy.hp / enemy.maxHealth, enemy.kind === 'ember' ? 0xdb886e : 0x8bcee8);
   actor.update(dt, clock, {
@@ -1234,18 +1404,31 @@ function refreshHud() {
   else if (player.z < -28.5) state.zone = player.x > 3 ? '北线 · 雪驿' : '北线 · 旧驿道';
   else if (player.z < -21) state.zone = '界口 · 寒灯山门';
   else state.zone = player.z < -12.5 ? '北麓 · 镇妖阵' : player.x > 4 && player.z < -5 ? '东麓 · 听雪灯' : player.z < 1 ? '山腹 · 镇妖祭坛' : '南麓 · 寒灯山道';
-  state.boss = boss && boss.hp > 0 ? { name: boss.actor.object.name, health: boss.hp, maxHealth: boss.maxHealth } : null;
+  state.boss = boss && boss.hp > 0 ? {
+    name: boss.actor.object.name, health: boss.hp, maxHealth: boss.maxHealth, poise: boss.poise, maxPoise: boss.maxPoise, phase: boss.phase,
+  } : null;
   state.warning = '';
-  if (state.boss && boss.stage === 'strike' && boss.pattern === 'undertow') state.warning = '回潮将至 · 避开第二个光圈';
+  if (state.boss && boss.stage === 'strike' && hasReturningStrike(boss)) state.warning = '回潮将至 · 避开第二个光圈';
   if (state.boss && boss.stage === 'windup') {
     state.warning = boss.pattern === 'split' ? '双重落印 · 离开两个光圈'
-      : boss.pattern === 'undertow' ? '潮声两落 · 留意第二圈'
-        : boss.pattern === 'ring' ? '震地 · 拉开距离' : '蓄势 · 可摇铃打断';
+      : hasReturningStrike(boss) ? '潮声两落 · 留意第二圈'
+        : boss.pattern === 'ring' ? '震地 · 可闪避或在落地前弹反' : '蓄势 · 落招前一瞬摇铃';
   }
   const activeEnemies = enemiesAlive() > 0;
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
-  state.relicReady = state.relicUnlocked && state.relicCooldown <= 0;
+  state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));
+  state.bellWindow = Math.max(0, bellTiming.window - (clock - bellPressedAt));
+  state.relicReady = state.relicUnlocked && (state.relicCooldown <= 0 || state.executionReady);
+  if (expedition?.run.id === 'tower') {
+    const { floor, cleared, seed } = expedition.run;
+    const draft = expedition.draft();
+    state.tower = { floor, cleared, seed, build: draft.build };
+    if (state.screen === 'tower-draft') state.towerDraft = draft;
+  } else {
+    state.tower = null;
+    state.towerDraft = null;
+  }
   if (state.screen === 'expeditions') state.expeditions = cultivation.view(state.chapter, Boolean(expedition), inCombat);
   hud.update(state);
   lastHudAt = clock;
@@ -1259,7 +1442,7 @@ function step(dt) {
   state.guardReady = Math.max(0, state.guardReady - dt);
   dashAge += dt;
   state.relicCooldown = Math.max(0, state.relicCooldown - dt);
-  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * 9.6);
+  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * (9.6 + towerPerk('clarity') * 3));
   comboTimer = Math.max(0, comboTimer - dt);
   invulnerable = Math.max(0, invulnerable - dt);
   flash = Math.max(0, flash - dt);
@@ -1288,6 +1471,7 @@ function step(dt) {
     if (state.counterReady > 0) startAttack();
   }
   updateActions(dt);
+  techniques.update(dt);
   for (const enemy of enemies) {
     if (state.screen !== 'play') break;
     updateEnemy(enemy, dt);
@@ -1320,6 +1504,20 @@ function handleAction(action) {
     return;
   }
   sound.unlock();
+  if (state.screen === 'tower-draft' && typeof action === 'string') {
+    if (action === 'tower-retire') expedition.retire();
+    else if (action.startsWith('tower-pick:')) {
+      const id = action.slice('tower-pick:'.length);
+      if (!expedition.draft().choices.some((choice) => choice.id === id)) return;
+      clearCombat(false);
+      positionHero(0, expeditionOriginZ + 7);
+      if (expedition.choose(id)) {
+        setScreen('play');
+        document.activeElement?.blur();
+      }
+    }
+    return;
+  }
   if (state.screen === 'expeditions' && typeof action === 'string') {
     if (action === 'close' || action === 'expeditions' || action === 'pause') {
       setScreen(expeditionBookReturn);
@@ -1436,6 +1634,12 @@ const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 
 addEventListener('keydown', (event) => {
   if (event.altKey || event.metaKey || event.ctrlKey || (event.code === 'Tab' && state.screen !== 'play' && event.target.closest?.('button'))) return;
+  if (state.screen === 'tower-draft' && /^Digit[123]$/.test(event.code)) {
+    event.preventDefault();
+    const choice = expedition.draft().choices[Number(event.code.at(-1)) - 1];
+    if (choice && !event.repeat) handleAction(`tower-pick:${choice.id}`);
+    return;
+  }
   const action = keyActions[event.code];
   if (!action && !movementKeys.has(event.code)) return;
   if (event.code === 'Space' && event.target.closest?.('button')) return;
@@ -1489,6 +1693,7 @@ function updateCamera(dt) {
   const terminal = state.phase === 'win' || state.phase === 'complete';
   const lead = terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
   cameraTarget.copy(player).addScaledVector(forward, lead);
+  if (impactBeat?.kind === 'execution' && !reducedMotion.matches) cameraTarget.lerp(impactBeat.point, .36);
   const landmark = activeLandmark();
   if (landmark && state.phase === 'approach' && player.distanceTo(shrine) < 14) {
     cameraTarget.x = THREE.MathUtils.lerp(player.x, landmark.x, 0.18);
@@ -1507,7 +1712,15 @@ function updateCamera(dt) {
   moon.position.z = shadowZ + 16;
   if (expedition) scene.fog.color.copy(expeditionFog[expedition.run.id]);
   else scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
-  const desired = state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
+  const secondForm = boss && secondForms[boss.kind];
+  bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
+  moon.color.copy(moonlight);
+  if (secondForm && bossMood > .01) {
+    scene.fog.color.lerp(secondForm.fog, bossMood * .74);
+    moon.color.lerp(secondForm.light, bossMood * .58);
+  }
+  const desired = impactBeat?.kind === 'execution' && !reducedMotion.matches ? -1.8
+    : state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
   zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
   setProjection();
 }
@@ -1528,6 +1741,13 @@ function frame(now) {
   recentFrame = recentFrame ? recentFrame * 0.94 + raw * 0.06 : raw;
   frameCount += 1;
   if (!freezeForCapture) {
+    if (impactBeat) {
+      impactBeat.remaining -= dt;
+      if (impactBeat.remaining <= 0) {
+        impactBeat = undefined;
+        delete game.dataset.impact;
+      }
+    }
     const playing = state.screen === 'play';
     const animating = playing || ['death', 'win', 'chapter-end', 'expedition-end'].includes(state.screen);
     if (playing) {
@@ -1576,7 +1796,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       element: state.element, relic: state.relicUnlocked, lantern: state.lanternUsed,
       chapter: state.chapter, checkpoint: state.checkpoint, saveStatus: state.saveStatus, echoes: [...state.echoes],
       ending: state.ending, route: state.route, tideLow: state.tideLow, tideGust: state.tideGust, tideWard: state.tideWard, warning: state.warning, training: state.training, counterReady: state.counterReady, guardReady: state.guardReady, journal: state.journal.map((entry) => entry.title),
-      enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, stage: enemy.stage, timer: enemy.t, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
+      enemies: enemies.map((enemy) => ({ kind: enemy.kind, hp: enemy.hp, phase: enemy.phase, poise: Math.round(enemy.poise), mark: enemy.mark?.element, stage: enemy.stage, timer: enemy.t, x: enemy.actor.object.position.x, z: enemy.actor.object.position.z })),
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
       frameCount, frameMs: Math.round(recentFrame * 1000), dpr: renderer.getPixelRatio(), graphics: graphicsName, softwareGraphics,
@@ -1584,6 +1804,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       notice: state.notice, invulnerable,
       expedition: expedition ? { ...expedition.run, starWarning: fallingStar?.active ?? false } : null,
       cultivation: cultivation.stats(),
+      combat: { ...techniques.status(), preciseBells, executions, bellWindow: state.bellWindow, executionReady: state.executionReady },
     }),
     freeze: (frozen) => { freezeForCapture = frozen; },
   };

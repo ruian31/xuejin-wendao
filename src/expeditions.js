@@ -30,6 +30,7 @@ export const expeditions = {
   trial: { name: '荒灯试剑', summary: '连闯三轮妖阵，善用元素克制，末轮以闪避反击破潮卫。', first: 26, repeat: 12, chapter: 1, hint: '开局可入' },
   mirror: { name: '镜雪洞', summary: '沿洞壁寻找三面元素古镜，击退守镜妖物，再开北端藏镜匣。', first: 44, repeat: 20, chapter: 2, needs: 'trial', hint: '通关荒灯试剑或抵达第二章' },
   star: { name: '星陨天阶', summary: '在落星追击下点亮两座星灯，赶到阵心，挑战逐星将。', first: 66, repeat: 30, chapter: 3, needs: 'mirror', hint: '通关镜雪洞或抵达第三章' },
+  tower: { name: '问剑雪塔', summary: '每层三选一叠出自己的流派。每五层一位守塔者，可在层间携灵砂撤离。', chapter: 1, hint: '开局可入' },
 };
 
 const upgrades = {
@@ -52,7 +53,9 @@ function readProfile(getStorage) {
     records: Object.fromEntries(Object.keys(expeditions).map((id) => {
       const saved = data?.records?.[id];
       const completions = count(saved?.completions, 99999);
-      return [id, { completions, best: completions ? count(saved?.best, 86400) : 0 }];
+      const record = { completions, best: completions ? count(saved?.best, 86400) : 0 };
+      if (id === 'tower') record.highestFloor = count(saved?.highestFloor, 99999);
+      return [id, record];
     })),
   };
 }
@@ -83,7 +86,8 @@ export function createCultivation(getStorage = () => globalThis.localStorage) {
         chapters: chapters.map(([name, summary], i) => ({ name, summary, unlocked: chapter > i })),
         activities: Object.entries(expeditions).map(([id, entry]) => ({
           id, name: entry.name, summary: entry.summary, unlockText: entry.hint,
-          reward: `首通 ${entry.first} · 重游 ${entry.repeat} 灵砂`, unlocked: Boolean(unlocked(id, chapter)), ...profile.records[id],
+          reward: id === 'tower' ? '按清层数结算灵砂' : `首通 ${entry.first} · 重游 ${entry.repeat} 灵砂`,
+          unlocked: Boolean(unlocked(id, chapter)), ...profile.records[id],
         })),
         upgrades: Object.entries(upgrades).map(([id, item]) => ({
           id, ...item, level: profile.levels[id], max: costs.length, cost: costs[profile.levels[id]] ?? 0,
@@ -112,6 +116,20 @@ export function createCultivation(getStorage = () => globalThis.localStorage) {
       profile.essence = Math.min(99999, profile.essence + earned);
       save();
       return { earned, first, seconds, recordSet, saved: !failedToSave };
+    },
+    towerReward(cleared, elapsed, retired) {
+      const record = profile.records.tower;
+      const floors = count(cleared, 99999);
+      if (!floors) return { earned: 0, recordSet: false, seconds: 0, saved: !failedToSave };
+      const total = floors * 8 + Math.floor(floors / 5) * 15;
+      const earned = retired ? total : Math.ceil(total * .6);
+      const seconds = Math.max(1, Math.min(86400, Math.ceil(elapsed)));
+      const recordSet = floors > record.highestFloor || (floors === record.highestFloor && (!record.best || seconds < record.best));
+      if (recordSet) Object.assign(record, { highestFloor: floors, best: seconds });
+      record.completions = Math.min(99999, record.completions + 1);
+      profile.essence = Math.min(99999, profile.essence + earned);
+      save();
+      return { earned, recordSet, seconds, saved: !failedToSave };
     },
   };
 }
