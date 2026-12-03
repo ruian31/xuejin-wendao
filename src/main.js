@@ -196,6 +196,7 @@ const heavenlyMarks = new Map();
 const expeditionTarget = new THREE.Vector3();
 const lobbyCuePoint = new THREE.Vector3();
 let lobbyWalkTarget = null;
+let closureData = null;
 let clock = 0;
 let hitstop = 0;
 let trauma = 0;
@@ -883,9 +884,31 @@ function useConsumable(id) {
   refreshHud();
 }
 
+function openClosure(title, gains = []) {
+  if (customRegion?.id === 'sect' || expedition) return;
+  const [nextTitle] = computeSectLobbyGoal();
+  const realmReady = Boolean(realm.available && realm.nextName);
+  const realmLine = !realm.nextName
+    ? '已臻化神至境，剑意圆满。'
+    : realmReady
+      ? `修为已满 · 可引动「${realm.nextName}」天劫！`
+      : `距「${realm.nextName}」还差 ${Math.max(0, realm.requirement - realm.insight)} 点道行（${realm.insight}/${realm.requirement}）`;
+  closureData = {
+    title,
+    gains,
+    realmReady,
+    realmLine,
+    nextLine: `回照雪大厅建议：${nextTitle}`,
+  };
+  lastHudAt = -1;
+}
+
 function notifyQuestUpdates(updates) {
   for (const item of updates) {
-    if (item.ready) notify(`悬赏达成 · 「${item.title}」可回任务殿领灵石！`, 3.4);
+    if (item.ready) {
+      notify(`悬赏达成 · 「${item.title}」可回任务殿领灵石！`, 3.4);
+      openClosure(`悬赏达成 · ${item.title}`, ['可回西侧任务殿领灵石与贡献']);
+    }
   }
 }
 
@@ -915,6 +938,7 @@ function grantKillLoot(enemy) {
     grantMerit(14);
     notifyQuestUpdates(questBoard.record('sect_duel', 1));
     notify(`宗门大比获胜！获 ${stones} 灵石、35 宗门贡献与 14 道行`, 4.0);
+    if (customRegion?.id !== 'sect') openClosure('宗门切磋获胜', [`+${stones} 灵石`, '+35 宗门贡献', '+14 道行']);
     sound.play('victory');
     return;
   }
@@ -925,12 +949,14 @@ function grantKillLoot(enemy) {
     customRegion.syncMistState(mistSea.view());
     speak('沉舟渡人·沧溟', '……我听见名字了。原来岸边的灯，真的亮到了雾海里。去舵台启封许先生留给你的名册吧。', 9);
     notify('沉舟渡人归寂 · 去舵台启封沉舟名册', 4.0);
+    openClosure('沉舟渡人归寂', [`+${stones} 灵石`, '启封舵台沉舟名册后可归宗']);
     sound.play('victory');
     return;
   }
   if (customRegion?.id === 'mist-reef' && isBoss) {
     grantMerit(16);
     notify(`斩落寒林妖王！获 ${stones} 灵石与寒铁精髓`, 3.6);
+    openClosure('斩落寒林妖王', [`+${stones} 灵石`, '+16 道行', '寒铁精髓']);
     sound.play('victory');
   }
 }
@@ -1522,6 +1548,7 @@ function interactCustomRegion(nearby) {
       fx.relic(player, 0xffb974);
       sound.play('victory');
       notify('取得墨无归储物袋 · 176 灵石、回春丹 ×2、聚灵丹、引雷符', 4.7);
+      openClosure('缴获截道储物袋', ['+176 灵石', '回春丹 ×2', '聚灵丹 & 引雷符']);
       updateGoal();
     }
     return;
@@ -2739,6 +2766,8 @@ function refreshHud() {
   const activeEnemies = enemiesAlive() > 0;
   state.lobby = customRegion?.id === 'sect' && !expedition && !activeEnemies;
   if (!state.lobby) lobbyWalkTarget = null;
+  if (state.lobby || expedition) closureData = null;
+  state.closure = closureData;
   state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
@@ -3175,6 +3204,19 @@ function handleAction(action) {
     if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
   switch (action) {
+    case 'closure-close':
+      closureData = null;
+      refreshHud();
+      return;
+    case 'return-sect':
+    case 'closure-return':
+      if (expedition || enemiesAlive() > 0) {
+        notify('脱离战斗后方可御剑返回照雪大厅。', 2.2);
+        return;
+      }
+      closureData = null;
+      teleportToRegion('sect');
+      return;
     case 'companions':
       if (['play', 'pause', 'chapter-end', 'win', 'pavilion'].includes(state.screen)) {
         if (state.screen !== 'pavilion') worldPanelReturn = state.screen;

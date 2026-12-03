@@ -339,6 +339,7 @@ export function createHud(root, onAction) {
         <button type="button" class="expedition-entry" data-action="expeditions" data-ref="expeditionEntry" aria-haspopup="dialog" aria-expanded="false" title="山行录（B）">${icon('journal')}<span>山行录</span><kbd>B</kbd></button>
       </div>
       <div class="world-nav-row" aria-label="大世界与宗门入口">
+        <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回照雪剑宗大厅" hidden>回照雪大厅</button>
         <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
         <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
         <button type="button" class="world-nav-pill" data-action="pavilion" title="打开藏宝阁与储物袋（C）">藏宝阁<kbd>C</kbd></button>
@@ -381,6 +382,17 @@ export function createHud(root, onAction) {
       <div class="boss-warning" data-ref="warning" role="status" hidden></div>
     </div>
     <div class="hud-notice" data-ref="notice" role="status" hidden></div>
+    <aside class="closure-card" data-ref="closureCard" role="status" aria-live="polite" hidden>
+      <span class="closure-kicker">✦ 历练收口</span>
+      <strong data-ref="closureTitle"></strong>
+      <div class="closure-gains" data-ref="closureGains"></div>
+      <div class="closure-realm" data-ref="closureRealm"></div>
+      <div class="closure-next" data-ref="closureNext"></div>
+      <div class="closure-actions">
+        <button type="button" class="closure-btn-primary" data-action="closure-return">御剑回照雪大厅</button>
+        <button type="button" class="closure-btn-secondary" data-action="closure-close">继续探索</button>
+      </div>
+    </aside>
     <div class="lobby-cue" data-ref="lobbyCue" hidden>
       <i aria-hidden="true"></i>
       <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
@@ -856,6 +868,17 @@ export function createHud(root, onAction) {
       refs.lobbyLocation.hidden = !lobby;
       refs.lobbyTravel.hidden = !lobby;
       refs.lobbyStatus.hidden = !lobby;
+      refs.returnSectBtn.hidden = lobby || expeditionActive || !isPlaying;
+      refs.returnSectBtn.disabled = Boolean(state.enemiesLeft > 0);
+      const showClosure = Boolean(state.closure) && isPlaying && !lobby && !expeditionActive;
+      refs.closureCard.hidden = !showClosure;
+      if (showClosure) {
+        setText(refs.closureTitle, state.closure.title);
+        setText(refs.closureGains, (state.closure.gains || []).join(' · '));
+        setText(refs.closureRealm, state.closure.realmLine || '');
+        refs.closureRealm.classList.toggle('is-ready', Boolean(state.closure.realmReady));
+        setText(refs.closureNext, state.closure.nextLine || '');
+      }
       if (lobby) setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
