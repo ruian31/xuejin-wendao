@@ -28,6 +28,7 @@ import { createFlightVisual } from './flight-visuals.js';
 import { createCaveJourney } from './cave.js';
 import { createWildEncounter, wildEncounterSeed } from './wild-encounters.js';
 import { createWildEncounterVisuals } from './wild-encounter-visuals.js';
+import { worldSky } from './world-clock.js';
 import { createQuestBoard } from './sect-quests.js';
 
 const game = document.querySelector('#game');
@@ -91,8 +92,13 @@ const expeditionFog = {
   tower: new THREE.Color(0x222333), breakthrough: new THREE.Color(0x292940),
 };
 scene.fog = new THREE.FogExp2(southFog, 0.017);
-scene.add(new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85));
+const hemiLight = new THREE.HemisphereLight(0xb9d5f6, 0x41435c, 1.85);
+scene.add(hemiLight);
 const moon = new THREE.DirectionalLight(0xc3defe, 2.55);
+const skyTintColor = new THREE.Color();
+const bloodMoonColor = new THREE.Color(0xf78c9c);
+let skyState = worldSky();
+let lastBloodMoonWindow = skyState.marketNight ? skyState.window : -1;
 moon.position.set(-10, 19, 9);
 moon.target.position.set(0, 0, -7);
 moon.castShadow = true;
@@ -544,12 +550,15 @@ function updateFlight(dt, moving) {
 }
 
 function openAuction() {
+  skyState = worldSky();
   const window = Math.floor(Date.now() / (20 * 60 * 1000));
-  if (!auction || (auctionWindow !== window && auction.view().phase !== 'bidding')) {
-    auctionWindow = window;
+  const nightKey = `${window}:${skyState.marketNight ? 'blood' : 'normal'}`;
+  if (!auction || (auctionWindow !== nightKey && auction.view().phase !== 'bidding')) {
+    auctionWindow = nightKey;
     auction = createAuction({
-      seed: `yun-jin:${window}`,
+      seed: `yun-jin:${nightKey}`,
       listLots: economy.auctionAvailable(window),
+      marketNight: skyState.marketNight,
       balance: () => economy.stones,
       settle({ id, price, ambush }) {
         const won = economy.buyAuctionLot(id, price, ambush, window);
@@ -627,9 +636,17 @@ function maxUnlockedStoryChapter() {
 
 function spawnWildsPatrol() {
   if (customRegion?.id !== 'mist-reef') return;
-  addEnemy('frost', -6.8, -1.2, 0.25, { name: '寒林霜魈', wildsDrop: true });
-  addEnemy('ember', 6.4, -2.5, 0.45, { name: '林间烬魈', wildsDrop: true });
-  addEnemy('sentinel', -1.8, -8.5, 0.65, { name: '灵脉戍卫', wildsDrop: true });
+  const sky = worldSky();
+  const prefix = sky.marketNight ? '血月·' : '';
+  const scale = (kind, baseName) => ({
+    name: `${prefix}${baseName}`,
+    hp: Math.round(enemyStats[kind].hp * sky.patrolHealthScale),
+    damage: Math.round(enemyStats[kind].damage * sky.patrolDamageScale),
+    wildsDrop: true,
+  });
+  addEnemy('frost', -6.8, -1.2, 0.25, scale('frost', '寒林霜魈'));
+  addEnemy('ember', 6.4, -2.5, 0.45, scale('ember', '林间烬魈'));
+  addEnemy('sentinel', -1.8, -8.5, 0.65, scale('sentinel', '灵脉戍卫'));
 }
 
 function startSectDuel() {
@@ -807,8 +824,10 @@ function grantKillLoot(enemy) {
   if (enemy.roadAmbusher) return;
   const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
   const inAnomaly = anomaly.regionId === currentWorldRegionId();
+  const outdoorBloodMoon = !expedition && customRegion?.id !== 'cave' && skyState.marketNight;
   let stones = isBoss ? 52 : 14;
   if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
+  if (outdoorBloodMoon) stones = Math.round(stones * skyState.lootScale);
   const scattered = customRegion?.id === 'mist-reef' && !expedition && !isBoss;
   if (scattered) stoneDrops.put(enemy.actor.object.position, stones);
   else economy.addStones(stones);
@@ -2445,6 +2464,12 @@ function refreshHud() {
     state.tower = null;
     state.towerDraft = null;
   }
+  skyState = worldSky();
+  if (skyState.marketNight && lastBloodMoonWindow !== skyState.window) {
+    lastBloodMoonWindow = skyState.window;
+    if (state.screen === 'play') notify('子夜血月升起 · 野外妖物转强、灵石掉落翻倍，云津仙楼开启血月特场！', 4.5);
+  }
+  state.sky = skyState;
   state.realm = realm;
   state.realmName = realm.name;
   state.economy = economy.view();
@@ -3064,6 +3089,18 @@ function updateCamera(dt) {
   const secondForm = boss && secondForms[boss.kind];
   bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
   moon.color.copy(moonlight);
+  const outdoors = !expedition && customRegion?.id !== 'cave';
+  if (outdoors) {
+    skyTintColor.setHex(skyState.fogTint);
+    scene.fog.color.lerp(skyTintColor, skyState.marketNight ? .46 : .24);
+    scene.background.copy(scene.fog.color);
+    hemiLight.intensity = 1.85 * skyState.light;
+    moon.intensity = 2.55 * skyState.light;
+    if (skyState.moon > .01) moon.color.lerp(bloodMoonColor, skyState.moon * .54);
+  } else {
+    hemiLight.intensity = 1.85;
+    moon.intensity = 2.55;
+  }
   if (secondForm && bossMood > .01) {
     scene.fog.color.lerp(secondForm.fog, bossMood * .74);
     moon.color.lerp(secondForm.light, bossMood * .58);
@@ -3176,6 +3213,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       auction: state.screen === 'auction' ? auction.view() : null,
       ambush: economy.roadAmbush(),
       flight: { active: flightActive, lift: flightLift, allowed: flightAllowed() },
+      sky: { phase: skyState.phase, label: skyState.label, marketNight: skyState.marketNight, lootScale: skyState.lootScale },
       cave: state.caveView,
       wild: wildVisit ? { ...wildVisit.view(), nodes: wildVisit.nodes() } : null,
       companion: { ...economy.companionView(), casts: companionCasts, finds: companionFinds, drops: stoneDrops.count, hint: lastCompanionHint },

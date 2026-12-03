@@ -14,6 +14,15 @@
   font: 600 11px/1.2 var(--serif); font-variant-numeric: tabular-nums;
 }
 .world-currency-chip span { color: #b7d3e6; }
+.sky-clock-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+  border: 1px solid #96b8d86b; background: #101c2ee0; color: #cce4f7;
+  font: 600 11px/1.2 var(--serif); font-variant-numeric: tabular-nums;
+}
+.sky-clock-chip.is-blood-moon {
+  border-color: #f48ca3cc; background: linear-gradient(125deg, #4b1d2de8, #1c1020eb);
+  color: #ffd5df; box-shadow: 0 0 10px #cf496973;
+}
 
 .quick-consumables {
   display: flex; align-items: center; gap: 5px; margin-top: 2px;

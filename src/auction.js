@@ -35,16 +35,18 @@ function shuffle(source, random) {
   return values;
 }
 
-export function createAuction({ seed, listLots = Object.keys(auctionLots), balance, settle }) {
+export function createAuction({ seed, listLots = Object.keys(auctionLots), balance, settle, marketNight = false }) {
   const available = [...new Set(listLots.filter((id) => Object.hasOwn(auctionLots, id)))];
   let serial = 0;
 
   function catalog() {
     const random = seededRandom(`${seed}:${serial}:selection`);
-    const starter = available.includes('egg') && (available.length < 4 || random() < .85) ? 'egg'
-      : available.includes('pill') ? 'pill' : null;
-    const others = shuffle(available.filter((id) => id !== starter), random);
-    return (starter ? [starter, ...others] : others).slice(0, 3).map((id) => auctionLots[id]);
+    const preferred = marketNight
+      ? ['blade', 'manual', 'egg', 'pill'].find((id) => available.includes(id))
+      : available.includes('egg') && (available.length < 4 || random() < .85) ? 'egg'
+        : available.includes('pill') ? 'pill' : null;
+    const others = shuffle(available.filter((id) => id !== preferred), random);
+    return (preferred ? [preferred, ...others] : others).slice(0, 3).map((id) => auctionLots[id]);
   }
 
   let lots = catalog();
@@ -139,7 +141,7 @@ export function createAuction({ seed, listLots = Object.keys(auctionLots), balan
       return {
         phase, lot, lots: [...lots], index: index + 1, total: lots.length, participants,
         highBid, leader, nextPrice: price, remaining: bidding ? Math.max(0, closeAt - elapsed) : 0,
-        balance: availableFunds, canBid: bidding && !withdrawn && !playerLeading() && availableFunds >= price,
+        balance: availableFunds, marketNight, canBid: bidding && !withdrawn && !playerLeading() && availableFunds >= price,
         canPass: bidding && !withdrawn && !playerLeading(), withdrawn, line, history: [...history], result,
       };
     },

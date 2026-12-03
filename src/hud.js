@@ -341,6 +341,7 @@ export function createHud(root, onAction) {
         <button type="button" class="world-nav-pill" data-action="pavilion" title="打开藏宝阁与储物袋（C）">藏宝阁<kbd>C</kbd></button>
         <button type="button" class="world-nav-pill" data-action="companions" title="打开伴灵谱（P）">伴灵谱<kbd>P</kbd></button>
         <span class="world-currency-chip" data-ref="currencyChip">灵石 90 <span>· 外门弟子</span></span>
+        <span class="sky-clock-chip" data-ref="skyChip">晴昼</span>
       </div>
       <article class="objective-panel">
         <div class="objective-crest" aria-hidden="true">${icon('interact')}</div>
@@ -857,6 +858,12 @@ export function createHud(root, onAction) {
         refs.quickHeal.disabled = q.heal_pill <= 0 || !isPlaying;
         refs.quickSpirit.disabled = q.spirit_pill <= 0 || !isPlaying;
         refs.quickThunder.disabled = q.thunder_talisman <= 0 || !isPlaying;
+      }
+      if (state.sky) {
+        const mins = Math.floor(state.sky.remainingMs / 60000);
+        const secs = String(Math.floor((state.sky.remainingMs % 60000) / 1000)).padStart(2, '0');
+        setText(refs.skyChip, state.sky.marketNight ? `${state.sky.label} · 掉落×2 · ${mins}:${secs}` : `${state.sky.label} · ${mins}:${secs}`);
+        refs.skyChip.classList.toggle('is-blood-moon', Boolean(state.sky.marketNight));
       }
       refs.teleportVeil.hidden = !state.teleporting;
       refs.flightControl.hidden = !state.flightAllowed || !isPlaying;

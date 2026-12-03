@@ -29,7 +29,7 @@ export function renderAuction(container, view) {
         ? '<button type="button" data-action="auction-start">请掌柜开拍</button>' : '';
 
   container.innerHTML = `<section class="auction-room">
-    <div class="market-balance"><span>云津仙楼</span><strong>${balance} 灵石</strong></div>
+    <div class="market-balance"><span>${view.marketNight ? '云津仙楼 · 子夜血月特场' : '云津仙楼'}</span><strong>${balance} 灵石</strong></div>
     <ol class="auction-lots" aria-label="本场拍品">${schedule}</ol>
     <div class="auction-focus">
       <header>
