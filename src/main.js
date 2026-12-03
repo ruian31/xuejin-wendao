@@ -3238,6 +3238,7 @@ function refreshHud() {
   state.realm = realm;
   state.realmName = realm.name;
   state.economy = economy.view();
+  state.ownSectName = ownSect.isFounded() ? ownSect.name() : '';
   state.companion = economy.activeCompanion();
   state.foxOwned = economy.hasCompanion('fox');
   state.flightAllowed = flightAllowed();

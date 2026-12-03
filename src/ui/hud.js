@@ -900,11 +900,16 @@ export function createHud(root, onAction) {
       setAttribute(refs.expeditionEntry, 'aria-expanded', screen === 'expeditions');
       if (state.economy) {
         const econ = state.economy;
-        const chipHtml = `灵石 ${econ.stones} <span>· ${econ.faction?.short || '照雪'}·${econ.rank.name}</span>`;
+        const roleLabel = econ.faction?.id === 'rogue'
+          ? '自由散修'
+          : econ.faction?.id === 'custom'
+            ? `${state.ownSectName || '自建仙宗'}·宗主`
+            : `${econ.faction?.short || '照雪'}·${econ.rank.name}`;
+        const chipHtml = `灵石 ${econ.stones} <span>· ${roleLabel}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
         if (lobby) {
           const realmTag = state.realm?.available ? ` · 可渡${state.realm.nextName}劫` : '';
-          setText(refs.lobbyEconomy, `灵石 ${econ.stones} · ${econ.faction?.short || '照雪'}·${econ.rank.name}${realmTag}`);
+          setText(refs.lobbyEconomy, `灵石 ${econ.stones} · ${roleLabel}${realmTag}`);
           refs.lobbyStatus.classList.toggle('is-breakthrough', Boolean(state.realm?.available));
         }
         const q = econ.quickBar;
