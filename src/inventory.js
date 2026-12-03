@@ -36,6 +36,18 @@ export const itemCatalog = {
     id: 'foundation_pill', name: '筑基护劫丹', category: '丹药', floor: 2, price: 140, sellPrice: 65,
     summary: '破境或首领战前服用，获得 30 秒护劫灵盾（减伤 45%）。',
   },
+  perfect_foundation_pill: {
+    id: 'perfect_foundation_pill', name: '极品筑基护劫丹', category: '丹药', floor: 99, price: 0, sellPrice: 0,
+    summary: '仙楼拍品，服用后获得 42 秒护劫灵盾，减伤 60%。',
+  },
+  mutant_egg: {
+    id: 'mutant_egg', name: '变异灵宠蛋', category: '灵宠', floor: 99, price: 0, sellPrice: 0,
+    summary: '到伴灵谱选择以霜、火或雷唤醒一种尚未结契的灵宠。',
+  },
+  ancient_blade: {
+    id: 'ancient_blade', name: '古宝剑胚', category: '灵材', floor: 99, price: 0, sellPrice: 0,
+    summary: '重铸本命飞剑时自动消耗一枚，把灵石费用减去 60，寒铁精髓需求减去最多 3 枚。',
+  },
   frost_herb: {
     id: 'frost_herb', name: '寒霜灵草', category: '灵材', floor: 99, price: 0, sellPrice: 24,
     summary: '寒霜妖林采集所得，可炼制回春丹或在云津坊市售出换灵石。',
@@ -63,6 +75,10 @@ export const manualsCatalog = {
     id: 'myriad_swords', name: '《万剑朝宗残卷》', floor: 3, stones: 420, contribution: 140,
     summary: '习得后每打出三段剑击或反击，额外唤出飞剑追击周围妖物。',
   },
+  snowsea: {
+    id: 'snowsea', name: '《雪海覆潮残卷》', floor: 99, stones: 0, contribution: 0,
+    summary: '天阶剑诀残卷。研习后剑击伤害提高 10%，攻击范围提高 12%。',
+  },
 };
 
 export const alchemyRecipes = [
@@ -84,6 +100,32 @@ export const alchemyRecipes = [
 ];
 
 const safeInt = (value, max = maxNumber) => Number.isSafeInteger(value) ? Math.min(max, Math.max(0, value)) : 0;
+const auctionGoods = { manual: null, pill: 'perfect_foundation_pill', egg: 'mutant_egg', blade: 'ancient_blade' };
+const pets = ['fox', 'spirit', 'crane'];
+const petThresholds = [0, 18, 48, 90];
+const roadStages = ['marked', 'loot'];
+
+function companionProfile(data) {
+  const owned = {};
+  for (const id of pets) {
+    if (data?.owned && Object.hasOwn(data.owned, id)) owned[id] = safeInt(data.owned[id], petThresholds.at(-1));
+  }
+  return { owned, active: Object.hasOwn(owned, data?.active) ? data.active : null };
+}
+
+function auctionProfile(data) {
+  const ambush = data?.ambush;
+  return {
+    window: safeInt(data?.window, Number.MAX_SAFE_INTEGER),
+    wins: Array.isArray(data?.wins) ? [...new Set(data.wins.filter((id) => Object.hasOwn(auctionGoods, id)))] : [],
+    ambush: roadStages.includes(ambush?.stage) && Object.hasOwn(auctionGoods, ambush.lot) ? { stage: ambush.stage, lot: ambush.lot } : null,
+  };
+}
+
+function companionInfo(id, xp) {
+  const rank = petThresholds.findLastIndex((value) => xp >= value) + 1;
+  return { id, xp, rank, next: petThresholds[rank] ?? null };
+}
 
 function readProfile(getStorage) {
   const initial = {
@@ -96,6 +138,8 @@ function readProfile(getStorage) {
     manuals: [],
     lastStipendAt: 0,
     lastMeditateAt: 0,
+    auction: auctionProfile(),
+    companion: companionProfile(),
   };
   try {
     const raw = JSON.parse(getStorage().getItem(storageKey));
@@ -120,6 +164,8 @@ function readProfile(getStorage) {
       manuals,
       lastStipendAt: Number.isFinite(raw.lastStipendAt) ? Math.max(0, raw.lastStipendAt) : 0,
       lastMeditateAt: Number.isFinite(raw.lastMeditateAt) ? Math.max(0, raw.lastMeditateAt) : 0,
+      auction: auctionProfile(raw.auction),
+      companion: companionProfile(raw.companion),
     };
   } catch {
     return initial;
@@ -155,6 +201,35 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
     return profile.manuals.includes(id);
   }
 
+  function nextSwordInfo() {
+    const next = swordTiers[profile.swordTier + 1];
+    if (!next || !(profile.items.ancient_blade > 0)) return next ?? null;
+    return { ...next, stones: next.stones - 60, iron: Math.max(0, next.iron - 3), usesBlade: true };
+  }
+
+  function addQuantity(id, amount = 1) {
+    profile.items[id] = Math.min(999, (profile.items[id] ?? 0) + amount);
+  }
+
+  function consumeQuantity(id, quantity = 1) {
+    const left = (profile.items[id] ?? 0) - quantity;
+    if (left > 0) profile.items[id] = left;
+    else delete profile.items[id];
+  }
+
+  function canBuyAuction(id, window) {
+    if (!Object.hasOwn(auctionGoods, id) || (profile.auction.window === window && profile.auction.wins.includes(id))) return false;
+    if (id === 'manual') return !hasManual('snowsea');
+    if (id === 'egg' && (Object.keys(profile.companion.owned).length + (profile.items.mutant_egg ?? 0) >= pets.length)) return false;
+    return (profile.items[auctionGoods[id]] ?? 0) < 999;
+  }
+
+  function acquireCompanion(id) {
+    profile.companion.owned[id] = 0;
+    profile.companion.active = id;
+    save();
+  }
+
   return {
     reload() {
       profile = readProfile(getStorage);
@@ -162,10 +237,84 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
     get saved() {
       return !failedToSave;
     },
+    get stones() { return profile.stones; },
+    auctionAvailable(window) { return Object.keys(auctionGoods).filter((id) => canBuyAuction(id, window)); },
+    buyAuctionLot(id, price, ambush, window) {
+      if (!Number.isSafeInteger(price) || price <= 0 || profile.stones < price || !canBuyAuction(id, window)) return false;
+      if (!Number.isSafeInteger(window) || window < 0) return false;
+      if (profile.auction.window !== window) {
+        profile.auction.window = window;
+        profile.auction.wins = [];
+      }
+      profile.stones -= price;
+      profile.auction.wins.push(id);
+      if (id === 'manual') profile.manuals.push('snowsea');
+      else addQuantity(auctionGoods[id]);
+      if (ambush && !profile.auction.ambush) profile.auction.ambush = { stage: 'marked', lot: id };
+      save();
+      return true;
+    },
+    roadAmbush() { return profile.auction.ambush?.stage ?? null; },
+    defeatAmbusher() {
+      if (profile.auction.ambush?.stage !== 'marked') return false;
+      profile.auction.ambush.stage = 'loot';
+      save();
+      return true;
+    },
+    claimAmbushBag() {
+      if (profile.auction.ambush?.stage !== 'loot') return false;
+      profile.auction.ambush = null;
+      profile.stones = Math.min(maxNumber, profile.stones + 176);
+      addQuantity('heal_pill', 2);
+      addQuantity('spirit_pill');
+      addQuantity('thunder_talisman');
+      save();
+      return true;
+    },
+    hasCompanion(id) { return Object.hasOwn(profile.companion.owned, id); },
+    activeCompanion() {
+      const id = profile.companion.active;
+      return id ? companionInfo(id, profile.companion.owned[id]) : null;
+    },
+    companionView() {
+      return {
+        ...profile.companion, owned: Object.entries(profile.companion.owned).map(([id, xp]) => companionInfo(id, xp)),
+        eggs: profile.items.mutant_egg ?? 0, cores: profile.items.monster_core ?? 0,
+      };
+    },
+    hatchCompanion(id) {
+      if (!pets.includes(id) || Object.hasOwn(profile.companion.owned, id) || !(profile.items.mutant_egg > 0)) return false;
+      consumeQuantity('mutant_egg');
+      acquireCompanion(id);
+      return true;
+    },
+    rescueFox() {
+      if (Object.hasOwn(profile.companion.owned, 'fox') || !(profile.items.heal_pill > 0)) return false;
+      consumeQuantity('heal_pill');
+      acquireCompanion('fox');
+      return true;
+    },
+    equipCompanion(id) {
+      if (id !== null && !Object.hasOwn(profile.companion.owned, id)) return false;
+      profile.companion.active = id;
+      save();
+      return true;
+    },
+    companionBond(amount, id = profile.companion.active, offerCore = false) {
+      if (typeof id !== 'string' || !Object.hasOwn(profile.companion.owned, id) || !Number.isSafeInteger(amount) || amount < 1) return false;
+      const cap = petThresholds.at(-1);
+      const next = Math.min(cap, profile.companion.owned[id] + amount);
+      if (next === profile.companion.owned[id] || (offerCore && !(profile.items.monster_core > 0))) return false;
+      if (offerCore) consumeQuantity('monster_core');
+      profile.companion.owned[id] = next;
+      save();
+      return true;
+    },
     bonuses() {
       return {
         damageBonus: swordInfo().damageBonus,
-        rangeScale: hasManual('green_lotus') ? 1.15 : 1,
+        rangeScale: (hasManual('green_lotus') ? 1.15 : 1) * (hasManual('snowsea') ? 1.12 : 1),
+        swordDamageScale: hasManual('snowsea') ? 1.10 : 1,
         speedScale: hasManual('green_lotus') ? 1.07 : 1,
         skillCooldownScale: hasManual('cloud_thunder') ? 0.84 : 1,
         spiritRegenScale: hasManual('cloud_thunder') ? 1.2 : 1,
@@ -231,6 +380,7 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
     buyManual(id) {
       const manual = manualsCatalog[id];
       if (!manual) return { ok: false, error: '未知功法玉简。' };
+      if (id === 'snowsea') return { ok: false, error: '此功法只在云津仙楼拍卖。' };
       if (hasManual(id)) return { ok: false, error: '已研习该功法。' };
       if (manual.floor > rankInfo().pavilionFloor) return { ok: false, error: `需解锁藏宝阁第 ${manual.floor} 层。` };
       if (profile.stones < manual.stones) return { ok: false, error: `灵石不足（需 ${manual.stones} 灵石）。` };
@@ -260,7 +410,7 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       return { ok: true, recipe, outputItem: itemCatalog[recipe.output] };
     },
     forgeNextSword() {
-      const next = swordTiers[profile.swordTier + 1];
+      const next = nextSwordInfo();
       if (!next) return { ok: false, error: '本命飞剑已臻古宝圆满。' };
       if (profile.sectRank < next.minRank) {
         return { ok: false, error: `需先晋升至「${sectRanks[next.minRank].name}」方可铸炼。` };
@@ -268,8 +418,8 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       if (profile.stones < next.stones) return { ok: false, error: `灵石不足（需 ${next.stones} 灵石）。` };
       if ((profile.items.cold_iron ?? 0) < next.iron) return { ok: false, error: `寒铁精髓不足（需 ${next.iron}）。` };
       profile.stones -= next.stones;
-      profile.items.cold_iron -= next.iron;
-      if (profile.items.cold_iron <= 0) delete profile.items.cold_iron;
+      consumeQuantity('cold_iron', next.iron);
+      if (next.usesBlade) consumeQuantity('ancient_blade');
       profile.swordTier = next.tier;
       save();
       return { ok: true, sword: next };
@@ -309,7 +459,7 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       const rank = rankInfo();
       const nextRank = nextRankInfo();
       const sword = swordInfo();
-      const nextSword = swordTiers[profile.swordTier + 1] ?? null;
+      const nextSword = nextSwordInfo();
       return {
         stones: profile.stones,
         contribution: profile.contribution,

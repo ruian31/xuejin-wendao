@@ -90,3 +90,48 @@ test('quest board tracks progress, grants rewards, and refreshes repeatable boun
   assert.equal(board.view().find((q) => q.id === 'market_trade').status, 'done');
   assert.equal(board.accept('market_trade').ok, false);
 });
+
+test('auction debits once and the ambusher’s bag can be claimed only after victory', () => {
+  const store = memoryStorage();
+  let economy = createSectEconomy(() => store);
+  const window = 1_500_128;
+  assert.equal(economy.buyAuctionLot('egg', 91, true, window), false);
+  assert.equal(economy.buyAuctionLot('egg', 63, true, window), true);
+  economy = createSectEconomy(() => store);
+  assert.equal(economy.stones, 27);
+  assert.equal(economy.count('mutant_egg'), 1);
+  assert.equal(economy.buyAuctionLot('egg', 5, true, window), false);
+  assert.equal(economy.roadAmbush(), 'marked');
+  assert.equal(economy.claimAmbushBag(), false);
+  assert.equal(economy.defeatAmbusher(), true);
+  economy = createSectEconomy(() => store);
+  assert.equal(economy.claimAmbushBag(), true);
+  assert.equal(economy.claimAmbushBag(), false);
+  assert.equal(economy.stones, 203);
+  assert.equal(economy.count('heal_pill'), 4);
+});
+
+test('rare prizes and companion training survive reload and cannot be duplicated', () => {
+  const store = memoryStorage();
+  let economy = createSectEconomy(() => store);
+  economy.addStones(650);
+  assert.ok(economy.buyAuctionLot('manual', 134, false, 1));
+  assert.ok(economy.buyAuctionLot('blade', 148, false, 1));
+  assert.ok(economy.buyAuctionLot('egg', 75, false, 1));
+  assert.equal(economy.bonuses().swordDamageScale, 1.10);
+  assert.ok(economy.forgeNextSword().ok);
+  assert.equal(economy.count('ancient_blade'), 0);
+  assert.equal(economy.hatchCompanion('invalid'), false);
+  assert.ok(economy.hatchCompanion('crane'));
+  assert.equal(economy.hatchCompanion('spirit'), false);
+  assert.ok(economy.rescueFox());
+  assert.equal(economy.rescueFox(), false);
+  economy.addItem('monster_core');
+  assert.ok(economy.companionBond(12, 'crane', true));
+  assert.equal(economy.companionBond(12, 'crane', true), false);
+  assert.ok(economy.equipCompanion('crane'));
+  economy = createSectEconomy(() => store);
+  assert.equal(economy.count('heal_pill'), 1);
+  assert.deepEqual(economy.activeCompanion(), { id: 'crane', rank: 1, xp: 12, next: 18 });
+  assert.equal(economy.hasCompanion('fox'), true);
+});
