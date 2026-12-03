@@ -120,7 +120,15 @@ export function createRegion(scene) {
       if (z > 4.5) return '照雪剑宗 · 九州传送阵';
       return '照雪剑宗 · 问剑广场';
     },
-    getInteractables: () => interactables,
+    getInteractables(_enemies, options = {}) {
+      if (options.factionId && options.factionId !== 'snow_sword') {
+        return [
+          ...interactables,
+          { id: 'sect-rejoin', x: 0, z: -2, radius: 2.9, label: '向问剑碑重归照雪剑宗（剑伤+12%·弹反强破势）' },
+        ];
+      }
+      return interactables;
+    },
     update(_dt, time) {
       for (const fn of animations) fn(time);
     },

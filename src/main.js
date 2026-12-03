@@ -417,7 +417,10 @@ function syncCompanion() {
 }
 
 function customInteractions() {
-  const points = customRegion?.getInteractables(enemiesAlive(), { foxOwned: economy.hasCompanion('fox') }) ?? [];
+  const points = customRegion?.getInteractables(enemiesAlive(), {
+    foxOwned: economy.hasCompanion('fox'),
+    factionId: economy.view().faction.id,
+  }) ?? [];
   return [...points, ...(wildVisit?.nodes() ?? [])];
 }
 
@@ -786,19 +789,22 @@ function useConsumable(id) {
     sound.play('pass');
     notify('服下聚灵丹 · 灵力充盈', 1.8);
   } else if (id === 'thunder_talisman') {
+    const bonuses = economy.bonuses();
+    const bolts = 3 + bonuses.talismanExtraBolts;
+    const boltDamage = Math.round(62 * bonuses.talismanDamageScale);
     const targets = enemies.filter((e) => e.hp > 0 && e.delay <= 0)
       .sort((a, b) => a.actor.object.position.distanceToSquared(player) - b.actor.object.position.distanceToSquared(player));
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < bolts; i++) {
       const foe = targets[i % Math.max(1, targets.length)];
       const strikePos = foe ? foe.actor.object.position.clone() : player.clone().addScaledVector(heading, 3.2 + i * 1.4);
       fx.reaction?.(strikePos, 'judgment', 2.9);
       if (foe) {
-        damageEnemy(foe, 62, 0xd8c2ff, true, 0.25, '引雷符', 1);
+        damageEnemy(foe, boltDamage, 0xd8c2ff, true, 0.25, '引雷符', 1);
         hitPoise(foe, 24);
       }
     }
     sound.play('heavenly-strike');
-    notify('祭出九霄引雷符 · 天雷轰顶！', 2.1);
+    notify(bolts > 3 ? '九霄雷音符诀 · 四道天雷齐落！' : '祭出九霄引雷符 · 天雷轰顶！', 2.1);
   } else if (['ward_talisman', 'foundation_pill', 'perfect_foundation_pill'].includes(id)) {
     const perfect = id === 'perfect_foundation_pill';
     const isFoundation = id !== 'ward_talisman';
@@ -1247,6 +1253,14 @@ function updateGoal() {
       [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
     } else if (customRegion.id === 'cave') {
       [state.objective, state.objectiveDetail] = ['九曲洞府', '西侧灵田种药，东侧真火炉炼丹。向北可打坐、疏通灵脉并查看随身法宝。'];
+    } else if (customRegion.id === 'alchemy-sect') {
+      [state.objective, state.objectiveDetail] = remaining > 0
+        ? ['丹火台切磋', '击败丹霞护法炎璃，赢取灵石与宗门贡献。']
+        : ['丹霞赤焰谷 · 丹火宗门', '西拜赤阳长老可改投丹火流（炼丹多成1枚、玄火+18%），东借真火炼丹，北登丹火台切磋。'];
+    } else if (customRegion.id === 'thunder-sect') {
+      [state.objective, state.objectiveDetail] = remaining > 0
+        ? ['九霄雷台切磋', '击败九霄雷使青霄，赢取灵石与宗门贡献。']
+        : ['九霄雷音阁 · 雷符宗门', '西拜玄霆阁主可改投雷符流（引雷符+1雷+25%伤、惊雷+18%），东进天符秘库，北登雷台切磋。'];
     } else if (customRegion.id === 'black-road') {
       [state.objective, state.objectiveDetail] = remaining > 0 ? ['断雪古道 · 半路截杀', '对付墨无归和他的血符纸傀，留意两道落印。']
         : economy.roadAmbush() === 'loot' ? ['拾取墨无归的储物袋', '搜取北边雪道上的灵石和丹符，再前往寒霜妖林。']
@@ -1388,10 +1402,40 @@ function interactCustomRegion(nearby) {
     setScreen('quests');
     return;
   }
-  if (['sect-pavilion', 'market-merchant', 'market-alchemy', 'cave-forge'].includes(id)) {
+  if (['sect-rejoin', 'alchemy-join', 'thunder-join'].includes(id)) {
+    const targetFaction = id === 'alchemy-join' ? 'crimson_alchemy' : id === 'thunder-join' ? 'nine_thunder' : 'snow_sword';
+    const joined = economy.joinFaction(targetFaction);
+    if (!joined.ok) {
+      speak(economy.view().faction.name, joined.error, 5.5);
+      return;
+    }
+    applyCharacterStats();
+    fx.relic(player, targetFaction === 'crimson_alchemy' ? 0xffa66b : targetFaction === 'nine_thunder' ? 0xcfb8ff : 0x9de6ff);
+    sound.play('breakthrough');
+    speak(joined.faction.name, `已收下拜师贴（${joined.cost} 灵石）。即日起你为「${joined.faction.name}」门人：${joined.faction.summary}`, 8);
+    notify(`拜入${joined.faction.name} · ${joined.faction.style}`, 3.8);
+    refreshHud();
+    return;
+  }
+  if (id === 'alchemy-duel' || id === 'thunder-duel') {
+    if (enemiesAlive() > 0) return;
+    customDuelActive = true;
+    const isAlchemy = id === 'alchemy-duel';
+    const name = isAlchemy ? '丹霞护法·炎璃' : '九霄雷使·青霄';
+    state.relicUnlocked = true;
+    restorePlayer();
+    boss = addEnemy('warden', 0, -14.2, 0.7, { name, hp: 235, damage: 20, sectDuel: true });
+    speak(name, isAlchemy ? '试试我丹霞谷的赤焰真火！' : '接得住九霄惊雷，便算过关！', 6);
+    fx.relic(boss.actor.object.position, isAlchemy ? 0xff9b66 : 0xcfb8ff);
+    sound.play('pass');
+    syncMusicMode();
+    updateGoal();
+    return;
+  }
+  if (['sect-pavilion', 'market-merchant', 'market-alchemy', 'cave-forge', 'alchemy-furnace', 'thunder-pavilion'].includes(id)) {
     panelNotice = '';
     pavilionInMarket = id.startsWith('market-');
-    pavilionTab = id === 'market-alchemy' || id === 'cave-forge' ? 'forge' : 'shop';
+    pavilionTab = ['market-alchemy', 'cave-forge', 'alchemy-furnace'].includes(id) ? 'forge' : 'shop';
     worldPanelReturn = 'play';
     setScreen('pavilion');
     return;
@@ -1958,7 +2002,8 @@ function tryPreciseBell(enemy, touches) {
   relicEffect = true;
   state.relicCooldown = bellTiming.rearm;
   state.guardReady = Math.max(state.guardReady, .62);
-  state.spirit = Math.min(state.maxSpirit, state.spirit + 16);
+  const bonuses = economy.bonuses();
+  state.spirit = Math.min(state.maxSpirit, state.spirit + 16 + bonuses.parrySpiritBonus);
   invulnerable = Math.max(invulnerable, .31);
   enemy.stage = 'recover';
   enemy.t = enemy.recover;
@@ -1967,7 +2012,7 @@ function tryPreciseBell(enemy, touches) {
   preciseBells++;
   presentImpact('parry', player, 4.2);
   damageEnemy(enemy, enemy.large ? 29 : 38, 0xffe8a3, true, .12, '精准弹反', 1);
-  hitPoise(enemy, enemy.hp <= enemy.maxHealth * .38 ? 100 : 62);
+  hitPoise(enemy, (enemy.hp <= enemy.maxHealth * .38 ? 100 : 62) + bonuses.parryPoiseBonus);
   if (enemy.poise > 0 || !enemy.large) notify('精准弹反 · 余音扫开敌势', 1.7);
   hitstop = Math.max(hitstop, .105);
   return true;
@@ -2172,8 +2217,10 @@ function updateSkill(dt) {
     const weak = data.weak === enemy.kind || exposed;
     if (element === 'frost') enemy.chilled = 2.2;
     if (element === 'thunder') enemy.stun = Math.max(enemy.stun, enemy.large ? 0.2 : 0.6);
+    const bonuses = economy.bonuses();
+    const elemBoost = element === 'fire' ? 1 + bonuses.fireBonus : element === 'thunder' ? 1 + bonuses.thunderBonus : 1;
     techniques.contact(enemy, spell, clock, () => {
-      damageEnemy(enemy, exposed ? 65 : weak ? 59 : 34, data.color, weak, element === 'fire' ? 0.65 : 0.15);
+      damageEnemy(enemy, Math.round((exposed ? 65 : weak ? 59 : 34) * elemBoost), data.color, weak, element === 'fire' ? 0.65 : 0.15);
     });
   }
   if (age >= .35) spell = null;
@@ -2186,7 +2233,7 @@ function updateActions(dt) {
       attack.applied = true;
       const rules = combatRules(state.training);
       const bonuses = economy.bonuses();
-      const damage = (attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo]) * economy.bonuses().swordDamageScale;
+      const damage = (attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo]) * bonuses.swordDamageScale * bonuses.factionSwordScale;
       const distance = (attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48) * bonuses.rangeScale;
       const color = realmVisuals.tint(attack.counter ? 0xffecad : elementData[state.element].color, realm.rank);
       let contacts = 0;
@@ -2847,7 +2894,9 @@ function handleAction(action) {
     }
     if (action.startsWith('craft-recipe:')) {
       const res = economy.craftRecipe(action.slice('craft-recipe:'.length));
-      panelNotice = res.ok ? `丹成开炉！获得 ${res.outputItem.name} ×${res.recipe.quantity}。` : res.error;
+      panelNotice = res.ok
+        ? `丹成开炉！获得 ${res.outputItem.name} ×${res.produced ?? res.recipe.quantity}${res.extra ? '（丹霞丹火增产 +1）' : ''}。`
+        : res.error;
       if (res.ok) sound.play('pass');
       refreshHud();
       return;

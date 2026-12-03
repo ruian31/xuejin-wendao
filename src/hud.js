@@ -849,7 +849,7 @@ export function createHud(root, onAction) {
       setAttribute(refs.expeditionEntry, 'aria-expanded', screen === 'expeditions');
       if (state.economy) {
         const econ = state.economy;
-        const chipHtml = `灵石 ${econ.stones} <span>· ${econ.rank.name}</span>`;
+        const chipHtml = `灵石 ${econ.stones} <span>· ${econ.faction?.short || '照雪'}·${econ.rank.name}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
         const q = econ.quickBar;
         setText(refs.quickHealCount, q.heal_pill);

@@ -1,6 +1,24 @@
 const storageKey = 'xuejin-sect';
 const maxNumber = 999999;
 
+export const sectFactions = {
+  snow_sword: {
+    id: 'snow_sword', name: '照雪剑宗', short: '照雪', style: '剑修流',
+    summary: '剑击伤害 +12%，精准弹反额外回复 8 点灵力并多削 15 点韧性。',
+    bonus: { factionSwordScale: 1.12, parrySpiritBonus: 8, parryPoiseBonus: 15, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1 },
+  },
+  crimson_alchemy: {
+    id: 'crimson_alchemy', name: '丹霞赤焰谷', short: '丹霞', style: '丹火流',
+    summary: '开炉炼丹额外多成 1 枚丹药，玄火术法与火系攻击伤害 +18%。',
+    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 1, fireBonus: 0.18, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1 },
+  },
+  nine_thunder: {
+    id: 'nine_thunder', name: '九霄雷音阁', short: '雷音', style: '雷符流',
+    summary: '九霄引雷符追加第 4 道落雷且伤害 +25%，惊雷术法伤害 +18%。',
+    bonus: { factionSwordScale: 1, parrySpiritBonus: 0, parryPoiseBonus: 0, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0.18, talismanExtraBolts: 1, talismanDamageScale: 1.25 },
+  },
+};
+
 export const sectRanks = [
   { id: 0, name: '外门弟子', contribution: 0, stipend: 40, pavilionFloor: 1, title: '初入照雪剑宗外门，可自由出入藏宝阁一层与任务殿。' },
   { id: 1, name: '内门弟子', contribution: 60, stipend: 85, pavilionFloor: 2, title: '于演武台胜过内门师兄，开启藏宝阁二层丹方与高阶剑诀。' },
@@ -149,6 +167,7 @@ function readProfile(getStorage) {
     stones: 90,
     contribution: 0,
     sectRank: 0,
+    faction: 'snow_sword',
     swordTier: 0,
     items: { heal_pill: 2, spirit_pill: 1, thunder_talisman: 1 },
     manuals: [],
@@ -178,6 +197,7 @@ function readProfile(getStorage) {
       stones: safeInt(raw.stones, maxNumber),
       contribution: safeInt(raw.contribution, maxNumber),
       sectRank: safeInt(raw.sectRank, sectRanks.length - 1),
+      faction: Object.hasOwn(sectFactions, raw.faction) ? raw.faction : 'snow_sword',
       swordTier: safeInt(raw.swordTier, swordTiers.length - 1),
       items,
       manuals,
@@ -385,15 +405,36 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       return true;
     },
     bonuses() {
+      const f = (sectFactions[profile.faction] ?? sectFactions.snow_sword).bonus;
       return {
         damageBonus: swordInfo().damageBonus,
         rangeScale: (hasManual('green_lotus') ? 1.15 : 1) * (hasManual('snowsea') ? 1.12 : 1),
         swordDamageScale: hasManual('snowsea') ? 1.10 : 1,
+        factionSwordScale: f.factionSwordScale,
         speedScale: hasManual('green_lotus') ? 1.07 : 1,
         skillCooldownScale: hasManual('cloud_thunder') ? 0.84 : 1,
         spiritRegenScale: hasManual('cloud_thunder') ? 1.2 : 1,
         myriadSwords: hasManual('myriad_swords'),
+        parrySpiritBonus: f.parrySpiritBonus,
+        parryPoiseBonus: f.parryPoiseBonus,
+        alchemyExtra: f.alchemyExtra,
+        fireBonus: f.fireBonus,
+        thunderBonus: f.thunderBonus,
+        talismanExtraBolts: f.talismanExtraBolts,
+        talismanDamageScale: f.talismanDamageScale,
       };
+    },
+    joinFaction(factionId) {
+      const target = sectFactions[factionId];
+      if (!target) return { ok: false, error: '未知宗门。' };
+      const currentId = Object.hasOwn(sectFactions, profile.faction) ? profile.faction : 'snow_sword';
+      if (currentId === factionId) return { ok: false, error: `你已位列${target.name}门下。` };
+      const cost = 30;
+      if (profile.stones < cost) return { ok: false, error: `拜师贴礼金不足（需 ${cost} 灵石）。` };
+      profile.stones -= cost;
+      profile.faction = factionId;
+      save();
+      return { ok: true, faction: target, cost };
     },
     count(id) {
       return profile.items[id] ?? 0;
@@ -479,9 +520,11 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
         profile.items[matId] -= needed;
         if (profile.items[matId] <= 0) delete profile.items[matId];
       }
-      profile.items[recipe.output] = Math.min(999, (profile.items[recipe.output] ?? 0) + recipe.quantity);
+      const extra = itemCatalog[recipe.output]?.category === '丹药' ? this.bonuses().alchemyExtra : 0;
+      const produced = recipe.quantity + extra;
+      profile.items[recipe.output] = Math.min(999, (profile.items[recipe.output] ?? 0) + produced);
       save();
-      return { ok: true, recipe, outputItem: itemCatalog[recipe.output] };
+      return { ok: true, recipe, produced, extra, outputItem: itemCatalog[recipe.output] };
     },
     forgeNextSword() {
       const next = nextSwordInfo();
@@ -534,10 +577,13 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       const nextRank = nextRankInfo();
       const sword = swordInfo();
       const nextSword = nextSwordInfo();
+      const faction = sectFactions[profile.faction] ?? sectFactions.snow_sword;
       return {
         stones: profile.stones,
         contribution: profile.contribution,
         sectRank: profile.sectRank,
+        faction,
+        factions: Object.values(sectFactions),
         rank,
         nextRank,
         canPromote: Boolean(nextRank && profile.contribution >= nextRank.contribution),

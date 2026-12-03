@@ -68,6 +68,32 @@ test('sect economy supports buying, rank-gated pavilion floors, alchemy, forging
   const reloaded = createSectEconomy(() => store);
   assert.equal(reloaded.view().rank.name, '内门弟子');
   assert.equal(reloaded.view().sword.tier, 1);
+  assert.equal(reloaded.view().faction.id, 'snow_sword');
+});
+
+test('joining different sects persists faction choice and applies unique alchemy and combat bonuses', () => {
+  const store = memoryStorage();
+  const econ = createSectEconomy(() => store);
+  assert.equal(econ.view().faction.id, 'snow_sword');
+  assert.equal(econ.bonuses().parrySpiritBonus, 8);
+  assert.equal(econ.bonuses().alchemyExtra, 0);
+
+  // Switch to 丹霞赤焰谷: alchemy yields +1 extra pill
+  const joinedAlchemy = econ.joinFaction('crimson_alchemy');
+  assert.equal(joinedAlchemy.ok, true);
+  assert.equal(econ.view().faction.name, '丹霞赤焰谷');
+  econ.addItem('frost_herb', 2);
+  const beforePills = econ.count('heal_pill');
+  const brewed = econ.craftRecipe('brew_heal');
+  assert.equal(brewed.ok, true);
+  assert.equal(brewed.produced, 3);
+  assert.equal(econ.count('heal_pill'), beforePills + 3);
+
+  // Switch to 九霄雷音阁: talisman gains extra bolt & reload persists
+  const joinedThunder = econ.joinFaction('nine_thunder');
+  assert.equal(joinedThunder.ok, true);
+  assert.equal(econ.bonuses().talismanExtraBolts, 1);
+  assert.equal(createSectEconomy(() => store).view().faction.id, 'nine_thunder');
 });
 
 test('quest board tracks progress, grants rewards, and refreshes repeatable bounties', () => {
