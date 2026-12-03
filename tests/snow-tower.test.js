@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSnowTower } from '../src/snow-tower.js';
+import { createSnowTower } from '../src/systems/snow-tower.js';
 
 function harness(seed = '寒灯') {
   let actors = [];

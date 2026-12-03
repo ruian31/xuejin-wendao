@@ -1,11 +1,11 @@
-import explore from './assets/music/explore.ogg?url';
-import combat from './assets/music/combat.ogg?url';
-import boss from './assets/music/boss.ogg?url';
-import ascendant from './assets/music/ascendant.ogg?url';
-import exploreFallback from './assets/music/explore.mp3?url';
-import combatFallback from './assets/music/combat.mp3?url';
-import bossFallback from './assets/music/boss.mp3?url';
-import ascendantFallback from './assets/music/ascendant.mp3?url';
+import explore from '../assets/music/explore.ogg?url';
+import combat from '../assets/music/combat.ogg?url';
+import boss from '../assets/music/boss.ogg?url';
+import ascendant from '../assets/music/ascendant.ogg?url';
+import exploreFallback from '../assets/music/explore.mp3?url';
+import combatFallback from '../assets/music/combat.mp3?url';
+import bossFallback from '../assets/music/boss.mp3?url';
+import ascendantFallback from '../assets/music/ascendant.mp3?url';
 
 const tracks = {
   explore: [explore, exploreFallback],

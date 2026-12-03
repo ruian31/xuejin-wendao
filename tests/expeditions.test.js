@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCultivation, createExpedition, mirrorCache } from '../src/expeditions.js';
+import { createCultivation, createExpedition, mirrorCache } from '../src/systems/expeditions.js';
 
 function run(id) {
   const enemies = [];

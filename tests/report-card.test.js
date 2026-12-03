@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeReportRank, formatShareText } from '../src/report-card.js';
+import { computeReportRank, formatShareText } from '../src/story/report-card.js';
 
 test('report ranks reward high tower clears, no-hit runs, mortal mode, and chapter completion', () => {
   assert.equal(computeReportRank({ kind: 'tower', cleared: 0 }).seal, '丙');

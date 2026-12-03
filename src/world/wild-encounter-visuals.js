@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { disposeHierarchy, makeCanvasTexture } from './regions/region-kit.js';
+import { disposeHierarchy, makeCanvasTexture } from '../regions/region-kit.js';
 
 const tau = Math.PI * 2;
 

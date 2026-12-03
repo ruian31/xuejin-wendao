@@ -6,7 +6,7 @@ import {
   makeRuneRingTexture,
   makeStoneFloorTexture,
 } from './region-kit.js';
-import { mistBeacons } from '../mist-sea-story.js';
+import { mistBeacons } from '../story/mist-sea-story.js';
 
 export function createRegion(scene) {
   const root = new THREE.Group();

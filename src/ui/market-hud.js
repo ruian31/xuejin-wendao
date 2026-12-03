@@ -1,5 +1,5 @@
 import './market-hud.css';
-import { companionSpecies } from './companions.js';
+import { companionSpecies } from '../systems/companions.js';
 
 const escape = (text) => String(text ?? '').replace(/[&<>"']/g, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[letter]);
 

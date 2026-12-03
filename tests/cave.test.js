@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { caveCrops, cavePlots, createCaveJourney } from '../src/cave.js';
+import { caveCrops, cavePlots, createCaveJourney } from '../src/systems/cave.js';
 
 const minute = 60_000;
 

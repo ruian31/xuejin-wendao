@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import './combat-accent.css';
+import '../ui/combat-accent.css';
 
 const tau = Math.PI * 2;
 const clamp = THREE.MathUtils.clamp;

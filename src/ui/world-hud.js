@@ -1,6 +1,6 @@
 import './world-hud.css';
-import { alchemyRecipes, itemCatalog, manualsCatalog } from './inventory.js';
-import { isRegionUnlocked, worldRegions, worldRoutes } from './regions/registry.js';
+import { alchemyRecipes, itemCatalog, manualsCatalog } from '../systems/inventory.js';
+import { isRegionUnlocked, worldRegions, worldRoutes } from '../regions/registry.js';
 
 function escapeHtml(text) {
   return String(text ?? '')

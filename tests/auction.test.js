@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { auctionLots, createAuction } from '../src/auction.js';
+import { auctionLots, createAuction } from '../src/systems/auction.js';
 
 function house({ seed = '云津今日', listLots, coins = 90, fail = false } = {}) {
   const settled = [];

@@ -1,5 +1,5 @@
 import { clues } from './story.js';
-import { isTraining } from './combat-rules.js';
+import { isTraining } from '../combat/combat-rules.js';
 import { tideLandmarks } from './tide-story.js';
 
 const key = 'xuejin-journey';

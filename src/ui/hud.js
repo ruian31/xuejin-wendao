@@ -1,6 +1,6 @@
 import './style.css';
-import { echoSites, finalLamps, northArena, station, trailNote } from './story.js';
-import { tideLandmarks as tidePoints } from './tide-story.js';
+import { echoSites, finalLamps, northArena, station, trailNote } from '../story/story.js';
+import { tideLandmarks as tidePoints } from '../story/tide-story.js';
 import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
 import { renderAuction, renderCompanions } from './market-hud.js';
 import { renderCavePanel } from './cave-hud.js';

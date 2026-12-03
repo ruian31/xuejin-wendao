@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCampaign } from '../src/campaign.js';
-import { clues } from '../src/story.js';
+import { createCampaign } from '../src/story/campaign.js';
+import { clues } from '../src/story/story.js';
 
 function memory() {
   const cache = new Map();

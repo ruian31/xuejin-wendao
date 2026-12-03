@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDailyLedger, dailyDateKey, dailySeedForDate } from '../src/daily-tower.js';
-import { createSnowTower } from '../src/snow-tower.js';
+import { createDailyLedger, dailyDateKey, dailySeedForDate } from '../src/systems/daily-tower.js';
+import { createSnowTower } from '../src/systems/snow-tower.js';
 
 function memoryStorage() {
   const map = new Map();

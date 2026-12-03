@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bellTiming, combatRules, elementContact, isPerfectEvade, isPreciseBell, isTraining } from '../src/combat-rules.js';
+import { bellTiming, combatRules, elementContact, isPerfectEvade, isPreciseBell, isTraining } from '../src/combat/combat-rules.js';
 
 test('a perfect evade must be late and inside the attack or escape it from inside', () => {
   const target = { x: -1, z: 2 };

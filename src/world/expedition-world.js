@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { expeditionSites, mirrorCache } from './expeditions.js';
+import { expeditionSites, mirrorCache } from '../systems/expeditions.js';
 
 export const expeditionOriginZ = 88;
 

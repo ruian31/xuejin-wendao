@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeJadeSlip, encodeJadeSlip, importJadeSlip } from '../src/jade-slip.js';
-import { createCampaign } from '../src/campaign.js';
-import { createCultivation } from '../src/expeditions.js';
-import { createRealmJourney } from '../src/realms.js';
-import { createDailyLedger } from '../src/daily-tower.js';
-import { clues } from '../src/story.js';
+import { decodeJadeSlip, encodeJadeSlip, importJadeSlip } from '../src/story/jade-slip.js';
+import { createCampaign } from '../src/story/campaign.js';
+import { createCultivation } from '../src/systems/expeditions.js';
+import { createRealmJourney } from '../src/systems/realms.js';
+import { createDailyLedger } from '../src/systems/daily-tower.js';
+import { clues } from '../src/story/story.js';
 
 function memoryStorage() {
   const map = new Map();

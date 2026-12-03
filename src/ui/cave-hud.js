@@ -1,4 +1,4 @@
-import { caveCrops } from './cave.js';
+import { caveCrops } from '../systems/cave.js';
 
 const panelKeys = new WeakMap();
 

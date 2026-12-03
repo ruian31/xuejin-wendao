@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHeavenlyTrial, createRealmJourney } from '../src/realms.js';
+import { createHeavenlyTrial, createRealmJourney } from '../src/systems/realms.js';
 
 function storage(raw) {
   return {

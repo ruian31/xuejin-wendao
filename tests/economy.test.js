@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSectEconomy } from '../src/inventory.js';
-import { createQuestBoard } from '../src/sect-quests.js';
+import { createSectEconomy } from '../src/systems/inventory.js';
+import { createQuestBoard } from '../src/systems/sect-quests.js';
 
 function memoryStorage() {
   const map = new Map();

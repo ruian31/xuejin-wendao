@@ -72,11 +72,13 @@ npm run preview
 
 ## 项目结构
 
-- `src/main.js` 串起输入、战斗和章节。`src/campaign.js` 处理检查点，`src/combat-rules.js` 集中战斗规则，`src/story.js` 和 `src/tide-story.js` 提供关卡地点、线索和任务。
-- `src/world.js`、`src/north-pass.js`、`src/tide-pass.js` 和角色模块生成雪山、冰河、沿海观院和人物。
-- `src/effects.js` 与 `src/combat-visuals.js` 生成剑痕、火涡、冰晶、雷枝、铃阵和攻击预警。
-- `src/sound.js` 使用 Web Audio 合成风声、剑击、铃声等声音。
-- `src/hud.js` 与 `src/style.css` 提供地图、线索簿、按键操作和触控界面。
-- `src/expeditions.js` 处理试炼、古镜、星灯和修行记录，`src/expedition-world.js` 按需生成三个秘境场景。
+- `src/main.js`：游戏主入口，串联渲染循环、输入、战斗、大世界传送与各玩法模块。
+- `src/audio/`：Web Audio 音效合成（`sound.js`）与动态配乐（`music.js`）；静态音轨位于 `src/assets/music/`。
+- `src/combat/`：战斗规则（`combat-rules.js`）、元素法诀（`element-techniques.js`）、角色与首领模型（`actors.js`、`tide-actors.js`）及剑痕/御剑/境界特效（`effects.js`、`combat-visuals.js`、`flight-visuals.js`、`realm-visuals.js`）。
+- `src/story/`：主线章节剧情、存档检查点与传音玉简（`campaign.js`、`story.js`、`tide-story.js`、`mist-sea-story.js`、`jade-slip.js`、`report-card.js`）。
+- `src/systems/`：修仙核心系统与数值状态（境界渡劫 `realms.js`、宗门与藏宝阁 `inventory.js`、悬赏 `sect-quests.js`、拍卖截道 `auction.js`、伴灵 `companions.js`、九曲洞府 `cave.js`、昼夜血月 `world-clock.js`、野外奇遇 `wild-encounters.js`、问剑雪塔与秘境 `snow-tower.js` / `daily-tower.js` / `expeditions.js`）。
+- `src/world/`：主线雪山/冰河/潮生观 3D 场景与秘境、灵石掉落、奇遇场景物体（`world.js`、`north-pass.js`、`tide-pass.js`、`expedition-world.js`、`stone-drops.js`、`wild-encounter-visuals.js`）。
+- `src/regions/`：山海大舆图注册表、按需懒加载器与各独立 3D 区域（宗门、丹霞赤焰谷、九霄雷音阁、云津坊市、九曲洞府、寒霜妖林、断雪古道、沉舟雾海）。
+- `src/ui/`：游戏内 HUD 面板、坊市/洞府/舆图弹层与全部样式表（`hud.js`、`world-hud.js`、`market-hud.js`、`cave-hud.js` 及 `*.css`）。
 
 场景的起点是用户给的雪地法阵截图。火龙卷、冰霜新星和施法法阵参考用户先前指定的写实 Pixelfx 3D 示例中的运动和分层，并在本项目用程序化几何、纹理、着色器和声音独立生成。

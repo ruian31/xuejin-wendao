@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { constrainMistSeaGap, createMistSeaState, isOverMistSeaGap, mistBeacons } from '../src/mist-sea-story.js';
+import { constrainMistSeaGap, createMistSeaState, isOverMistSeaGap, mistBeacons } from '../src/story/mist-sea-story.js';
 
 function memoryStorage() {
   const map = new Map();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWildEncounter, wildEncounterSeed } from '../src/wild-encounters.js';
+import { createWildEncounter, wildEncounterSeed } from '../src/systems/wild-encounters.js';
 
 const has = (visit, id) => visit.nodes().some((node) => node.id === `encounter:${id}`);
 

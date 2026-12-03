@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { worldCycleMs, worldSky } from '../src/world-clock.js';
+import { worldCycleMs, worldSky } from '../src/systems/world-clock.js';
 
 const minute = 60_000;
 

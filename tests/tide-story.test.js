@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
-import { constrainTideChannel, createTideStory, thirdEndingLine, tideGustAt, tideLandmarks } from '../src/tide-story.js';
+import { constrainTideChannel, createTideStory, thirdEndingLine, tideGustAt, tideLandmarks } from '../src/story/tide-story.js';
 
 test('a high tide blocks the west channel while the east lane stays open', () => {
   const left = new Vector3(-7, 0, -80);
