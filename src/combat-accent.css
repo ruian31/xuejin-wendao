@@ -9,6 +9,8 @@
 
 #game[data-impact="parry"] canvas { animation: parry-ink .23s ease-out both; }
 #game[data-impact="execution"] canvas { animation: execution-ink .38s ease-out both; }
+#game[data-impact="hurt"] canvas { animation: hurt-ink .22s ease-out both; }
+#game[data-impact="breakthrough"] canvas { animation: breakthrough-aura .62s ease-out both; }
 
 #game[data-impact="parry"]::after {
   background: radial-gradient(ellipse at 50% 49%, transparent 25%, #28242142 57%, #0d0b13 105%);
@@ -22,6 +24,16 @@
   animation: ink-vignette .37s ease-out both;
 }
 
+#game[data-impact="hurt"]::after {
+  background: radial-gradient(ellipse at 50% 50%, transparent 38%, #6e1a268c 80%, #24070ce6 105%);
+  animation: ink-vignette .24s ease-out both;
+}
+
+#game[data-impact="breakthrough"]::after {
+  background: radial-gradient(ellipse at 50% 50%, #fff2c852 0%, #9eead438 42%, transparent 82%);
+  animation: ink-vignette .64s ease-out both;
+}
+
 @keyframes parry-ink {
   0% { filter: saturate(.18) contrast(1.14); }
   100% { filter: none; }
@@ -30,6 +42,16 @@
 @keyframes execution-ink {
   0% { filter: saturate(.10) contrast(1.19) sepia(.12); }
   25% { filter: saturate(.18) contrast(1.14) sepia(.11); }
+  100% { filter: none; }
+}
+
+@keyframes hurt-ink {
+  0% { filter: saturate(.55) contrast(1.16) brightness(.92); }
+  100% { filter: none; }
+}
+
+@keyframes breakthrough-aura {
+  0% { filter: brightness(1.22) contrast(1.08) saturate(1.2); }
   100% { filter: none; }
 }
 

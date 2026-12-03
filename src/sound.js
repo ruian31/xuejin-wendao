@@ -173,8 +173,9 @@ export function createAudio() {
         sweep(1350, 140, kind === 'slam' ? 0.48 : 0.22, 0.27, 'lowpass');
         break;
       case 'hurt':
-        tone(173, 0.22, 0.16, { to: 80, type: 'triangle' });
-        sweep(1000, 340, 0.17, 0.18);
+        tone(173, 0.24, 0.19, { to: 68, type: 'triangle', attack: 0.006 });
+        tone(96, 0.28, 0.15, { to: 42, type: 'sine', attack: 0.008 });
+        sweep(1180, 290, 0.2, 0.21, 'lowpass');
         break;
       case 'dash':
         sweep(536, 2400, 0.22, 0.21);
@@ -290,6 +291,20 @@ export function createAudio() {
         break;
       case 'tide-mirror':
         [349, 523, 698].forEach((note, index) => chime(note, .095 - index * .016, index * .19));
+        break;
+      case 'heavenly-warn':
+        tone(64, 0.72, 0.12, { to: 112, type: 'triangle', attack: 0.08 });
+        chime(330, 0.048, 0.08);
+        break;
+      case 'heavenly-strike':
+        tone(124, 0.34, 0.26, { to: 34, type: 'triangle', attack: 0.004 });
+        sweep(4900, 360, 0.28, 0.29, 'bandpass');
+        sweep(280, 68, 0.48, 0.22, 'lowpass', 0.03);
+        break;
+      case 'breakthrough':
+        [293.7, 329.6, 440, 587.3, 659.3, 880].forEach((note, i) => chime(note, 0.12 - i * 0.012, i * 0.11));
+        tone(146.8, 1.1, 0.14, { to: 293.7, type: 'triangle', attack: 0.04 });
+        sweep(420, 2600, 0.72, 0.14, 'bandpass', 0.12);
         break;
       case 'victory':
         [293.7, 440, 587.3, 880].forEach((note, i) => chime(note, 0.13 - i * 0.016, i * 0.17));

@@ -518,24 +518,28 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     });
   }
 
-  function slash(position, direction, combo, hex) {
+  function slash(position, direction, combo, hex, scale = 1) {
     const strike = clamp((combo || 1) - 1, 0, 2);
     const [silhouette, filament, tail] = slashShapes[strike];
     const group = new THREE.Group();
+    const brush = stroke(silhouette, 0x0b111e, 0, false);
     const ink = stroke(silhouette, hex, 0);
     const arc = stroke(silhouette, hex);
     const vein = stroke(filament, hex);
     const echo = stroke(tail, 0xbcecff);
+    brush.renderOrder = 1;
+    brush.scale.setScalar(1.07);
+    brush.position.y = -.03;
     ink.renderOrder = 2;
     arc.renderOrder = 3;
     vein.renderOrder = 3;
     echo.renderOrder = 4;
-    group.add(ink, arc, vein, echo);
+    group.add(brush, ink, arc, vein, echo);
     group.position.copy(position).addScaledVector(upward, .38);
     const facing = Math.atan2(direction.x, direction.z);
     group.rotation.y = facing;
-    const end = position.clone().addScaledVector(direction, 2.05).addScaledVector(upward, .61);
-    bladeFlare(end, hex, strike === 2 ? .76 : .48, .45, .18, .022, .66);
+    const end = position.clone().addScaledVector(direction, 2.05 * scale).addScaledVector(upward, .61);
+    bladeFlare(end, hex, (strike === 2 ? .76 : .48) * scale, .45 * scale, .18, .022, .66);
     const slashSide = new THREE.Vector3(direction.z, 0, -direction.x).multiplyScalar(strike === 1 ? -1 : 1);
     for (let index = 0; index < 3; index++) {
       const sprayAt = end.clone().addScaledVector(slashSide, (index - 1) * .66);
@@ -545,14 +549,15 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
       const head = .18 + grow(time / (strike === 2 ? .14 : .10)) * .9;
       const field = (1 - smooth(.09, 1, p)) ** 1.32;
       const grace = (1 - smooth(.06, .75, p)) ** 1.60;
+      styleStroke(brush, time, head - .03, field * .62);
       styleStroke(ink, time, head, field * .84);
       styleStroke(arc, time, head, field * 1.37);
       styleStroke(vein, time + .13, head - .056, grace * 1.12);
       styleStroke(echo, time + .42, head - .16, field * .67);
-      item.scale.setScalar(.88 + grow(p) * .23);
+      item.scale.setScalar((.88 + grow(p) * .23) * scale);
       item.rotation.y = facing + p * (strike === 1 ? -.15 : .20);
     });
-    if (strike === 2) floorContact(position, hex, 3.3, .61, 2, .57);
+    if (strike === 2) floorContact(position, hex, 3.3 * scale, .61, 2, .57);
   }
 
   function frost(position, direction, hex) {
@@ -828,6 +833,16 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
       item.scale.setScalar((strong ? .39 : .28) * (.7 + grow(p) * .62));
       styleStroke(item, time, .89 + p * .19, (1 - p) ** 1.6);
     });
+    if (strong) {
+      const inkFlash = stroke(slashShapes[0][1], 0x0b101d, 0, false);
+      inkFlash.position.copy(position);
+      inkFlash.rotation.set(-Math.PI * .42, angle + .5, -.42);
+      inkFlash.renderOrder = 5;
+      sceneAdd(inkFlash, .24, (item, p, time) => {
+        item.scale.setScalar(.44 * (.76 + grow(p) * .56));
+        styleStroke(item, time, .86 + p * .2, (1 - p) ** 1.45 * .82);
+      });
+    }
     bladeFlare(position, hex, strong ? .89 : .52, strong ? .72 : .39, strong ? .22 : .14, 0, strong ? .89 : .57);
     if (strong) burst(position, 0xffffd5, 8, 2.55, direction, { variant: 'spark' });
   }
@@ -1012,11 +1027,42 @@ export function createCombatVisuals({ sceneAdd, random, burst, camera, groundHei
     else if (kind === 'swords') convergingSwords(position, radius);
   }
 
+  const afterimageRobe = new THREE.ConeGeometry(.38, 1.38, 6);
+  const afterimageHead = new THREE.OctahedronGeometry(.21, 0);
+
   function dash(position, direction, hex) {
     for (let i = 0; i < 4; i++) {
       burst(position.clone().addScaledVector(direction, i * .72).addScaledVector(upward, .28), hex, 8, 1.48, direction, { variant: 'slash' });
     }
-    const trail = mist(position.clone().addScaledVector(direction, .8).addScaledVector(upward, .36), 0x8fd2ee, 0);
+    const facing = Math.atan2(direction.x, direction.z);
+    for (let index = 0; index < 3; index++) {
+      const ghost = new THREE.Group();
+      const tint = index === 0 ? 0x162236 : hex;
+      const mat = new THREE.MeshBasicMaterial({
+        color: tint, transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+        blending: index === 0 ? THREE.NormalBlending : THREE.AdditiveBlending,
+      });
+      const robe = new THREE.Mesh(afterimageRobe, mat);
+      robe.position.y = .72;
+      const head = new THREE.Mesh(afterimageHead, mat);
+      head.position.y = 1.46;
+      const blade = new THREE.Mesh(spiritSword, mat);
+      blade.position.set(.26, .95, -.08);
+      blade.rotation.set(.42, 0, -.36);
+      blade.scale.setScalar(.82);
+      ghost.add(robe, head, blade);
+      ghost.position.copy(atGround(position.clone().addScaledVector(direction, index * .85), .05));
+      ghost.rotation.y = facing;
+      ghost.renderOrder = 4;
+      const delay = index * .045;
+      sceneAdd(ghost, .38 + delay, (item, _, time) => {
+        const age = Math.max(0, time - delay) / .38;
+        const alpha = time < delay ? 0 : (1 - smooth(0, 1, age)) * (index === 0 ? .52 : .44 - index * .07);
+        mat.opacity = alpha;
+        item.scale.set(1 - age * .18, 1 + age * .08, 1 + age * .35);
+      });
+    }
+    const trail = mist(position.clone().addScaledVector(direction, .8).addScaledVector(upward, .36), hex, 0);
     sceneAdd(trail, .39, (mesh, p, time) => {
       applyMist(mesh, 1.4 + p * .59, .46 + p * .38, (1 - p) ** 1.45 * .67, time, camera);
     });
