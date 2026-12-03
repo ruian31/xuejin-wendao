@@ -1496,7 +1496,7 @@ function interactCustomRegion(nearby) {
     const name = isAlchemy ? '丹霞护法·炎璃' : '九霄雷使·青霄';
     state.relicUnlocked = true;
     restorePlayer();
-    boss = addEnemy('warden', 0, -14.2, 0.7, { name, hp: 235, damage: 20, sectDuel: true });
+    boss = addEnemy('warden', 0, -2.6, 0.7, { name, hp: 235, damage: 20, sectDuel: true });
     speak(name, isAlchemy ? '试试我丹霞谷的赤焰真火！' : '接得住九霄惊雷，便算过关！', 6);
     fx.relic(boss.actor.object.position, isAlchemy ? 0xff9b66 : 0xcfb8ff);
     sound.play('pass');
