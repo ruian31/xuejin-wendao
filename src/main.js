@@ -24,6 +24,10 @@ import { createSectEconomy, itemCatalog } from './inventory.js';
 import { createAuction } from './auction.js';
 import { companionSpecies, createCompanionVisual } from './companions.js';
 import { createStoneDrops } from './stone-drops.js';
+import { createFlightVisual } from './flight-visuals.js';
+import { createCaveJourney } from './cave.js';
+import { createWildEncounter, wildEncounterSeed } from './wild-encounters.js';
+import { createWildEncounterVisuals } from './wild-encounter-visuals.js';
 import { createQuestBoard } from './sect-quests.js';
 
 const game = document.querySelector('#game');
@@ -118,6 +122,8 @@ let customRegion = null;
 const regionLoader = createRegionLoader(scene, { resolveRegion: getRegion });
 const groundHeight = (x, z) => customRegion ? customRegion.groundHeight(x, z) : z > 60 ? 0 : world.groundHeight(x, z);
 const companionVisual = createCompanionVisual(scene, groundHeight);
+const flightVisual = createFlightVisual(scene);
+const wildVisual = createWildEncounterVisuals(scene, groundHeight);
 const fx = createEffects(scene, camera, game, { groundHeight });
 const sound = createAudio();
 const music = createMusic();
@@ -300,7 +306,12 @@ function clearCombat(resetTechniques = true) {
   boss = undefined;
   fx.clear();
   stoneDrops.clear();
+  wildVisit?.cancel();
+  wildVisual.clear();
   companionVisual.hide();
+  flightVisual.clear();
+  flightLift = 0;
+  flightActive = flightFatigue = flightTouch = false;
   sound.stopTransient();
   fallingStar = null;
   heavenlyMarks.clear();
@@ -319,6 +330,7 @@ function clearCombat(resetTechniques = true) {
 
 function positionHero(x, z) {
   player.set(x, groundHeight(x, z), z);
+  flightSafe.copy(player);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   const shadowScale = 0.66 * (1 - Math.min(.24, realm.rank * .055));
   heroShadow.scale.set(shadowScale, 1, shadowScale * 0.73);
@@ -359,6 +371,7 @@ function reloadProgressStores() {
   realms = createRealmJourney();
   dailyLedger = createDailyLedger();
   economy = createSectEconomy();
+  cave = createCaveJourney();
   auction = null;
   syncCompanion();
   questBoard = createQuestBoard();
@@ -367,6 +380,10 @@ function reloadProgressStores() {
 }
 
 let auction = null;
+let cave = createCaveJourney();
+let caveSelection = 'vein';
+let nextCaveUpdate = 0;
+let wildVisit = null;
 let auctionWindow = -1;
 let auctionHudAt = 0;
 let companionCastAt = 0;
@@ -374,6 +391,11 @@ let lastCompanionHint = '';
 let companionCasts = 0;
 let companionFinds = 0;
 const companionTarget = new THREE.Vector3();
+let flightTouch = false;
+let flightActive = false;
+let flightFatigue = false;
+let flightLift = 0;
+const flightSafe = new THREE.Vector3();
 
 const stoneDrops = createStoneDrops(scene, groundHeight, ({ point, value }, byCompanion) => {
   economy.addStones(value);
@@ -389,7 +411,136 @@ function syncCompanion() {
 }
 
 function customInteractions() {
-  return customRegion?.getInteractables(enemiesAlive(), { foxOwned: economy.hasCompanion('fox') }) ?? [];
+  const points = customRegion?.getInteractables(enemiesAlive(), { foxOwned: economy.hasCompanion('fox') }) ?? [];
+  return [...points, ...(wildVisit?.nodes() ?? [])];
+}
+
+function enterOutdoorVisit(regionId) {
+  wildVisit = null;
+  wildVisual.clear();
+  if (regionId !== 'mist-reef' && regionId !== 'cold-mountain') return;
+  const seed = wildEncounterSeed(regionId);
+  const progress = economy.wildernessView();
+  wildVisit = createWildEncounter({
+    regionId, seed, alreadyHelped: progress.helped, mapPending: progress.mapPending, claimed: progress.claimed,
+    hooks: {
+      claim: (id, reward) => economy.claimWildernessReward(id, reward),
+      help: () => economy.helpWildernessTraveler(),
+      claimCache: (reward) => economy.claimWildernessCache(reward),
+    },
+  });
+  const map = wildVisit.view().mapHint;
+  if (map) speak('散修手绘藏宝图', map, 6.5);
+}
+
+function updateWildEncounters(dt) {
+  if (!wildVisit) return;
+  const event = wildVisit.tick(dt, enemies.reduce((count, enemy) => count + Number(enemy.encounter && enemy.hp > 0), 0));
+  if (!event) return;
+  if (event.code === 'expired') {
+    for (const enemy of enemies) {
+      if (!enemy.encounter || enemy.hp <= 0) continue;
+      enemy.hp = 0;
+      enemy.stage = 'dead';
+      enemy.actor.object.visible = enemy.shadow.visible = enemy.lifeBar.visible = false;
+      enemy.deadFor = 5;
+      hideMarks(enemy);
+    }
+  }
+  notify(event.message, 3.6);
+  updateGoal();
+}
+
+function playWildEncounter(id) {
+  if (!wildVisit) return;
+  const event = wildVisit.interact(id, { alive: enemies.reduce((count, enemy) => count + Number(enemy.encounter && enemy.hp > 0), 0) });
+  if (event.code === 'fight') {
+    for (const foe of event.spawns) addEnemy(foe.kind, foe.x, foe.z, foe.delay, { encounter: true });
+    const point = wildVisit.view().contest;
+    fx.reaction?.(new THREE.Vector3(point.x, groundHeight(point.x, point.z), point.z), point.kind === 'metal' ? 'judgment' : 'shatter', 4.6);
+    sound.play('warning');
+  }
+  if (event.reward?.insight) grantMerit(event.reward.insight);
+  if (event.code === 'remains') economy.addItem('frost_seed');
+  if (event.code === 'reward') economy.addItem(wildVisit.view().contest.kind === 'metal' ? 'thunder_seed' : 'ember_seed');
+  if (event.title) speak(event.title, event.message, 7.2);
+  else notify(event.message, 2.7);
+  updateGoal();
+  refreshHud();
+}
+
+function enterCavePanel(selection) {
+  caveSelection = selection;
+  panelNotice = '';
+  nextCaveUpdate = 0;
+  setScreen('cave-panel');
+}
+
+function handleCaveAction(action) {
+  if (['close', 'pause'].includes(action)) { setScreen('play'); return; }
+  const [verb, plot, crop] = action.split(':');
+  let result;
+  let done;
+  if (verb === 'cave-plant') {
+    result = cave.plant(plot, crop, (seed, receipt) => economy.caveTransfer({ seed }, receipt));
+    done = result.ok ? `种下${result.plot.crop.name}，成熟后回来采收。` : '';
+  } else if (verb === 'cave-harvest') {
+    result = cave.harvest(plot, (items, receipt) => economy.caveTransfer({ items }, receipt));
+    done = result.ok ? `收获${result.crop.name} ×${result.items[0].count}。` : '';
+  } else if (verb === 'cave-upgrade') {
+    result = cave.upgrade((cost, receipt) => economy.caveTransfer({ cost }, receipt));
+    done = result.ok ? `灵脉已疏通 · ${result.rank.name}。` : '';
+  } else if (verb === 'cave-meditate') {
+    result = cave.meditate(({ items, insight }, receipt) => {
+      if (!economy.caveTransfer({ items }, receipt)) return false;
+      grantMerit(insight, receipt);
+      return true;
+    });
+    done = result.ok ? `吐纳圆满 · 道行 +${result.insight}${result.items.length ? '，灵草已入储物袋' : ''}。` : '';
+  } else if (verb === 'cave-stipend') {
+    result = economy.claimCaveRewards();
+    if (result.ok) {
+      grantMerit(result.insight);
+      restorePlayer();
+    }
+    done = result.ok ? `领取${result.rankName}俸禄 ${result.stones} 灵石，恢复气血和灵力。` : '';
+  }
+  if (!result) return;
+  panelNotice = result.ok ? done : result.error;
+  if (result.ok) sound.play('pass');
+  refreshHud();
+}
+
+function flightAllowed() {
+  return !expedition && (!customRegion || customRegion.id === 'mist-reef');
+}
+
+function aboveFlightGap(point) {
+  if (customRegion || expedition) return false;
+  if (state.chapter === 2) return point.z < -38.95 && point.z > -43.05 && Math.abs(point.x) > 2.34;
+  return state.chapter === 3 && !state.tideLow && point.z < tideChannelNear && point.z > tideChannelFar && Math.abs(point.x + 7) <= 2.12;
+}
+
+function flightLandingBlocked() {
+  const obstacles = customRegion?.obstacles ?? world.obstacles;
+  return aboveFlightGap(player) || obstacles.some((item) => item.flyover && (item.x - player.x) ** 2 + (item.z - player.z) ** 2 < (item.r + .38) ** 2);
+}
+
+function updateFlight(dt, moving) {
+  const held = flightTouch || keys.has('ShiftLeft') || keys.has('ShiftRight');
+  if (!held) flightFatigue = false;
+  const started = flightActive;
+  flightActive = flightAllowed() && held && !flightFatigue && moving > .08 && dash <= 0 && !skill && !attack && relicPulse <= 0
+    && state.spirit >= (started ? dt * 19 : 8);
+  if (flightActive) state.spirit = Math.max(0, state.spirit - dt * 19);
+  if (held && (started || state.spirit < 8) && !flightActive && state.spirit < 8) flightFatigue = true;
+  if (started && !flightActive && flightLandingBlocked()) {
+    player.copy(flightSafe);
+    velocity.set(0, 0, 0);
+    notify('脚下无处落脚 · 已落回近岸', 1.6);
+  }
+  flightLift = THREE.MathUtils.lerp(flightLift, flightActive ? 1 : 0, 1 - Math.exp(-dt * 13));
+  if (flightLift < .015) flightLift = 0;
 }
 
 function openAuction() {
@@ -552,11 +703,14 @@ async function teleportToRegion(regionId) {
     sound.setCoast(false);
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    enterOutdoorVisit(customRegion.id);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
     if (customRegion.id === 'black-road') spawnRoadAmbush();
     const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
     if (customRegion.id === 'black-road') {
       notify(economy.roadAmbush() === 'marked' ? '遁光被斩断 · 雪道有人截杀！' : '回到截杀处 · 储物袋还在雪道上', 4.2);
+    } else if (customRegion.id === 'cave' && economy.caveWelcomeKit()) {
+      notify('进洞府 · 领取三种灵草种子各一枚', 3.8);
     } else if (anomaly.regionId === customRegion.id) {
       notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
     } else {
@@ -582,6 +736,7 @@ async function teleportToRegion(regionId) {
       positionHero(dest.x, dest.z);
     }
     storyRegionReturn = null;
+    enterOutdoorVisit(currentWorldRegionId());
     sound.setCoast(state.chapter === 3);
     notify(`已御剑归返 · ${region.name}`, 2.5);
   }
@@ -686,6 +841,13 @@ function reset(saved = null) {
   const fromCheckpoint = Boolean(saved);
   awardStoryMerit(saved?.id);
   clearCombat();
+  if (customRegion) {
+    regionLoader.unload();
+    customRegion = null;
+    storyRegionReturn = null;
+    world.root.visible = true;
+    scene.background.setHex(0x182b46);
+  }
   storyStartAt = clock;
   storyDamageTaken = 0;
   Object.assign(state, {
@@ -702,6 +864,7 @@ function reset(saved = null) {
     training: saved?.training ?? null, trainingAvailable: fromCheckpoint,
   });
   positionHero(saved?.x ?? -0.6, saved?.z ?? 8.2);
+  enterOutdoorVisit(currentWorldRegionId());
   lastHint = -100;
   windQuietUntil = clock + 1;
   windHitCooldown = 0;
@@ -1009,6 +1172,7 @@ function returnFromExpedition() {
   dialogueExpiry = clock + previous.dialogueTime;
   noticeExpiry = clock + previous.noticeTime;
   positionHero(previous.x, previous.z);
+  enterOutdoorVisit(currentWorldRegionId());
   sound.setCoast(state.chapter === 3);
   updateGoal();
   syncMusicMode();
@@ -1048,6 +1212,13 @@ function updateGoal() {
     state.enemiesLeft = remaining;
     return;
   }
+  const contest = wildVisit?.view().contest;
+  if (contest && ['fight', 'cache'].includes(contest.stage)) {
+    state.objective = `${contest.name} · 余 ${Math.ceil(contest.remaining)} 秒`;
+    state.objectiveDetail = contest.stage === 'fight' ? '赶走正在争抢珍材的妖物。' : '清场之后尽快靠近珍材收取。';
+    state.enemiesLeft = remaining;
+    return;
+  }
   if (customRegion) {
     if (customRegion.id === 'sect') {
       [state.objective, state.objectiveDetail] = remaining > 0
@@ -1055,6 +1226,8 @@ function updateGoal() {
         : ['照雪剑宗 · 宗门驻地', '西去任务殿赚灵石，东进藏宝阁换丹药功法，北登演武台大比，南踏传送阵游历九州。'];
     } else if (customRegion.id === 'market') {
       [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
+    } else if (customRegion.id === 'cave') {
+      [state.objective, state.objectiveDetail] = ['九曲洞府', '西侧灵田种药，东侧真火炉炼丹。向北可打坐、疏通灵脉并查看随身法宝。'];
     } else if (customRegion.id === 'black-road') {
       [state.objective, state.objectiveDetail] = remaining > 0 ? ['断雪古道 · 半路截杀', '对付墨无归和他的血符纸傀，留意两道落印。']
         : economy.roadAmbush() === 'loot' ? ['拾取墨无归的储物袋', '搜取北边雪道上的灵石和丹符，再前往寒霜妖林。']
@@ -1096,6 +1269,8 @@ function activeLandmark() {
       .sort((a, b) => a.d2 - b.d2)[0]?.item;
     return nearest ? expeditionTarget.set(nearest.x, 0, nearest.z) : null;
   }
+  const encounter = wildVisit?.nodes().find((item) => Math.hypot(item.x - player.x, item.z - player.z) < 4.1);
+  if (encounter) return expeditionTarget.set(encounter.x, groundHeight(encounter.x, encounter.z), encounter.z);
   if (state.chapter === 3) return tide.landmark(player);
   if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
   if (state.phase === 'aftermath') return circle;
@@ -1125,6 +1300,8 @@ function promptAtPlayer() {
     const found = list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
     return found ? { id: found.id, text: found.label } : null;
   }
+  const encounter = wildVisit?.nodes().find((item) => Math.hypot(item.x - player.x, item.z - player.z) < item.radius);
+  if (encounter) return { id: encounter.id, text: encounter.label };
   if (state.chapter === 3) return tide.prompt(player);
   if (state.phase === 'approach' && player.distanceTo(shrine) < 4.25) return { id: 'shrine', text: '调查镇妖祭坛' };
   if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
@@ -1149,6 +1326,14 @@ function promptAtPlayer() {
 
 function interactCustomRegion(nearby) {
   const id = nearby.id;
+  if (id === 'sect-cave') { teleportToRegion('cave'); return; }
+  if (id.startsWith('cave-plot:')) { enterCavePanel(id.split(':')[1]); return; }
+  if (id === 'cave-meditate') { enterCavePanel('vein'); return; }
+  if (id === 'cave-portal') { teleportToRegion('sect'); return; }
+  if (id === 'cave-inspect') {
+    speak('法宝陈列', `剑架安放着${economy.view().sword.name}，主线所获的镇魂铃、故灯与澄潮镜会陆续归位。`, 7);
+    return;
+  }
   if (id === 'market-auction') { openAuction(); return; }
   if (id === 'ambush-loot') {
     if (economy.claimAmbushBag()) {
@@ -1184,30 +1369,16 @@ function interactCustomRegion(nearby) {
     setScreen('quests');
     return;
   }
-  if (id === 'sect-pavilion' || id === 'market-merchant' || id === 'market-alchemy') {
+  if (['sect-pavilion', 'market-merchant', 'market-alchemy', 'cave-forge'].includes(id)) {
     panelNotice = '';
     pavilionInMarket = id.startsWith('market-');
-    pavilionTab = id === 'market-alchemy' ? 'forge' : 'shop';
+    pavilionTab = id === 'market-alchemy' || id === 'cave-forge' ? 'forge' : 'shop';
     worldPanelReturn = 'play';
     setScreen('pavilion');
     return;
   }
   if (id === 'sect-duel') {
     startSectDuel();
-    return;
-  }
-  if (id === 'sect-cave') {
-    const claimed = economy.claimCaveRewards();
-    if (!claimed.ok) {
-      notify(claimed.error, 2.5);
-      return;
-    }
-    grantMerit(claimed.insight);
-    restorePlayer();
-    fx.relic(player, 0x93f2d6);
-    sound.play('breakthrough');
-    notify(`洞府吐纳圆满 · 领${claimed.rankName}俸禄 ${claimed.stones} 灵石、道行 +${claimed.insight}`, 3.8);
-    refreshHud();
     return;
   }
   if (id === 'market-rumor') {
@@ -1221,16 +1392,19 @@ function interactCustomRegion(nearby) {
     if (!node) return;
     if (node.kind === 'herb') {
       economy.addItem('frost_herb', 1);
+      const seed = id.endsWith('-2') || id.endsWith('-4') ? 'ember_seed' : 'frost_seed';
+      economy.addItem(seed);
       economy.addStones(8);
       fx.burst(new THREE.Vector3(node.x, 0.7, node.z), 0x8ef5d8, 18, 2.2);
-      notify('采得寒霜灵草 ×1、灵石 +8', 2.0);
+      notify(`采得寒霜灵草、${itemCatalog[seed].name}、灵石 +8`, 2.0);
       notifyQuestUpdates(questBoard.record('gather_herb', 1));
     } else {
       economy.addItem('cold_iron', 1);
+      economy.addItem('thunder_seed');
       economy.addStones(16);
       fx.burst(new THREE.Vector3(node.x, 0.7, node.z), 0x9ecbff, 22, 2.6);
       sound.play('break');
-      notify('采得寒铁精髓 ×1、灵石 +16', 2.2);
+      notify('采得寒铁精髓、紫雷藤种、灵石 +16', 2.2);
       notifyQuestUpdates(questBoard.record('gather_iron', 1));
     }
     refreshHud();
@@ -1267,6 +1441,7 @@ function interact() {
   }
 
   sound.play('interact');
+  if (nearby.id.startsWith('encounter:')) { playWildEncounter(nearby.id); return; }
   if (expedition) {
     if (nearby.id === 'expedition-cache') expedition.openCache();
     else expedition.interact(state.element, enemiesAlive());
@@ -1475,7 +1650,7 @@ function traverseCoast(fromZ) {
   state.tideGust = tideGustAt(clock, windQuietUntil);
   if (state.phase === 'tide-routes' && !state.route && fromZ >= tideChannelFar && player.z < tideChannelFar) {
     state.route = player.x < 0 ? 'west' : 'east';
-    notify(state.route === 'west' ? '已走过西线引潮水道' : '已走过东线风铃栈道', 2.6);
+    notify(flightActive ? '御剑跃过潮口 · 已在北岸落踏' : state.route === 'west' ? '已走过西线引潮水道' : '已走过东线风铃栈道', 2.6);
     updateGoal();
   }
   if (player.x < 4.5 || player.z >= tideChannelNear || player.z <= tideChannelFar || windHitCooldown > clock) return;
@@ -1531,6 +1706,7 @@ function rotateActor(object, direction, factor) {
 
 function moveActor(position, x, z, radius) {
   const fromZ = position.z;
+  const flying = position === player && flightActive;
   position.x += x;
   position.z += z;
   if (expedition) {
@@ -1541,6 +1717,7 @@ function moveActor(position, x, z, radius) {
   }
   if (customRegion) {
     for (const obstacle of customRegion.obstacles) {
+      if (flying && obstacle.flyover) continue;
       const dx = position.x - obstacle.x;
       const dz = position.z - obstacle.z;
       const min = radius + obstacle.r;
@@ -1556,6 +1733,7 @@ function moveActor(position, x, z, radius) {
     return;
   }
   for (const obstacle of world.obstacles) {
+    if (flying && obstacle.flyover) continue;
     const dx = position.x - obstacle.x;
     const dz = position.z - obstacle.z;
     const min = radius + obstacle.r;
@@ -1572,7 +1750,7 @@ function moveActor(position, x, z, radius) {
   else if (state.phase === 'approach' || state.phase === 'trial') northLimit = -11.2;
   else if (state.phase === 'aftermath') northLimit = -21;
   position.z = clamp(position.z, northLimit, 13);
-  if (position.z < -38.95 && position.z > -43.05) {
+  if (!flying && position.z < -38.95 && position.z > -43.05) {
     const lane = Math.max(1.1, 2.72 - radius);
     if (Math.abs(position.x) > lane) {
       if (fromZ >= -38.95) position.z = -38.95;
@@ -1582,7 +1760,8 @@ function moveActor(position, x, z, radius) {
   }
   if (state.chapter === 3 && position.z < -71) {
     position.x = clamp(position.x, -11.2, 11.2);
-    constrainTideChannel(position, fromZ, radius, state.tideLow);
+    const clearingWest = flying && Math.abs(position.x + 7) <= 2.12;
+    if (!clearingWest) constrainTideChannel(position, fromZ, radius, state.tideLow);
     if (position === player && state.phase === 'tide-arrival') position.z = Math.max(position.z, -76);
     if (position === player && state.phase === 'tide-routes') position.z = Math.max(position.z, -91.0);
   }
@@ -1824,6 +2003,7 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   enemy.lifeBar.visible = false;
   fx.burst(position.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 0.8), enemy.color, enemy.large ? 75 : 26, enemy.large ? 5 : 2.9);
   grantKillLoot(enemy);
+  if (enemy.encounter) return;
   if (expedition) return;
   if (customRegion) {
     if (customRegion.id === 'black-road' && enemiesAlive() === 0 && economy.defeatAmbusher()) {
@@ -1918,6 +2098,7 @@ function damageHero(amount, source) {
     customDuelActive = false;
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    enterOutdoorVisit(customRegion.id);
     if (customRegion.id === 'mist-reef') spawnWildsPatrol();
     if (customRegion.id === 'black-road') spawnRoadAmbush();
     notify(customRegion.id === 'sect' ? '演武切磋落败 · 休整后可再登演武台' : '道身受创 · 已遁回传送阵旁调息', 3.2);
@@ -2269,6 +2450,19 @@ function refreshHud() {
   state.economy = economy.view();
   state.companion = economy.activeCompanion();
   state.foxOwned = economy.hasCompanion('fox');
+  state.flightAllowed = flightAllowed();
+  state.flying = flightActive;
+  const contest = wildVisit?.view().contest;
+  if (contest && ['fight', 'cache'].includes(contest.stage)) updateGoal();
+  if (!expedition) {
+    const wildNodes = wildVisit?.nodes() ?? [];
+    if (contest?.stage === 'fight') wildNodes.push({ id: 'encounter:contest', x: contest.x, z: contest.z, kind: contest.kind, name: contest.name });
+    wildVisual.sync(wildNodes);
+  }
+  state.caveView = customRegion?.id === 'cave' ? cave.view() : null;
+  if (state.caveView) state.caveDisplay = {
+    swordTier: state.economy.sword.tier, bell: state.journal.includes(clues.bell), lantern: state.ending === 'carry', mirror: state.phase === 'complete',
+  };
   state.customRegion = customRegion ? { id: customRegion.id, name: customRegion.name } : null;
   if (state.screen === 'world-map') {
     const maxChapter = maxUnlockedStoryChapter();
@@ -2289,6 +2483,8 @@ function refreshHud() {
     state.auctionPanel = { ...auction.view(), notice: panelNotice };
   } else if (state.screen === 'companions') {
     state.companionPanel = { ...economy.companionView(), notice: panelNotice, restricted: activeEnemies || Boolean(expedition) };
+  } else if (state.screen === 'cave-panel') {
+    state.cavePanel = { ...state.caveView, selection: caveSelection, items: state.economy.items, stones: state.economy.stones, notice: panelNotice };
   }
   if (state.screen === 'expeditions') {
     state.expeditions = {
@@ -2312,7 +2508,7 @@ function step(dt) {
   state.guardReady = Math.max(0, state.guardReady - dt);
   dashAge += dt;
   state.relicCooldown = Math.max(0, state.relicCooldown - dt);
-  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * (9.6 + towerPerk('clarity') * 3) * bonuses.spiritRegenScale);
+  if (!flightActive) state.spirit = Math.min(state.maxSpirit, state.spirit + dt * (9.6 + towerPerk('clarity') * 3) * bonuses.spiritRegenScale);
   comboTimer = Math.max(0, comboTimer - dt);
   invulnerable = Math.max(0, invulnerable - dt);
   flash = Math.max(0, flash - dt);
@@ -2321,11 +2517,12 @@ function step(dt) {
 
   const wish = inputDirection();
   const movingSpeed = wish.length();
+  updateFlight(dt, movingSpeed);
   if (dash > 0) {
     dash = Math.max(0, dash - dt);
     velocity.copy(heading).multiplyScalar(13.4);
   } else {
-    const speed = (skill || relicPulse > 0 ? 0.76 : attack ? 2.35 : 5.05) * bonuses.speedScale;
+    const speed = (flightActive ? 10.35 : skill || relicPulse > 0 ? 0.76 : attack ? 2.35 : 5.05) * bonuses.speedScale;
     velocity.lerp(wish.multiplyScalar(speed), 1 - Math.exp(-dt * 17));
     if (movingSpeed > 0.1 && !attack && !skill && relicPulse === 0) {
       heading.copy(wish).normalize();
@@ -2335,6 +2532,7 @@ function step(dt) {
   const lastZ = player.z;
   moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
   if (!expedition && !customRegion) traverseCoast(lastZ);
+  if (!flightActive || !flightLandingBlocked()) flightSafe.copy(player);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   if (!dash && queuedCounter) {
     queuedCounter = false;
@@ -2346,7 +2544,10 @@ function step(dt) {
     if (state.screen !== 'play') break;
     updateEnemy(enemy, dt);
   }
-  if (state.screen === 'play') updateCompanion(dt, movingSpeed);
+  if (state.screen === 'play') {
+    updateCompanion(dt, movingSpeed);
+    if (!expedition) updateWildEncounters(dt);
+  }
   if (expedition && state.screen === 'play') {
     expedition.tick(dt, enemiesAlive());
     if (state.screen === 'play') {
@@ -2361,7 +2562,8 @@ function step(dt) {
     skill: skill ? clamp(skill.t / castDuration, 0.001, 1) : relicPulse ? 1 - relicPulse / 0.57 : 0,
     dash: dash ? 1 - dash / 0.25 : 0, hit: flash / 0.37, dead: state.health === 0, element: state.element, combo,
   });
-  realmVisuals.update(realm.rank, clock, moveRatio, state.health === 0);
+  realmVisuals.update(realm.rank, clock, moveRatio, state.health === 0, flightLift);
+  flightVisual.update(dt, clock, player, heading, flightLift);
   const shadowScale = 0.66 * (1 - Math.min(.24, realm.rank * .055));
   heroShadow.scale.set(shadowScale, 1, shadowScale * 0.73);
   if (clock - lastHudAt > 0.08 || currentPrompt?.id !== promptAtPlayer()?.id) refreshHud();
@@ -2371,6 +2573,7 @@ function setScreen(screen) {
   state.screen = screen;
   keys.clear();
   touch.set(0, 0);
+  flightTouch = false;
   sound.setPaused(screen !== 'play');
   music.setPaused(screen !== 'play');
   refreshHud();
@@ -2378,6 +2581,11 @@ function setScreen(screen) {
 
 function handleAction(action) {
   if (typeof action === 'object' && action) {
+    if ('flight' in action) {
+      flightTouch = state.screen === 'play' && action.flight === true;
+      if (flightTouch) unlockAudio();
+      return;
+    }
     if ('jadeImport' in action) {
       if (state.screen !== 'expeditions' || expedition || state.expeditions?.inCombat) return;
       const outcome = importJadeSlip(action.jadeImport);
@@ -2398,6 +2606,10 @@ function handleAction(action) {
     return;
   }
   unlockAudio();
+  if (state.screen === 'cave-panel' && typeof action === 'string') {
+    handleCaveAction(action);
+    return;
+  }
   if (state.screen === 'auction' && typeof action === 'string') {
     if (['close', 'pause'].includes(action)) {
       if (auction.view().leader?.id === 'player' && auction.view().phase === 'bidding') {
@@ -2764,7 +2976,7 @@ const keyActions = {
   Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training', KeyB: 'expeditions',
   KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion', KeyP: 'companions',
 };
-const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 
 addEventListener('keydown', (event) => {
   if (event.target?.matches?.('input, textarea') && event.code !== 'Escape') return;
@@ -2792,6 +3004,7 @@ addEventListener('keyup', (event) => keys.delete(event.code));
 addEventListener('blur', () => {
   keys.clear();
   touch.set(0, 0);
+  flightTouch = false;
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state.screen === 'play') setScreen('pause');
@@ -2885,6 +3098,10 @@ function frame(now) {
         refreshHud();
       }
     }
+    if (state.screen === 'cave-panel' && now >= nextCaveUpdate) {
+      nextCaveUpdate = now + 950;
+      refreshHud();
+    }
     if (impactBeat) {
       impactBeat.remaining -= dt;
       if (impactBeat.remaining <= 0) {
@@ -2910,6 +3127,7 @@ function frame(now) {
       realmVisuals.update(realm.rank, worldClock, 0, false);
     }
     if (animating) worldClock += dt;
+    if (!expedition) wildVisual.update(animating ? dt : 0, worldClock);
     if (expedition) expeditionWorld.update(animating ? dt : 0, expedition.run);
     else if (customRegion) customRegion.update(animating ? dt : 0, worldClock, player, state);
     else {
@@ -2957,6 +3175,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       economy: economy.view(),
       auction: state.screen === 'auction' ? auction.view() : null,
       ambush: economy.roadAmbush(),
+      flight: { active: flightActive, lift: flightLift, allowed: flightAllowed() },
+      cave: state.caveView,
+      wild: wildVisit ? { ...wildVisit.view(), nodes: wildVisit.nodes() } : null,
       companion: { ...economy.companionView(), casts: companionCasts, finds: companionFinds, drops: stoneDrops.count, hint: lastCompanionHint },
       musicMode,
       combat: { ...techniques.status(), preciseBells, executions, bellWindow: state.bellWindow, executionReady: state.executionReady },

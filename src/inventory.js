@@ -48,6 +48,11 @@ export const itemCatalog = {
     id: 'ancient_blade', name: '古宝剑胚', category: '灵材', floor: 99, price: 0, sellPrice: 0,
     summary: '重铸本命飞剑时自动消耗一枚，把灵石费用减去 60，寒铁精髓需求减去最多 3 枚。',
   },
+  frost_seed: { id: 'frost_seed', name: '寒霜草种', category: '种子', floor: 99, price: 0, sellPrice: 4, summary: '可在洞府灵田种下。' },
+  ember_seed: { id: 'ember_seed', name: '赤炎花种', category: '种子', floor: 99, price: 0, sellPrice: 5, summary: '妖林灵草吐蕊后所得，可在洞府种下。' },
+  thunder_seed: { id: 'thunder_seed', name: '紫雷藤种', category: '种子', floor: 99, price: 0, sellPrice: 6, summary: '常寄生寒铁矿与陨铁旁，可在洞府种下。' },
+  ember_bloom: { id: 'ember_bloom', name: '赤炎花', category: '灵材', floor: 99, price: 0, sellPrice: 34, summary: '带真火余温。可与妖兽内丹同炼聚灵丹。' },
+  thunder_vine: { id: 'thunder_vine', name: '紫雷藤', category: '灵材', floor: 99, price: 0, sellPrice: 45, summary: '引雷入符，可炼制九霄引雷符。' },
   frost_herb: {
     id: 'frost_herb', name: '寒霜灵草', category: '灵材', floor: 99, price: 0, sellPrice: 24,
     summary: '寒霜妖林采集所得，可炼制回春丹或在云津坊市售出换灵石。',
@@ -97,6 +102,8 @@ export const alchemyRecipes = [
     stones: 60, materials: { monster_core: 2, cold_iron: 1 },
     summary: '渡劫与首领决战前的护身奇丹，大幅减免天雷与重击伤害。',
   },
+  { id: 'brew_ember', output: 'spirit_pill', quantity: 2, name: '炼制 · 赤炎聚灵丹 ×2', stones: 18, materials: { ember_bloom: 1, monster_core: 1 }, summary: '用赤炎花代替寒霜草，成丹更省灵石。' },
+  { id: 'brew_thunder', output: 'thunder_talisman', quantity: 2, name: '炼制 · 九霄引雷符 ×2', stones: 38, materials: { thunder_vine: 1, monster_core: 1 }, summary: '以紫雷藤染符，留用妖兽内丹中的灵火。' },
 ];
 
 const safeInt = (value, max = maxNumber) => Number.isSafeInteger(value) ? Math.min(max, Math.max(0, value)) : 0;
@@ -104,6 +111,15 @@ const auctionGoods = { manual: null, pill: 'perfect_foundation_pill', egg: 'muta
 const pets = ['fox', 'spirit', 'crane'];
 const petThresholds = [0, 18, 48, 90];
 const roadStages = ['marked', 'loot'];
+const validReceipt = (key) => typeof key === 'string' && key.length > 0 && key.length <= 100;
+
+function receipts(value) {
+  return Array.isArray(value) ? [...new Set(value.filter(validReceipt))].slice(-192) : [];
+}
+
+function wildernessProfile(data) {
+  return { helped: data?.helped === true, mapPending: data?.helped === true && data.mapPending === true, claimed: receipts(data?.claimed) };
+}
 
 function companionProfile(data) {
   const owned = {};
@@ -140,6 +156,9 @@ function readProfile(getStorage) {
     lastMeditateAt: 0,
     auction: auctionProfile(),
     companion: companionProfile(),
+    caveKit: false,
+    caveReceipts: [],
+    wilderness: wildernessProfile(),
   };
   try {
     const raw = JSON.parse(getStorage().getItem(storageKey));
@@ -166,6 +185,9 @@ function readProfile(getStorage) {
       lastMeditateAt: Number.isFinite(raw.lastMeditateAt) ? Math.max(0, raw.lastMeditateAt) : 0,
       auction: auctionProfile(raw.auction),
       companion: companionProfile(raw.companion),
+      caveKit: raw.caveKit === true,
+      caveReceipts: receipts(raw.caveReceipts),
+      wilderness: wildernessProfile(raw.wilderness),
     };
   } catch {
     return initial;
@@ -228,6 +250,17 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
     profile.companion.owned[id] = 0;
     profile.companion.active = id;
     save();
+  }
+
+  function rememberReceipt(list, key) {
+    if (!validReceipt(key)) return;
+    if (list.length >= 192) list.shift();
+    list.push(key);
+  }
+
+  function grantBundle({ stones = 0, items = {} }) {
+    profile.stones = Math.min(maxNumber, profile.stones + safeInt(stones));
+    for (const [id, count] of Object.entries(items)) if (Object.hasOwn(itemCatalog, id) && safeInt(count, 999)) addQuantity(id, safeInt(count, 999));
   }
 
   return {
@@ -307,6 +340,47 @@ export function createSectEconomy(getStorage = () => globalThis.localStorage) {
       if (next === profile.companion.owned[id] || (offerCore && !(profile.items.monster_core > 0))) return false;
       if (offerCore) consumeQuantity('monster_core');
       profile.companion.owned[id] = next;
+      save();
+      return true;
+    },
+    caveWelcomeKit() {
+      if (profile.caveKit) return false;
+      profile.caveKit = true;
+      grantBundle({ items: { frost_seed: 1, ember_seed: 1, thunder_seed: 1 } });
+      save();
+      return true;
+    },
+    caveTransfer({ seed, cost, items }, receipt) {
+      if (!validReceipt(receipt)) return false;
+      if (profile.caveReceipts.includes(receipt)) return true;
+      if (seed !== undefined && (!Object.hasOwn(itemCatalog, seed) || itemCatalog[seed].category !== '种子' || !(profile.items[seed] > 0))) return false;
+      if (cost !== undefined && (!Number.isSafeInteger(cost) || cost < 0 || profile.stones < cost)) return false;
+      if (seed) consumeQuantity(seed);
+      if (cost) profile.stones -= cost;
+      if (items) grantBundle({ items: Object.fromEntries(items.map(({ id, count }) => [id, count])) });
+      rememberReceipt(profile.caveReceipts, receipt);
+      save();
+      return true;
+    },
+    wildernessView() { return { ...profile.wilderness, claimed: [...profile.wilderness.claimed] }; },
+    helpWildernessTraveler() {
+      if (profile.wilderness.helped || !(profile.items.heal_pill > 0)) return false;
+      consumeQuantity('heal_pill');
+      profile.wilderness.helped = profile.wilderness.mapPending = true;
+      save();
+      return true;
+    },
+    claimWildernessReward(key, reward) {
+      if (!validReceipt(key) || profile.wilderness.claimed.includes(key)) return false;
+      rememberReceipt(profile.wilderness.claimed, key);
+      grantBundle(reward);
+      save();
+      return true;
+    },
+    claimWildernessCache(reward) {
+      if (!profile.wilderness.mapPending) return false;
+      profile.wilderness.mapPending = false;
+      grantBundle(reward);
       save();
       return true;
     },

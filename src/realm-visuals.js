@@ -182,13 +182,14 @@ export function createRealmVisuals(heroObject, { rig, reducedMotion = globalThis
   const adjustedColor = new THREE.Color();
   let lastRank = -1;
 
-  function update(rank, time, moving = 0, dead = false) {
+  function update(rank, time, moving = 0, dead = false, flight = 0) {
     const level = Number.isInteger(rank) && rank >= 0 && rank < stages.length ? rank : 0;
     const appearance = stages[level];
     const staticMotion = reducedMotion?.matches;
     const motion = staticMotion ? 0 : time;
     const speed = THREE.MathUtils.clamp(moving, 0, 1);
-    hover.position.y = dead ? 0 : appearance.lift * (1 + Math.sin(motion * 2.25) * .105 + speed * .13);
+    const idleLift = appearance.lift * (1 + Math.sin(motion * 2.25) * .105 + speed * .13);
+    hover.position.y = dead ? 0 : THREE.MathUtils.lerp(idleLift, .62, flight);
     aura.visible = !dead && level >= 1;
     silk.mesh.visible = !dead && Boolean(sword);
     inlay.visible = !dead && level >= 1;
@@ -236,7 +237,7 @@ export function createRealmVisuals(heroObject, { rig, reducedMotion = globalThis
     crown.visible = level === 4;
     crown.position.set(0, 1.43 + hover.position.y, -.65);
     crown.rotation.set(.27, Math.sin(motion * .49) * .19, -.29 + Math.sin(motion * .7) * .12);
-    mount.visible = level >= 3;
+    mount.visible = level >= 3 && flight < .1;
     mount.position.y = hover.position.y * .50;
     mount.material.opacity = .41 + .22 * speed;
     for (let i = 0; i < appearance.swords; i++) {

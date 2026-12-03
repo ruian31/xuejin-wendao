@@ -3,8 +3,9 @@ import { echoSites, finalLamps, northArena, station, trailNote } from './story.j
 import { tideLandmarks as tidePoints } from './tide-story.js';
 import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
 import { renderAuction, renderCompanions } from './market-hud.js';
+import { renderCavePanel } from './cave-hud.js';
 
-const worldPanels = ['world-map', 'quests', 'pavilion', 'auction', 'companions'];
+const worldPanels = ['world-map', 'quests', 'pavilion', 'auction', 'companions', 'cave-panel'];
 
 const icons = {
   sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
@@ -173,6 +174,7 @@ const screens = {
   pavilion: { glyph: 'star', title: '藏宝阁与储物袋', text: '以灵石与宗门贡献换取丹药、符箓、功法玉简并铸炼本命飞剑。', actions: [['close', '收起藏宝阁']] },
   auction: { glyph: 'star', title: '云津仙楼拍卖', text: '', actions: [['close', '离席']] },
   companions: { glyph: 'frost', title: '伴灵谱', text: '', actions: [['close', '合上伴灵谱']] },
+  'cave-panel': { glyph: 'star', title: '九曲洞府', text: '', actions: [['close', '起身离开']] },
   'tower-draft': { glyph: 'tower', title: '雪塔择诀', text: '选一枚道箓，带入下一层。', actions: [['tower-retire', '收剑离塔 · 结算本局']] },
   'expedition-end': { glyph: 'interact', title: '秘境结算', text: '', actions: [['expedition-retry', '再试一次'], ['expedition-return', '返回原处']] },
   'chapter-end': { glyph: 'interact', title: '雪尽见归途', text: '旧灯的去向已定。', actions: [['continue', '继续北行'], ['open-report', '生成问道战报'], ['expeditions', '山行录']] },
@@ -221,6 +223,7 @@ const guide = [
   ['J / 鼠标左键', '连斩 · 完美闪避后可反击'],
   ['E', '释放元素术法 · 异元素叠加可引发反应'],
   ['Space', '滑步闪避'],
+  ['Shift / 长按御剑', '野外踏剑低飞 · 消耗灵力'],
   ['Q', '摇镇魂铃 · 命中前可弹反，破势后可处决'],
   ['R', '选择修行印 · 获得镇魂铃后'],
   ['B / G / V / C', '山行录 / 山海舆图 / 任务殿 / 藏宝阁与储物袋'],
@@ -414,6 +417,7 @@ export function createHud(root, onAction) {
     </div>
     <div class="keyboard-hint" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span><i></i><kbd>F</kbd><span>交互</span></div>
     <div class="touch-move" data-ui-surface aria-label="方向摇杆"><div></div></div>
+    <button type="button" class="flight-control" data-ref="flightControl" data-ui-surface aria-label="按住御剑" hidden>${icon('sword')}<span>御剑</span><kbd>Shift</kbd></button>
     <section class="game-overlay" data-ref="overlay" hidden>
       <div class="overlay-sheet" data-ref="sheet" role="dialog" aria-modal="true" aria-labelledby="overlay-title" data-ui-surface>
         <div class="overlay-crest" data-ref="screenGlyph"></div>
@@ -733,6 +737,23 @@ export function createHud(root, onAction) {
   const pad = query('.touch-move');
   const handle = pad.firstElementChild;
   let movePointer = null;
+  let flightPointer = null;
+  const flightButton = refs.flightControl;
+  function releaseFlight(event) {
+    if (flightPointer === null || (event?.pointerId !== undefined && event.pointerId !== flightPointer)) return;
+    const previous = flightPointer;
+    flightPointer = null;
+    if (flightButton.hasPointerCapture(previous)) flightButton.releasePointerCapture(previous);
+    onAction({ flight: false });
+  }
+  flightButton.addEventListener('pointerdown', (event) => {
+    if (flightPointer !== null || event.button !== 0) return;
+    event.preventDefault();
+    flightPointer = event.pointerId;
+    flightButton.setPointerCapture(event.pointerId);
+    onAction({ flight: true });
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) flightButton.addEventListener(event, releaseFlight);
   function move(event) {
     const bounds = pad.getBoundingClientRect();
     const radius = bounds.width * .34;
@@ -766,8 +787,9 @@ export function createHud(root, onAction) {
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(event, release);
   window.addEventListener('blur', release);
+  window.addEventListener('blur', releaseFlight);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) release();
+    if (document.hidden) { release(); releaseFlight(); }
   });
 
   function meter(stat, value, maximum) {
@@ -837,6 +859,8 @@ export function createHud(root, onAction) {
         refs.quickThunder.disabled = q.thunder_talisman <= 0 || !isPlaying;
       }
       refs.teleportVeil.hidden = !state.teleporting;
+      refs.flightControl.hidden = !state.flightAllowed || !isPlaying;
+      refs.flightControl.classList.toggle('is-flying', Boolean(state.flying));
       if (state.teleporting) setText(refs.teleportTitle, `御剑前往 · ${state.teleporting}`);
       if (screen === 'world-map' && state.worldMap) {
         const sig = 'wm:' + JSON.stringify(state.worldMap);
@@ -865,6 +889,9 @@ export function createHud(root, onAction) {
           previousWorldPanelSig = sig;
           renderCompanions(refs.worldPanel, state.companionPanel);
         }
+      } else if (screen === 'cave-panel' && state.cavePanel) {
+        previousWorldPanelSig = 'cave';
+        renderCavePanel(refs.worldPanel, state.cavePanel);
       } else {
         previousWorldPanelSig = '';
       }
@@ -1027,6 +1054,7 @@ export function createHud(root, onAction) {
           previousFocus = undefined;
         } else {
           release();
+          releaseFlight();
           const data = screens[screen];
           const isEnding = screen === 'chapter-end' || screen === 'win';
           const ending = isEnding ? endings[state.ending] : null;

@@ -815,7 +815,7 @@ function addRubbleAndPines(root, batch, obstacles, random, stoneGeometries, ston
     const rotation = [0, random() * TAU, (random() - .5) * .10];
     batch.queue(pine.branches, stoneMaterial, position, volume, rotation, null, true);
     batch.queue(pine.leaves, foliageMaterial, position, volume, rotation, null, true);
-    if (Math.abs(x) < 11) obstacles.push({ x, z, r: .31 * size });
+    if (Math.abs(x) < 11) obstacles.push({ x, z, r: .31 * size, flyover: size < .92 });
   }
 }
 
