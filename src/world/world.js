@@ -1002,7 +1002,7 @@ export function createWorld(scene) {
 
   function update(dt, time, phase, state) {
     const coastal = state?.chapter === 3 || phase.startsWith('tide-') || phase === 'complete';
-    const farSide = coastal || phase === 'crossing' || phase === 'echoes' || phase === 'rift' || phase === 'warden' || phase === 'resolve' || phase === 'win';
+    const farSide = coastal || phase === 'sect-report' || phase === 'crossing' || phase === 'echoes' || phase === 'rift' || phase === 'warden' || phase === 'resolve' || phase === 'win';
     snow.time.value = time;
     snow.weight.value = coastal ? .23 : farSide ? .67 : .91;
     const awake = phase === 'trial';

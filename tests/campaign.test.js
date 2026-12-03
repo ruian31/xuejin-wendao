@@ -36,6 +36,30 @@ test('damaged and unsupported saves do not prevent starting the game', () => {
   }
 });
 
+test('the sect guide resumes the right handoff before the existing north checkpoint', () => {
+  const storage = memory();
+  const campaign = createCampaign(() => storage);
+  const handoffs = [
+    ['sect-outbound', 'outbound', 'approach', 1, []],
+    ['sect-report', 'report', 'sect-report', 1, [clues.bell, clues.gate]],
+    ['sect-north', 'north', 'crossing', 2, [clues.bell, clues.gate]],
+  ];
+  for (const [checkpoint, guide, phase, chapter, journal] of handoffs) {
+    campaign.reach(checkpoint, journal);
+    const restored = createCampaign(() => storage).read();
+    assert.equal(restored.region, 'sect');
+    assert.equal(restored.guide, guide);
+    assert.equal(restored.phase, phase);
+    assert.equal(restored.chapter, chapter);
+    assert.deepEqual(restored.journal, journal);
+  }
+  campaign.reach('gate', [clues.bell, clues.gate]);
+  const restored = createCampaign(() => storage).read();
+  assert.equal(restored.region, undefined);
+  assert.equal(restored.guide, undefined);
+  assert.equal(restored.z, -27);
+});
+
 test('known saves ignore duplicate or removed journal keys', () => {
   const data = { version: 1, checkpoint: 'gate', clues: ['not-a-clue', 'altar', 'altar'] };
   const campaign = createCampaign(() => ({ getItem: () => JSON.stringify(data) }));

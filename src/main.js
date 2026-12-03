@@ -43,6 +43,13 @@ const shrine = new THREE.Vector3(0, 0, -3);
 const lantern = new THREE.Vector3(6, 0, -10);
 const circle = new THREE.Vector3(0, 0, -16.5);
 const gate = new THREE.Vector3(0, 0, -24);
+const sectGuideSpeaker = '接引弟子';
+const sectGuideGoals = {
+  arrival: ['向接引弟子打听师父', '往广场中央走，靠近接引弟子后交谈。', 'sect-guide'],
+  outbound: ['去寒灯山查探祭坛', '踏上南侧传送阵，再沿山道的灯火找到祭坛。', 'sect-portal'],
+  report: ['把裴照的线索交给接引弟子', '回到广场中央，告诉接引弟子你在寒灯山听到了什么。', 'sect-guide'],
+  north: ['前往雪驿找阿芒', '从南侧传送阵到山门外，往东北循着窗灯找阿芒。', 'sect-portal'],
+};
 const cameraOffset = new THREE.Vector3(8, 17, 21);
 const right = new THREE.Vector3(cameraOffset.z, 0, -cameraOffset.x).normalize();
 const back = new THREE.Vector3(cameraOffset.x, 0, cameraOffset.z).normalize();
@@ -187,6 +194,7 @@ let fallingStar;
 let nextStarAt = 0;
 const heavenlyMarks = new Map();
 const expeditionTarget = new THREE.Vector3();
+const lobbyCuePoint = new THREE.Vector3();
 let clock = 0;
 let hitstop = 0;
 let trauma = 0;
@@ -289,9 +297,9 @@ function grantMerit(amount, uniqueKey, announce = true) {
 }
 
 function awardStoryMerit(checkpoint, announce = false) {
-  if (!checkpoint) return;
+  if (!checkpoint || checkpoint === 'sect-outbound') return;
   grantMerit(20, 'story:gate', announce);
-  if (checkpoint !== 'gate') grantMerit(24, 'story:epilogue', announce);
+  if (['epilogue', 'tide', 'court', 'complete'].includes(checkpoint)) grantMerit(24, 'story:epilogue', announce);
   if (checkpoint === 'complete') grantMerit(36, 'story:complete', announce);
 }
 
@@ -423,6 +431,7 @@ function customInteractions() {
   const points = customRegion?.getInteractables(enemiesAlive(), {
     foxOwned: economy.hasCompanion('fox'),
     factionId: economy.view().faction.id,
+    storyGuide: state.sectGuide,
   }) ?? [];
   return [...points, ...(wildVisit?.nodes() ?? [])];
 }
@@ -675,8 +684,13 @@ function startSectDuel() {
   updateGoal();
 }
 
-async function teleportToRegion(regionId) {
+async function teleportToRegion(regionId, { quiet = false } = {}) {
   if (state.teleporting) return;
+  if (regionId === 'cold-mountain' && state.sectGuide === 'arrival') {
+    notify('先到照雪剑宗的问剑广场，向接引弟子打听寒灯山。', 3.4);
+    refreshHud();
+    return;
+  }
   const intercept = regionId === 'mist-reef' && customRegion?.id !== 'black-road' && economy.roadAmbush();
   const region = getRegion(intercept ? 'black-road' : regionId);
   if (!region || !isRegionUnlocked(region, { maxChapter: maxUnlockedStoryChapter() })) return;
@@ -686,12 +700,6 @@ async function teleportToRegion(regionId) {
     return;
   }
   if (region.kind === 'trial' && region.expeditionId) {
-    if (customRegion) {
-      regionLoader.unload();
-      customRegion = null;
-      state.customRegion = null;
-      world.root.visible = true;
-    }
     expeditionBookReturn = 'play';
     beginExpedition(region.expeditionId, region.expeditionId === 'tower' ? { mode: towerMode } : undefined);
     return;
@@ -712,6 +720,7 @@ async function teleportToRegion(regionId) {
     catch {
       state.teleporting = '';
       panelNotice = '遁光未能落地，请重试。';
+      notify(panelNotice, 3.4);
       refreshHud();
       return;
     }
@@ -723,7 +732,7 @@ async function teleportToRegion(regionId) {
     customRegion = loaded.instance;
     world.root.visible = false;
     state.customRegion = { id: customRegion.id, name: customRegion.name };
-    state.relicUnlocked = true;
+    if (!state.sectGuide || state.chapter >= 2) state.relicUnlocked = true;
     scene.background.setHex(customRegion.fogColor);
     sound.setCoast(false);
     restorePlayer();
@@ -742,10 +751,9 @@ async function teleportToRegion(regionId) {
       notify(economy.roadAmbush() === 'marked' ? '遁光被斩断 · 雪道有人截杀！' : '回到截杀处 · 储物袋还在雪道上', 4.2);
     } else if (customRegion.id === 'cave' && economy.caveWelcomeKit()) {
       notify('进洞府 · 领取三种灵草种子各一枚', 3.8);
-    } else if (anomaly.regionId === customRegion.id) {
-      notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
-    } else {
-      notify(`已御剑抵达 · ${customRegion.name}`, 2.6);
+    } else if (!quiet) {
+      if (anomaly.regionId === customRegion.id) notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
+      else notify(`已御剑抵达 · ${customRegion.name}`, 2.6);
     }
   } else {
     regionLoader.unload();
@@ -759,7 +767,13 @@ async function teleportToRegion(regionId) {
       'tide-temple': { x: 0, z: -65, chapter: 3 },
     };
     const dest = chapterSpawns[region.id];
-    if (storyRegionReturn && dest && storyRegionReturn.chapter === dest.chapter) {
+    const northDeparture = region.id === 'north-snow' && state.sectGuide === 'north';
+    if (northDeparture) {
+      state.sectGuide = null;
+      positionHero(dest.x, dest.z);
+      saveCheckpoint('gate');
+      notify('第二章 · 雪线以北', 4.3);
+    } else if (storyRegionReturn && dest && storyRegionReturn.chapter === dest.chapter) {
       state.relicUnlocked = storyRegionReturn.relicUnlocked;
       positionHero(storyRegionReturn.x, storyRegionReturn.z);
     } else if (dest) {
@@ -769,7 +783,7 @@ async function teleportToRegion(regionId) {
     storyRegionReturn = null;
     enterOutdoorVisit(currentWorldRegionId());
     sound.setCoast(state.chapter === 3);
-    notify(`已御剑归返 · ${region.name}`, 2.5);
+    if (!northDeparture) notify(`已御剑抵达 · ${region.name}`, 2.5);
   }
 
   state.teleporting = '';
@@ -883,6 +897,8 @@ function grantKillLoot(enemy) {
 
 function reset(saved = null) {
   const fromCheckpoint = Boolean(saved);
+  const startsInSect = !saved || saved.region === 'sect';
+  const hasRelic = fromCheckpoint && saved.id !== 'sect-outbound';
   awardStoryMerit(saved?.id);
   clearCombat();
   if (customRegion) {
@@ -894,10 +910,12 @@ function reset(saved = null) {
   }
   storyStartAt = clock;
   storyDamageTaken = 0;
+  dialogueQueue = [];
+  storyRegionReturn = null;
   Object.assign(state, {
     maxHealth: cultivationStats.maxHealth, maxSpirit: cultivationStats.maxSpirit,
     health: cultivationStats.maxHealth, spirit: cultivationStats.maxSpirit,
-    element: 'frost', relicUnlocked: fromCheckpoint, relicReady: fromCheckpoint, skillCooldown: 0, dashCooldown: 0,
+    element: 'frost', relicUnlocked: hasRelic, relicReady: hasRelic, skillCooldown: 0, dashCooldown: 0,
     relicCooldown: 0, phase: saved?.phase ?? 'approach', screen: saved?.screen ?? 'play', dialogue: null, notice: '', boss: null,
     muted: sound.muted, lanternUsed: saved?.journal.includes(clues.lantern) ?? false,
     objective: '', objectiveDetail: '', zone: '寒灯山道', chapter: saved?.chapter ?? 1,
@@ -905,10 +923,10 @@ function reset(saved = null) {
     ending: saved?.ending ?? null, warning: '', riftActive: false, counterReady: 0, guardReady: 0,
     route: saved?.route ?? null, tideLow: saved?.tideLow ?? false, tideLetter: saved?.tideLetter ?? false,
     tideReward: saved?.tideReward ?? false, tideWard: saved?.tideWard ?? false, tideGust: 0,
-    training: saved?.training ?? null, trainingAvailable: fromCheckpoint,
+    training: saved?.training ?? null, trainingAvailable: hasRelic, sectGuide: saved ? saved.guide ?? null : 'arrival',
   });
   positionHero(saved?.x ?? -0.6, saved?.z ?? 8.2);
-  enterOutdoorVisit(currentWorldRegionId());
+  enterOutdoorVisit(startsInSect ? 'sect' : currentWorldRegionId());
   lastHint = -100;
   windQuietUntil = clock + 1;
   windHitCooldown = 0;
@@ -926,8 +944,7 @@ function reset(saved = null) {
       : '把阿芒给我的旧灯抬高些。海对岸有座观，灯火指着那里。';
     speak('无名剑修', line, 8);
   }
-  else if (fromCheckpoint) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
-  else speak('无名剑修', '师父许青砚的传音断在寒灯山。他只来得及说「先念他们的名字」。', 8.5);
+  else if (!startsInSect) speak('无名剑修', '风雪还困不住我。上次看见的那盏灯，在东北。', 7);
   updateGoal();
   worldPhase = state.phase;
   world.update(0, clock, worldPhase, state);
@@ -937,6 +954,7 @@ function reset(saved = null) {
   music.setPaused(state.screen !== 'play');
   syncMusicMode();
   refreshHud();
+  if (startsInSect) teleportToRegion('sect', { quiet: true });
 }
 
 function showDialogue(speaker, text, duration = 7) {
@@ -1267,7 +1285,7 @@ function updateGoal() {
     if (customRegion.id === 'sect') {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
-        : ['照雪剑宗 · 宗门驻地', '西去任务殿赚灵石，东进藏宝阁换丹药功法，北登演武台大比，南踏传送阵游历九州。'];
+        : sectGuideGoals[state.sectGuide] ?? ['游历照雪剑宗', '去任务殿接悬赏，到藏宝阁补给，或找演武台的同门切磋。'];
     } else if (customRegion.id === 'market') {
       [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '北端云津仙楼可开拍；西街售材，东街炼丹铸剑。'];
     } else if (customRegion.id === 'cave') {
@@ -1305,13 +1323,15 @@ function updateGoal() {
     return;
   }
   const objectives = {
-    approach: ['调查镇妖祭坛', '沿灯火找祭坛。按 G 开山海舆图可御剑前往照雪剑宗与坊市。'],
+    approach: ['调查镇妖祭坛', '沿灯火走到祭坛前，调查师父留下的线索。'],
     trial: ['清剿破封妖物', `尚有 ${remaining} 只妖物 · 霜魈畏火，烬魈畏霜。`],
     aftermath: state.relicUnlocked
       ? ['深入北面的镇妖阵', '可先到东侧听雪灯恢复体力，镇魂铃能打断蓄势。']
-      : ['拾取镇魂铃', '回到祭坛，收取残阵中心的法宝。'],
+      : ['拾取镇魂铃', '回到祭坛中心拾取镇魂铃，之后可用它打断石傀的蓄势。'],
     boss: ['击败守印石傀', '留意地面预警，以雷克石，摇铃可断其蓄势。'],
-    return: ['开启山门', '向北经过石傀倒下的位置，调查山门。'],
+    return: state.sectGuide ? ['开启山门，带回裴照的线索', '向北走到山门，开门后回照雪剑宗复命。']
+      : ['开启山门', '向北经过石傀倒下的位置，调查山门。'],
+    'sect-report': ['返回照雪剑宗交线索', '从山门返回宗门，把石傀提到的裴照和雪驿告诉接引弟子。'],
   };
   [state.objective, state.objectiveDetail] = state.chapter === 3
     ? tide.objective(remaining)
@@ -1327,6 +1347,10 @@ function activeLandmark() {
   }
   if (customRegion) {
     const list = customInteractions();
+    if (customRegion.id === 'sect' && !enemiesAlive()) {
+      const objective = list.find((item) => item.id === sectGuideGoals[state.sectGuide]?.[2]);
+      if (objective) return expeditionTarget.set(objective.x, 0, objective.z);
+    }
     const nearest = list
       .map((item) => ({ item, d2: (item.x - player.x) ** 2 + (item.z - player.z) ** 2 }))
       .sort((a, b) => a.d2 - b.d2)[0]?.item;
@@ -1337,7 +1361,7 @@ function activeLandmark() {
   if (state.chapter === 3) return tide.landmark(player);
   if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
   if (state.phase === 'aftermath') return circle;
-  if (state.phase === 'return') return gate;
+  if (['return', 'sect-report'].includes(state.phase)) return gate;
   if (state.phase === 'crossing') return station;
   if (state.phase === 'echoes') return echoSites
     .filter((site, index) => !state.echoes[index])
@@ -1361,7 +1385,7 @@ function promptAtPlayer() {
   if (customRegion) {
     const list = customInteractions();
     const found = list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
-    return found ? { id: found.id, text: found.label } : null;
+    return found ? { id: found.id, text: found.label, x: found.x, z: found.z, height: found.height } : null;
   }
   const encounter = wildVisit?.nodes().find((item) => Math.hypot(item.x - player.x, item.z - player.z) < item.radius);
   if (encounter) return { id: encounter.id, text: encounter.label };
@@ -1370,7 +1394,8 @@ function promptAtPlayer() {
   if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
   if (!state.lanternUsed && ['aftermath', 'return'].includes(state.phase) && player.distanceTo(lantern) < 2.55) return { id: 'lantern', text: '点亮听雪灯' };
   if (state.phase === 'aftermath' && state.relicUnlocked && player.distanceTo(circle) < 3.6) return { id: 'circle', text: '进入镇妖阵' };
-  if (state.phase === 'return' && player.distanceTo(gate) < 3.4) return { id: 'gate', text: '开启山门' };
+  if (state.phase === 'return' && player.distanceTo(gate) < 3.4) return { id: 'gate', text: state.sectGuide ? '开启山门并回宗门' : '开启山门' };
+  if (state.phase === 'sect-report' && player.distanceTo(gate) < 3.4) return { id: 'sect-return', text: '回照雪剑宗交线索' };
   if (state.phase === 'crossing' && player.distanceTo(station) < 2.7) return { id: 'station', text: '和雪驿的阿芒交谈' };
   if (state.chapter === 2 && !state.journal.includes(clues.note) && player.distanceTo(trailNote) < 2.5) return { id: 'note', text: '查看雪地里的旧行记' };
   if (state.phase === 'echoes' && state.journal.includes(clues.note) && !state.journal.includes(clues.promise)
@@ -1389,6 +1414,30 @@ function promptAtPlayer() {
 
 function interactCustomRegion(nearby) {
   const id = nearby.id;
+  if (id === 'sect-guide') {
+    if (state.sectGuide === 'arrival') {
+      state.sectGuide = 'outbound';
+      saveCheckpoint('sect-outbound');
+      speak(sectGuideSpeaker, '许师叔的传音在寒灯山断了，只剩一句「先念他们的名字」。从南边的传送阵过去，循灯火查查镇妖祭坛。', 12);
+    } else if (state.sectGuide === 'report') {
+      state.sectGuide = 'north';
+      state.phase = 'crossing';
+      state.chapter = 2;
+      saveCheckpoint('sect-north');
+      speak(sectGuideSpeaker, '裴照是守雪驿的人，阿芒还在等他。传送阵能送你到山门外，往东北找有窗灯的雪驿，把镇魂铃给她看看。', 12);
+      notify('线索已交 · 雪驿可以前往', 3.8);
+      sound.play('pass');
+    }
+    updateGoal();
+    return;
+  }
+  if (id === 'sect-portal' && ['outbound', 'north'].includes(state.sectGuide)) {
+    const region = state.sectGuide === 'north' ? 'north-snow' : 'cold-mountain';
+    state.dialogue = null;
+    dialogueQueue = [];
+    teleportToRegion(region);
+    return;
+  }
   if (id === 'sect-cave') { teleportToRegion('cave'); return; }
   if (id.startsWith('cave-plot:')) { enterCavePanel(id.split(':')[1]); return; }
   if (id === 'cave-meditate') { enterCavePanel('vein'); return; }
@@ -1562,6 +1611,11 @@ function interactCustomRegion(nearby) {
 }
 
 function interact() {
+  if (state.dialogue?.speaker === sectGuideSpeaker) {
+    advanceDialogue();
+    refreshHud();
+    return;
+  }
   const nearby = promptAtPlayer();
   if (!nearby) {
     if (state.dialogue) {
@@ -1569,7 +1623,7 @@ function interact() {
       return;
     }
     if (clock - lastHint > 2) {
-      notify('靠近发光的遗迹再调查。', 1.55);
+      notify(customRegion?.id === 'sect' ? '靠近人物或传送阵后，按 F 交互。' : '靠近发光的遗迹再调查。', 1.55);
       lastHint = clock;
     }
     return;
@@ -1635,6 +1689,15 @@ function interact() {
       trauma = 0.6;
       break;
     case 'gate':
+      if (state.sectGuide) {
+        state.sectGuide = 'report';
+        state.phase = 'sect-report';
+        saveCheckpoint('sect-report');
+        state.dialogue = null;
+        dialogueQueue = [];
+        teleportToRegion('sect');
+        break;
+      }
       state.phase = 'crossing';
       state.chapter = 2;
       saveCheckpoint('gate');
@@ -1645,6 +1708,9 @@ function interact() {
       notify('第二章 · 雪线以北', 4.3);
       fx.relic(gate, 0xaadffa);
       sound.play('pass');
+      break;
+    case 'sect-return':
+      teleportToRegion('sect');
       break;
     case 'station':
       state.phase = 'echoes';
@@ -2173,13 +2239,13 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
     state.health = Math.min(state.maxHealth, state.health + 24);
     remember('gate');
     speak('守印石傀', '……裴照。我叫裴照。你师父替我留了一盏灯在雪驿，说阿芒还等着我回去。', 9);
-    notify('封印已解', 4);
+    notify('石傀已败 · 前往北面的山门', 4);
     sound.play('break', 45);
     trauma = 0.85;
   } else if (state.phase === 'trial' && enemies.every((item) => item.hp <= 0)) {
     state.phase = 'aftermath';
     speak('祭坛残响', '有铃自雪下响起。那是你师父留下的镇魂铃。', 6);
-    notify('祭坛已净化', 3.6);
+    notify('祭坛已净化 · 回阵心拾取镇魂铃', 3.6);
   } else if (state.phase === 'tide-trial' && enemies.every((item) => item.hp <= 0)) {
     saveCheckpoint('court');
     notify('潮卫已退 · 已保存至听潮洞门', 3.5);
@@ -2587,6 +2653,8 @@ function refreshHud() {
         : boss.pattern === 'ring' ? '震地 · 可闪避或在落地前弹反' : '蓄势 · 落招前一瞬摇铃';
   }
   const activeEnemies = enemiesAlive() > 0;
+  state.lobby = customRegion?.id === 'sect' && !expedition && !activeEnemies;
+  state.lobbyCue = state.lobby && Boolean(state.prompt || sectGuideGoals[state.sectGuide]);
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));
@@ -2604,7 +2672,7 @@ function refreshHud() {
   skyState = worldSky();
   if (skyState.marketNight && lastBloodMoonWindow !== skyState.window) {
     lastBloodMoonWindow = skyState.window;
-    if (state.screen === 'play') notify('子夜血月升起 · 野外妖物转强、灵石掉落翻倍，云津仙楼开启血月特场！', 4.5);
+    if (state.screen === 'play' && !state.lobby) notify('子夜血月升起 · 野外妖物转强、灵石掉落翻倍，云津仙楼开启血月特场！', 4.5);
   }
   state.sky = skyState;
   state.realm = realm;
@@ -2636,6 +2704,7 @@ function refreshHud() {
       anomaly: activeWorldAnomaly(Date.now(), { maxChapter }),
       questSummary,
       inCombat,
+      waitingForGuide: state.sectGuide === 'arrival',
     };
   } else if (state.screen === 'quests') {
     state.questsPanel = { quests: questBoard.view(), economy: state.economy, notice: panelNotice };
@@ -2742,6 +2811,7 @@ function setScreen(screen) {
 }
 
 function handleAction(action) {
+  if (state.teleporting) return;
   if (typeof action === 'object' && action) {
     if ('flight' in action) {
       flightTouch = state.screen === 'play' && action.flight === true;
@@ -3203,12 +3273,12 @@ addEventListener('resize', resize);
 
 function updateCamera(dt) {
   const terminal = state.phase === 'win' || state.phase === 'complete';
-  const lead = terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
+  const sect = !expedition && customRegion?.id === 'sect';
+  const lead = sect ? 6.4 : terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
   cameraTarget.copy(player).addScaledVector(forward, lead);
   if (impactBeat?.kind === 'execution' && !reducedMotion.matches) cameraTarget.lerp(impactBeat.point, .36);
-  const landmark = activeLandmark();
-  if (landmark && state.phase === 'approach' && player.distanceTo(shrine) < 14) {
-    cameraTarget.x = THREE.MathUtils.lerp(player.x, landmark.x, 0.18);
+  if (!customRegion && !expedition && state.phase === 'approach' && player.distanceTo(shrine) < 14) {
+    cameraTarget.x = THREE.MathUtils.lerp(player.x, shrine.x, 0.18);
   }
   cameraTarget.y = 0.42;
   focus.lerp(cameraTarget, 1 - Math.exp(-dt * 3.6));
@@ -3225,12 +3295,17 @@ function updateCamera(dt) {
   if (expedition) scene.fog.color.copy(expeditionFog[expedition.run.id]);
   else if (customRegion) scene.fog.color.setHex(customRegion.fogColor);
   else scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
-  scene.fog.density = customRegion?.id === 'mist-sea' ? mistSea.view().fogDensity : 0.017;
+  scene.fog.density = sect ? 0.008 : customRegion?.id === 'mist-sea' ? mistSea.view().fogDensity : 0.017;
   const secondForm = boss && secondForms[boss.kind];
   bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
   moon.color.copy(moonlight);
   const outdoors = !expedition && customRegion?.id !== 'cave';
-  if (outdoors) {
+  if (sect) {
+    scene.background.copy(scene.fog.color);
+    hemiLight.intensity = 2.35;
+    moon.intensity = 2.75;
+    moon.color.setHex(0xffe0b5);
+  } else if (outdoors) {
     skyTintColor.setHex(skyState.fogTint);
     scene.fog.color.lerp(skyTintColor, skyState.marketNight ? .46 : .24);
     scene.background.copy(scene.fog.color);
@@ -3245,7 +3320,7 @@ function updateCamera(dt) {
     scene.fog.color.lerp(secondForm.fog, bossMood * .74);
     moon.color.lerp(secondForm.light, bossMood * .58);
   }
-  const desired = impactBeat?.kind === 'execution' && !reducedMotion.matches ? -1.8
+  const desired = sect ? (state.lobby ? 4.0 : 1.3) : impactBeat?.kind === 'execution' && !reducedMotion.matches ? -1.8
     : state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
   zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
   setProjection();
@@ -3323,9 +3398,16 @@ function frame(now) {
       tideKeeper.object.visible = !expedition && !customRegion && state.chapter === 3 && player.z > -89;
       if (tideKeeper.object.visible) tideKeeper.update(animating ? dt : 0, worldClock, player.distanceToSquared(tideKeeper.object.position) < 11);
     }
-    fx.landmark(activeLandmark(), worldClock, !!currentPrompt);
+    const landmark = activeLandmark();
+    fx.landmark(state.lobby ? null : landmark, worldClock, !!currentPrompt);
     fx.update(animating ? dt : 0, worldClock);
     updateCamera(dt);
+    if (state.lobbyCue && state.screen === 'play' && !state.dialogue && (currentPrompt || landmark)) {
+      const target = currentPrompt || landmark;
+      const height = currentPrompt?.height ?? (target.z > 5.5 ? 1.0 : 2.35);
+      lobbyCuePoint.set(target.x, groundHeight(target.x, target.z) + height, target.z).project(camera);
+      hud.positionLobbyCue((lobbyCuePoint.x + 1) * innerWidth * 0.5, (1 - lobbyCuePoint.y) * innerHeight * 0.5);
+    }
   }
   renderer.render(scene, camera);
 }

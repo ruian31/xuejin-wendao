@@ -11,11 +11,12 @@ function escapeHtml(text) {
 }
 
 export function renderWorldMapPanel(container, model) {
-  const { currentRegionId, selectedRegionId, maxChapter, anomaly, questSummary, inCombat } = model;
+  const { currentRegionId, selectedRegionId, maxChapter, anomaly, questSummary, inCombat, waitingForGuide } = model;
   const selected = worldRegions.find((item) => item.id === selectedRegionId) ?? worldRegions[0];
   const unlocked = isRegionUnlocked(selected, { maxChapter });
   const isHere = selected.id === currentRegionId;
   const isAnomalyHere = anomaly?.regionId === selected.id;
+  const needsGuide = waitingForGuide && selected.id === 'cold-mountain';
 
   const lines = worldRoutes.map(([aId, bId]) => {
     const a = worldRegions.find((r) => r.id === aId);
@@ -47,6 +48,7 @@ export function renderWorldMapPanel(container, model) {
 
   const buttonLabel = !unlocked
     ? `需主线推进至第 ${selected.chapter} 章解锁`
+    : needsGuide ? '先与问剑广场的接引弟子交谈'
     : inCombat
       ? '平息当前战斗后可御剑传送'
       : isHere
@@ -85,7 +87,7 @@ export function renderWorldMapPanel(container, model) {
         ${isAnomalyHere ? `<div class="world-anomaly-box"><strong>天地异象 · ${escapeHtml(anomaly.title)}</strong>${escapeHtml(anomaly.detail)}</div>` : ''}
         ${anomaly && !isAnomalyHere ? `<div class="world-anomaly-box"><strong>当前异象在「${escapeHtml(worldRegions.find((r) => r.id === anomaly.regionId)?.name || '')}」</strong>${escapeHtml(anomaly.title)}</div>` : ''}
         <button type="button" class="world-teleport-btn" data-action="world-teleport:${selected.id}"
-          ${(!unlocked || inCombat || isHere) ? 'disabled' : ''}>${escapeHtml(buttonLabel)}</button>
+          ${(!unlocked || inCombat || isHere || needsGuide) ? 'disabled' : ''}>${escapeHtml(buttonLabel)}</button>
       </aside>
     </div>`;
 }

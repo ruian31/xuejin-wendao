@@ -219,6 +219,7 @@ export function createNpcFigure(root, x, z, {
   trimColor = 0x5c8ab5,
   rotationY = 0,
   hasSword = true,
+  gesture,
 } = {}) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -242,19 +243,50 @@ export function createNpcFigure(root, x, z, {
   bun.position.set(0, 1.82, -0.04);
   body.add(skirt, torso, head, bun);
 
+  const sleeves = [];
+  if (gesture) {
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(.251, .271, .125, 8), trimMat);
+    belt.position.y = .94;
+    body.add(belt);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(side * .235, 1.36, .035);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(.102, .147, .40, 7), robeMat);
+      sleeve.position.y = -.184;
+      const hand = new THREE.Mesh(new THREE.IcosahedronGeometry(.077, 0), skinMat);
+      hand.position.y = -.391;
+      arm.add(sleeve, hand);
+      arm.rotation.set(-.58, 0, -side * .53);
+      body.add(arm);
+      sleeves.push(arm);
+    }
+  }
+
   if (hasSword) {
     const blade = new THREE.Mesh(
       new THREE.BoxGeometry(0.06, 1.35, 0.03),
       new THREE.MeshStandardMaterial({ color: 0xb7e7ff, emissive: 0x3b7aa8, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.25 }),
     );
-    blade.position.set(0.12, 1.25, -0.26);
-    blade.rotation.z = -0.34;
-    body.add(blade);
+    if (gesture === 'practice') {
+      blade.position.set(.015, -.52, .39);
+      blade.rotation.x = Math.PI * .49;
+      sleeves[1].add(blade);
+    } else {
+      blade.position.set(0.12, 1.25, -0.26);
+      blade.rotation.z = -0.34;
+      body.add(blade);
+    }
   }
   group.add(body);
   root.add(group);
   return (time) => {
     body.position.y = Math.sin(time * 2.1 + x) * 0.035;
+    if (gesture === 'practice') {
+      const swing = Math.sin(time * 1.75 + x);
+      sleeves[0].rotation.set(-.6, 0, -.76 + swing * .29);
+      sleeves[1].rotation.set(-.9 + swing * .53, swing * .71, .64);
+      body.rotation.y = .28 * swing;
+    }
   };
 }
 
@@ -282,6 +314,7 @@ export function disposeHierarchy(root) {
   const materials = new Set();
   const textures = new Set();
   root.traverse((obj) => {
+    if (obj.isInstancedMesh) obj.dispose();
     if (obj.geometry) geometries.add(obj.geometry);
     if (obj.material) {
       const list = Array.isArray(obj.material) ? obj.material : [obj.material];

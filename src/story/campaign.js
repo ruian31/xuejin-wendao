@@ -6,6 +6,9 @@ const key = 'xuejin-journey';
 const version = 1;
 const knownClues = Object.keys(clues);
 const positions = {
+  'sect-outbound': { chapter: 1, phase: 'approach', region: 'sect', guide: 'outbound', name: '问剑广场' },
+  'sect-report': { chapter: 1, phase: 'sect-report', region: 'sect', guide: 'report', name: '问剑广场' },
+  'sect-north': { chapter: 2, phase: 'crossing', region: 'sect', guide: 'north', name: '问剑广场' },
   gate: { chapter: 2, phase: 'crossing', x: 0, z: -27, name: '山门' },
   epilogue: { chapter: 2, phase: 'win', screen: 'chapter-end', x: 0, z: -55.3, name: '封雪台' },
   tide: { chapter: 3, phase: 'tide-arrival', x: tideLandmarks.entry.x, z: tideLandmarks.entry.z, name: '潮生观入口' },
@@ -19,7 +22,7 @@ function validate(data) {
   const { checkpoint } = data;
   const ending = data.ending === 'rest' || data.ending === 'carry' ? data.ending : null;
   const route = data.route === 'west' || data.route === 'east' ? data.route : null;
-  if (checkpoint !== 'gate' && !ending) return null;
+  if (['epilogue', 'tide', 'court', 'complete'].includes(checkpoint) && !ending) return null;
   if (['court', 'complete'].includes(checkpoint) && !route) return null;
   const ids = Array.isArray(data.clues) ? data.clues.filter((id) => scrollNames.has(id)) : [];
   const tideReward = data.tideReward === true;

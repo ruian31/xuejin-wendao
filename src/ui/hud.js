@@ -327,6 +327,9 @@ export function createHud(root, onAction) {
   root.innerHTML = `
     <div class="hud-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <section class="story-rail" aria-label="章节与任务">
+      <header class="lobby-location" data-ref="lobbyLocation" hidden>
+        <strong>照雪剑宗</strong><span data-ref="lobbyZone">问剑广场</span>
+      </header>
       <header class="game-brand">
         <div class="game-wordmark"><h1>雪烬问道</h1><span class="game-seal" aria-hidden="true">照<br>雪</span></div>
         <div class="wordmark-foot">SNOWBOUND DAO</div>
@@ -356,6 +359,7 @@ export function createHud(root, onAction) {
       <button type="button" class="minimap" data-action="map" data-ref="minimapButton" aria-label="打开山行图与线索（Tab）" title="山行图与线索（Tab）">${minimap()}</button>
       <div class="map-label"><span data-ref="mapZone">寒灯山道</span><kbd>Tab</kbd></div>
       <div class="utilities">
+        <button type="button" class="utility-button" data-ref="lobbyTravel" data-action="world-map" title="山海舆图（G）" aria-label="山海舆图（G）" hidden>${icon('map')}</button>
         ${utility('mute', 'sound', '切换声音（M）')}
         ${utility('help', 'help', '操作说明（H）')}
         ${utility('pause', 'pause', '暂停（Esc）')}
@@ -377,6 +381,10 @@ export function createHud(root, onAction) {
       <div class="boss-warning" data-ref="warning" role="status" hidden></div>
     </div>
     <div class="hud-notice" data-ref="notice" role="status" hidden></div>
+    <div class="lobby-cue" data-ref="lobbyCue" hidden>
+      <i aria-hidden="true"></i>
+      <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
+    </div>
     <div class="story-prompts">
       <button type="button" class="interact-prompt" data-ref="prompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
       <button type="button" class="dialogue-panel" data-ref="dialogue" data-action="dialogue" hidden>
@@ -828,6 +836,10 @@ export function createHud(root, onAction) {
   let previousTraining;
   let previousWorldPanelSig = '';
   return {
+    positionLobbyCue(x, y) {
+      refs.lobbyCue.style.setProperty('--cue-x', `${Math.round(x)}px`);
+      refs.lobbyCue.style.setProperty('--cue-y', `${Math.round(y)}px`);
+    },
     update(state) {
       const element = elements[state.element] ? state.element : 'frost';
       const screen = screens[state.screen] ? state.screen : 'play';
@@ -835,6 +847,11 @@ export function createHud(root, onAction) {
       const expeditionActive = Boolean(state.expeditionActive);
       const customRegion = state.customRegion;
       const tower = state.tower;
+      const lobby = Boolean(state.lobby);
+      root.toggleAttribute('data-sect-lobby', lobby);
+      refs.lobbyLocation.hidden = !lobby;
+      refs.lobbyTravel.hidden = !lobby;
+      if (lobby) setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
       setAttribute(root, 'data-route', Object.hasOwn(routes, state.route) ? state.route : '');
@@ -980,14 +997,17 @@ export function createHud(root, onAction) {
       setText(refs.mapZone, state.zone || '寒灯山道');
       setText(refs.objective, state.objective);
       setText(refs.objectiveDetail, state.objectiveDetail);
-      refs.prompt.hidden = !state.prompt || !isPlaying;
+      refs.prompt.hidden = !state.prompt || !isPlaying || lobby;
       if (state.prompt) setText(refs.prompt.lastElementChild, state.prompt);
+      refs.lobbyCue.hidden = !state.lobbyCue || !isPlaying || Boolean(state.dialogue);
+      refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby;
+      if (lobby && state.prompt) setText(refs.lobbyPrompt.lastElementChild, state.prompt);
       refs.dialogue.hidden = !state.dialogue || !isPlaying;
       if (state.dialogue) {
         setText(refs.speaker, state.dialogue.speaker);
         setText(refs.dialogueText, state.dialogue.text);
-        refs.dialogueKey.hidden = Boolean(state.prompt);
-        setText(refs.dialogueCaption, state.prompt ? '收起 ×' : '继续 ↓');
+        refs.dialogueKey.hidden = Boolean(state.prompt) && !lobby;
+        setText(refs.dialogueCaption, state.prompt && !lobby ? '收起 ×' : '继续 ↓');
       }
       const warning = state.boss && isPlaying ? state.warning : '';
       refs.notice.hidden = !state.notice || !isPlaying || Boolean(warning);

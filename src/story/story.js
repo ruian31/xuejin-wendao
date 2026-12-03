@@ -34,7 +34,7 @@ export const clues = {
 
 export function northernObjective(phase, echoes, remaining) {
   switch (phase) {
-    case 'crossing': return ['到雪驿寻灯', '穿过山门，往东北循着窗灯找等候的人。'];
+    case 'crossing': return ['前往雪驿找阿芒', '往东北循着窗灯走，到雪驿后向阿芒出示镇魂铃。'];
     case 'echoes': return ['唤醒断霜桥北岸的回声', `回声 ${echoes.filter(Boolean).length} / 2 · 玄火融碑，惊雷通盘。先沿桥中央过河。`];
     case 'rift': return remaining > 0
       ? ['保护已点亮的回声', `拦住 ${remaining} 只寻声而来的妖物，再去封雪台。`]
