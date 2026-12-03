@@ -18,6 +18,10 @@ import { createRealmVisuals } from './realm-visuals.js';
 import { createDailyLedger, dailyDateKey, dailySeedForDate, isChallengeMode } from './daily-tower.js';
 import { encodeJadeSlip, importJadeSlip } from './jade-slip.js';
 import { computeReportRank, formatShareText, renderReportCard } from './report-card.js';
+import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
+import { createRegionLoader } from './regions/loader.js';
+import { createSectEconomy, itemCatalog } from './inventory.js';
+import { createQuestBoard } from './sect-quests.js';
 
 const game = document.querySelector('#game');
 const elementData = {
@@ -107,7 +111,9 @@ let baseHeight = 18.7;
 let zoom = 0;
 const world = createWorld(scene);
 const expeditionWorld = createExpeditionWorld(scene);
-const groundHeight = (x, z) => z > 60 ? 0 : world.groundHeight(x, z);
+let customRegion = null;
+const regionLoader = createRegionLoader(scene, { resolveRegion: getRegion });
+const groundHeight = (x, z) => customRegion ? customRegion.groundHeight(x, z) : z > 60 ? 0 : world.groundHeight(x, z);
 const fx = createEffects(scene, camera, game, { groundHeight });
 const sound = createAudio();
 const music = createMusic();
@@ -137,8 +143,19 @@ let campaign = createCampaign();
 let cultivation = createCultivation();
 let realms = createRealmJourney();
 let dailyLedger = createDailyLedger();
+let economy = createSectEconomy();
+let questBoard = createQuestBoard();
 let realm = realms.view();
 let cultivationStats = characterStats();
+let selectedMapRegion = 'sect';
+let pavilionTab = 'shop';
+let pavilionInMarket = false;
+let panelNotice = '';
+let worldPanelReturn = 'play';
+let pillShieldUntil = 0;
+let pillShieldRatio = 1;
+let storyRegionReturn = null;
+let customDuelActive = false;
 let towerMode = 'standard';
 let towerDailyDate = null;
 let towerDamageTaken = 0;
@@ -210,10 +227,11 @@ const techniques = createElementTechniques({
 
 function characterStats() {
   const stats = cultivation.stats();
+  const swordBonus = economy?.bonuses().damageBonus ?? 0;
   return {
     maxHealth: stats.maxHealth + realm.rank * 7,
     maxSpirit: stats.maxSpirit + realm.rank * 6,
-    damageScale: stats.damageScale * (1 + realm.rank * .045),
+    damageScale: stats.damageScale * (1 + realm.rank * .045) * (1 + swordBonus),
   };
 }
 
@@ -334,8 +352,212 @@ function reloadProgressStores() {
   cultivation = createCultivation();
   realms = createRealmJourney();
   dailyLedger = createDailyLedger();
+  economy = createSectEconomy();
+  questBoard = createQuestBoard();
   realm = realms.view();
   cultivationStats = characterStats();
+}
+
+function currentWorldRegionId() {
+  if (expedition?.run.id === 'tower') return 'tower-peak';
+  if (customRegion) return customRegion.id;
+  if (state.chapter === 3) return 'tide-temple';
+  if (state.chapter === 2) return 'north-snow';
+  return 'cold-mountain';
+}
+
+function maxUnlockedStoryChapter() {
+  const saved = campaign.read();
+  return Math.max(state.chapter || 1, saved?.chapter || 1);
+}
+
+function spawnWildsPatrol() {
+  if (customRegion?.id !== 'mist-reef') return;
+  addEnemy('frost', -6.8, -1.2, 0.25, { name: '寒林霜魈', wildsDrop: true });
+  addEnemy('ember', 6.4, -2.5, 0.45, { name: '林间烬魈', wildsDrop: true });
+  addEnemy('sentinel', -1.8, -8.5, 0.65, { name: '灵脉戍卫', wildsDrop: true });
+}
+
+function startSectDuel() {
+  if (customRegion?.id !== 'sect' || enemiesAlive() > 0) return;
+  customDuelActive = true;
+  const info = economy.view();
+  const names = ['内门师兄·陆沉', '真传师姐·苏岚', '剑阁长老·谢凛', '护法剑尊·白川'];
+  const name = names[Math.min(names.length - 1, info.sectRank)];
+  const hp = 210 + info.sectRank * 55;
+  const dmg = 18 + info.sectRank * 4;
+  state.relicUnlocked = true;
+  restorePlayer();
+  boss = addEnemy('warden', 0, -14.2, 0.7, { name, hp, damage: dmg, sectDuel: true });
+  speak(name, '请赐教。接下我三招不退，方算照雪剑宗栋梁！', 6);
+  fx.relic(boss.actor.object.position, 0x99dfff);
+  sound.play('pass');
+  syncMusicMode();
+  updateGoal();
+}
+
+async function teleportToRegion(regionId) {
+  const region = getRegion(regionId);
+  if (!region || !isRegionUnlocked(region, { maxChapter: maxUnlockedStoryChapter() })) return;
+  if (expedition) return;
+  if (enemiesAlive() > 0) {
+    notify('平息当前战斗后方可御剑传送。', 2.2);
+    return;
+  }
+  if (region.kind === 'trial' && region.expeditionId) {
+    if (customRegion) {
+      regionLoader.unload();
+      customRegion = null;
+      state.customRegion = null;
+      world.root.visible = true;
+    }
+    expeditionBookReturn = 'play';
+    beginExpedition(region.expeditionId, region.expeditionId === 'tower' ? { mode: towerMode } : undefined);
+    return;
+  }
+
+  state.teleporting = region.name;
+  refreshHud();
+  sound.play('dash');
+  clearCombat();
+  customDuelActive = false;
+
+  if (region.lazy) {
+    if (!customRegion) {
+      storyRegionReturn = { x: player.x, z: player.z, chapter: state.chapter };
+    }
+    const loaded = await regionLoader.enter(region.id);
+    if (!loaded) {
+      state.teleporting = '';
+      refreshHud();
+      return;
+    }
+    customRegion = loaded.instance;
+    world.root.visible = false;
+    state.customRegion = { id: customRegion.id, name: customRegion.name };
+    state.relicUnlocked = true;
+    scene.background.setHex(customRegion.fogColor);
+    sound.setCoast(false);
+    restorePlayer();
+    positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
+    if (anomaly.regionId === customRegion.id) {
+      notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
+    } else {
+      notify(`已御剑抵达 · ${customRegion.name}`, 2.6);
+    }
+  } else {
+    regionLoader.unload();
+    customRegion = null;
+    state.customRegion = null;
+    world.root.visible = true;
+    scene.background.setHex(0x182b46);
+    const chapterSpawns = {
+      'cold-mountain': { x: 0, z: 7.5, chapter: 1 },
+      'north-snow': { x: 0, z: -27, chapter: 2 },
+      'tide-temple': { x: 0, z: -65, chapter: 3 },
+    };
+    const dest = chapterSpawns[region.id];
+    if (storyRegionReturn && dest && storyRegionReturn.chapter === dest.chapter) {
+      positionHero(storyRegionReturn.x, storyRegionReturn.z);
+    } else if (dest) {
+      if (state.chapter < dest.chapter) state.chapter = dest.chapter;
+      positionHero(dest.x, dest.z);
+    }
+    storyRegionReturn = null;
+    sound.setCoast(state.chapter === 3);
+    notify(`已御剑归返 · ${region.name}`, 2.5);
+  }
+
+  state.teleporting = '';
+  updateGoal();
+  syncMusicMode();
+  setScreen('play');
+  sound.play('pass');
+}
+
+function useConsumable(id) {
+  const item = itemCatalog[id];
+  if (!item) return;
+  if (!economy.consumeItem(id)) {
+    notify(`${item.name}已用尽，可去藏宝阁购入或炼丹。`, 2.0);
+    return;
+  }
+  if (id === 'heal_pill') {
+    state.health = Math.min(state.maxHealth, state.health + 48);
+    fx.burst(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1), 0x8ef2c8, 22, 2.2);
+    fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1.8), '+48 气血', 0x9ef5d0, true);
+    sound.play('interact');
+    notify('服下回春丹 · 气血回涌', 1.8);
+  } else if (id === 'spirit_pill') {
+    state.spirit = Math.min(state.maxSpirit, state.spirit + 65);
+    state.skillCooldown = 0;
+    fx.charge(player, 0x93dfff);
+    fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 1.8), '+65 灵力', 0x9fe4ff, true);
+    sound.play('pass');
+    notify('服下聚灵丹 · 灵力充盈', 1.8);
+  } else if (id === 'thunder_talisman') {
+    const targets = enemies.filter((e) => e.hp > 0 && e.delay <= 0)
+      .sort((a, b) => a.actor.object.position.distanceToSquared(player) - b.actor.object.position.distanceToSquared(player));
+    for (let i = 0; i < 3; i++) {
+      const foe = targets[i % Math.max(1, targets.length)];
+      const strikePos = foe ? foe.actor.object.position.clone() : player.clone().addScaledVector(heading, 3.2 + i * 1.4);
+      fx.reaction?.(strikePos, 'judgment', 2.9);
+      if (foe) {
+        damageEnemy(foe, 62, 0xd8c2ff, true, 0.25, '引雷符', 1);
+        hitPoise(foe, 24);
+      }
+    }
+    sound.play('heavenly-strike');
+    notify('祭出九霄引雷符 · 天雷轰顶！', 2.1);
+  } else if (id === 'ward_talisman' || id === 'foundation_pill') {
+    const isFoundation = id === 'foundation_pill';
+    pillShieldUntil = clock + (isFoundation ? 30 : 15);
+    pillShieldRatio = isFoundation ? 0.55 : 0.6;
+    fx.relic(player, isFoundation ? 0xffe49e : 0xa5e8ff);
+    sound.play('relic');
+    notify(isFoundation ? '服下筑基护劫丹 · 30 秒护劫灵盾！' : '激活护雪金符 · 15 秒强力减伤', 2.8);
+  }
+  refreshHud();
+}
+
+function notifyQuestUpdates(updates) {
+  for (const item of updates) {
+    if (item.ready) notify(`悬赏达成 · 「${item.title}」可回任务殿领灵石！`, 3.4);
+  }
+}
+
+function grantKillLoot(enemy) {
+  const isBoss = Boolean(enemy.large);
+  const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
+  const inAnomaly = anomaly.regionId === currentWorldRegionId();
+  let stones = isBoss ? 52 : 14;
+  if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
+  economy.addStones(stones);
+  economy.addItem('monster_core', isBoss ? 2 : 1);
+  if (isBoss) economy.addItem('cold_iron', inAnomaly ? 2 : 1);
+  else if (inAnomaly && anomaly.bonusMaterial) economy.addItem(anomaly.bonusMaterial, 1);
+
+  const labelPos = enemy.actor.object.position.clone().add(new THREE.Vector3(0, isBoss ? 3.1 : 1.7, 0));
+  fx.label(labelPos, `+${stones} 灵石`, 0xffe19c, isBoss);
+
+  if (enemy.sectDuel) {
+    customDuelActive = false;
+    economy.addContribution(35);
+    grantMerit(14);
+    notifyQuestUpdates(questBoard.record('sect_duel', 1));
+    notify(`宗门大比获胜！获 ${stones} 灵石、35 宗门贡献与 14 道行`, 4.0);
+    sound.play('victory');
+    return;
+  }
+  notifyQuestUpdates(questBoard.record(isBoss ? 'kill_boss' : 'kill_any', 1));
+  if (isBoss) notifyQuestUpdates(questBoard.record('gather_iron', inAnomaly ? 2 : 1));
+  if (customRegion?.id === 'mist-reef' && isBoss) {
+    grantMerit(16);
+    notify(`斩落寒林妖王！获 ${stones} 灵石与寒铁精髓`, 3.6);
+    sound.play('victory');
+  }
 }
 
 function reset(saved = null) {
@@ -449,6 +671,7 @@ function beginExpedition(id, options = {}) {
   }
   positionHero(0, expeditionOriginZ + 7);
   world.root.visible = false;
+  if (customRegion) customRegion.root.visible = false;
   expeditionWorld.open(id);
   scene.background.copy(expeditionFog[id]);
   sound.setCoast(false);
@@ -559,6 +782,7 @@ function beginBreakthrough() {
   restorePlayer();
   positionHero(0, expeditionOriginZ + 4);
   world.root.visible = false;
+  if (customRegion) customRegion.root.visible = false;
   expeditionWorld.open('breakthrough');
   scene.background.copy(expeditionFog.breakthrough);
   sound.setCoast(false);
@@ -650,8 +874,13 @@ function returnFromExpedition() {
   const previous = expeditionReturn;
   clearCombat();
   expeditionWorld.close();
-  world.root.visible = true;
-  scene.background.setHex(0x182b46);
+  if (customRegion) {
+    customRegion.root.visible = true;
+    scene.background.setHex(customRegion.fogColor);
+  } else {
+    world.root.visible = true;
+    scene.background.setHex(0x182b46);
+  }
   expedition = expeditionReturn = null;
   Object.assign(state, previous.state, { expeditionActive: false, expeditionResult: null, muted: sound.muted });
   dialogueQueue = previous.dialogueQueue;
@@ -697,8 +926,24 @@ function updateGoal() {
     state.enemiesLeft = remaining;
     return;
   }
+  if (customRegion) {
+    if (customRegion.id === 'sect') {
+      [state.objective, state.objectiveDetail] = remaining > 0
+        ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
+        : ['照雪剑宗 · 宗门驻地', '西去任务殿赚灵石，东进藏宝阁换丹药功法，北登演武台大比，南踏传送阵游历九州。'];
+    } else if (customRegion.id === 'market') {
+      [state.objective, state.objectiveDetail] = ['云津坊市 · 仙家集市', '西侧云津商会高价收购灵材且丹符 9 折，东侧百草丹阁可炼丹铸剑。'];
+    } else if (customRegion.id === 'mist-reef') {
+      [state.objective, state.objectiveDetail] = remaining > 0
+        ? ['寒霜妖林 · 猎妖采药', `林中尚有 ${remaining} 只妖物。击杀掉灵石与内丹，两侧可采寒霜灵草与寒铁矿脉。`]
+        : ['寒霜妖林 · 妖王古坛', '林间巡逻妖物已清，可前往北端妖王古坛挑战妖王，或继续采集灵材。'];
+    }
+    state.enemiesLeft = remaining;
+    lastHudAt = -1;
+    return;
+  }
   const objectives = {
-    approach: ['调查镇妖祭坛', '沿灯火找祭坛。打开山行录可查看三章，或先试剑修行。'],
+    approach: ['调查镇妖祭坛', '沿灯火找祭坛。按 G 开山海舆图可御剑前往照雪剑宗与坊市。'],
     trial: ['清剿破封妖物', `尚有 ${remaining} 只妖物 · 霜魈畏火，烬魈畏霜。`],
     aftermath: state.relicUnlocked
       ? ['深入北面的镇妖阵', '可先到东侧听雪灯恢复体力，镇魂铃能打断蓄势。']
@@ -717,6 +962,13 @@ function activeLandmark() {
   if (expedition) {
     const point = expedition.landmark();
     return point ? expeditionTarget.set(point.x, 0, expeditionOriginZ + point.z) : null;
+  }
+  if (customRegion) {
+    const list = customRegion.getInteractables(enemiesAlive());
+    const nearest = list
+      .map((item) => ({ item, d2: (item.x - player.x) ** 2 + (item.z - player.z) ** 2 }))
+      .sort((a, b) => a.d2 - b.d2)[0]?.item;
+    return nearest ? expeditionTarget.set(nearest.x, 0, nearest.z) : null;
   }
   if (state.chapter === 3) return tide.landmark(player);
   if (state.phase === 'approach' || (state.phase === 'aftermath' && !state.relicUnlocked)) return shrine;
@@ -742,6 +994,11 @@ function promptAtPlayer() {
     const text = point && player.distanceToSquared(point) < 2.6 ** 2 && expedition.prompt(enemiesAlive());
     return text ? { id: `expedition-${expedition.run.stage}-${text}`, text } : null;
   }
+  if (customRegion) {
+    const list = customRegion.getInteractables(enemiesAlive());
+    const found = list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
+    return found ? { id: found.id, text: found.label } : null;
+  }
   if (state.chapter === 3) return tide.prompt(player);
   if (state.phase === 'approach' && player.distanceTo(shrine) < 4.25) return { id: 'shrine', text: '调查镇妖祭坛' };
   if (state.phase === 'aftermath' && !state.relicUnlocked && player.distanceTo(shrine) < 4.25) return { id: 'relic', text: '拾取镇魂铃' };
@@ -764,6 +1021,88 @@ function promptAtPlayer() {
   return null;
 }
 
+function interactCustomRegion(nearby) {
+  const id = nearby.id;
+  if (id.endsWith('-portal')) {
+    selectedMapRegion = currentWorldRegionId();
+    worldPanelReturn = 'play';
+    setScreen('world-map');
+    return;
+  }
+  if (id === 'sect-quests') {
+    panelNotice = '';
+    worldPanelReturn = 'play';
+    setScreen('quests');
+    return;
+  }
+  if (id === 'sect-pavilion' || id === 'market-merchant' || id === 'market-alchemy') {
+    panelNotice = '';
+    pavilionInMarket = id.startsWith('market-');
+    pavilionTab = id === 'market-alchemy' ? 'forge' : 'shop';
+    worldPanelReturn = 'play';
+    setScreen('pavilion');
+    return;
+  }
+  if (id === 'sect-duel') {
+    startSectDuel();
+    return;
+  }
+  if (id === 'sect-cave') {
+    const claimed = economy.claimCaveRewards();
+    if (!claimed.ok) {
+      notify(claimed.error, 2.5);
+      return;
+    }
+    grantMerit(claimed.insight);
+    restorePlayer();
+    fx.relic(player, 0x93f2d6);
+    sound.play('breakthrough');
+    notify(`洞府吐纳圆满 · 领${claimed.rankName}俸禄 ${claimed.stones} 灵石、道行 +${claimed.insight}`, 3.8);
+    refreshHud();
+    return;
+  }
+  if (id === 'market-rumor') {
+    const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
+    const targetName = getRegion(anomaly.regionId)?.name || '寒霜妖林';
+    speak('黑市奇人', `方才有人传音，${targetName}正逢「${anomaly.title}」——${anomaly.detail} 至于许青砚长老的踪迹，听闻北边海口还有旧镜未熄。`, 9);
+    return;
+  }
+  if (id.startsWith('wilds-herb-') || id.startsWith('wilds-iron-')) {
+    const node = customRegion.harvest?.(id);
+    if (!node) return;
+    if (node.kind === 'herb') {
+      economy.addItem('frost_herb', 1);
+      economy.addStones(8);
+      fx.burst(new THREE.Vector3(node.x, 0.7, node.z), 0x8ef5d8, 18, 2.2);
+      notify('采得寒霜灵草 ×1、灵石 +8', 2.0);
+      notifyQuestUpdates(questBoard.record('gather_herb', 1));
+    } else {
+      economy.addItem('cold_iron', 1);
+      economy.addStones(16);
+      fx.burst(new THREE.Vector3(node.x, 0.7, node.z), 0x9ecbff, 22, 2.6);
+      sound.play('break');
+      notify('采得寒铁精髓 ×1、灵石 +16', 2.2);
+      notifyQuestUpdates(questBoard.record('gather_iron', 1));
+    }
+    refreshHud();
+    return;
+  }
+  if (id === 'wilds-boss') {
+    const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
+    const boosted = anomaly.regionId === 'mist-reef';
+    boss = addEnemy('boss', 0, -17.5, 0.8, {
+      name: boosted ? '异象妖王·玄冰石魔' : '寒林石妖王',
+      hp: boosted ? 290 : 230,
+      damage: boosted ? 24 : 20,
+    });
+    speak(boss.actor.object.name, '擅闯古林灵脉者，留下灵石与性命！', 6);
+    fx.relic(boss.actor.object.position, 0xffa685);
+    sound.play('warning');
+    syncMusicMode();
+    updateGoal();
+  }
+}
+
 function interact() {
   const nearby = promptAtPlayer();
   if (!nearby) {
@@ -782,6 +1121,11 @@ function interact() {
   if (expedition) {
     if (nearby.id === 'expedition-cache') expedition.openCache();
     else expedition.interact(state.element, enemiesAlive());
+    refreshHud();
+    return;
+  }
+  if (customRegion) {
+    interactCustomRegion(nearby);
     refreshHud();
     return;
   }
@@ -1046,6 +1390,22 @@ function moveActor(position, x, z, radius) {
     position.y = 0;
     return;
   }
+  if (customRegion) {
+    for (const obstacle of customRegion.obstacles) {
+      const dx = position.x - obstacle.x;
+      const dz = position.z - obstacle.z;
+      const min = radius + obstacle.r;
+      if (dx * dx + dz * dz < min * min) {
+        const dist = Math.max(0.001, Math.hypot(dx, dz));
+        position.x = obstacle.x + (dist > 0.001 ? dx / dist : 1) * min;
+        position.z = obstacle.z + (dist > 0.001 ? dz / dist : 0) * min;
+      }
+    }
+    position.x = clamp(position.x, customRegion.bounds.minX + radius, customRegion.bounds.maxX - radius);
+    position.z = clamp(position.z, customRegion.bounds.minZ + radius, customRegion.bounds.maxZ - radius);
+    position.y = customRegion.groundHeight(position.x, position.z);
+    return;
+  }
   for (const obstacle of world.obstacles) {
     const dx = position.x - obstacle.x;
     const dz = position.z - obstacle.z;
@@ -1143,7 +1503,7 @@ function startSkill() {
   queuedAttack = false;
   relicPulse = 0;
   state.spirit -= 23;
-  state.skillCooldown = 2.25 * (1 - towerPerk('focus') * .08) * (towerBoon('breath') ? .75 : 1);
+  state.skillCooldown = 2.25 * (1 - towerPerk('focus') * .08) * (towerBoon('breath') ? .75 : 1) * economy.bonuses().skillCooldownScale;
   faceTarget(7.3);
   skill = { t: 0, released: false, element: state.element, direction: heading.clone() };
   fx.charge(player, elementData[state.element].color);
@@ -1314,7 +1674,12 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   hideMarks(enemy);
   enemy.lifeBar.visible = false;
   fx.burst(position.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 0.8), enemy.color, enemy.large ? 75 : 26, enemy.large ? 5 : 2.9);
+  grantKillLoot(enemy);
   if (expedition) return;
+  if (customRegion) {
+    updateGoal();
+    return;
+  }
   if (enemy.kind === 'tideboss') {
     state.phase = 'tide-ending';
     restorePlayer();
@@ -1365,6 +1730,10 @@ function damageHero(amount, source) {
     amount = Math.ceil(amount * .6);
     fx.charge(player, 0xd8bb7f);
   }
+  if (clock < pillShieldUntil) {
+    amount = Math.ceil(amount * pillShieldRatio);
+    fx.charge(player, 0xffe49e);
+  }
   amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1));
   if (expedition?.run.id === 'tower') towerDamageTaken += amount;
   else if (!expedition) storyDamageTaken += amount;
@@ -1388,6 +1757,18 @@ function damageHero(amount, source) {
   if (state.health > 0) return;
   if (expedition) {
     expedition.fail();
+    return;
+  }
+  if (customRegion) {
+    clearCombat();
+    customDuelActive = false;
+    restorePlayer();
+    positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    if (customRegion.id === 'mist-reef') spawnWildsPatrol();
+    notify(customRegion.id === 'sect' ? '演武切磋落败 · 休整后可再登演武台' : '道身受创 · 已遁回传送阵旁调息', 3.2);
+    sound.play('defeat');
+    updateGoal();
+    refreshHud();
     return;
   }
   state.screen = 'death';
@@ -1449,11 +1830,12 @@ function updateActions(dt) {
     if (!attack.applied && attack.t >= attack.contact) {
       attack.applied = true;
       const rules = combatRules(state.training);
+      const bonuses = economy.bonuses();
       const damage = attack.counter ? rules.counterDamage : [0, 17, 21, 32][combo];
-      const distance = attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48;
+      const distance = (attack.counter ? 3.85 : combo === 3 ? 3.0 : 2.48) * bonuses.rangeScale;
       const color = realmVisuals.tint(attack.counter ? 0xffecad : elementData[state.element].color, realm.rank);
       let contacts = 0;
-      fx.slash(player, attack.direction, combo, color, 1 + realm.rank * .045);
+      fx.slash(player, attack.direction, combo, color, (1 + realm.rank * .045) * bonuses.rangeScale);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.delay > 0) continue;
         const delta = aim.subVectors(enemy.actor.object.position, player).setY(0);
@@ -1462,6 +1844,14 @@ function updateActions(dt) {
           contacts += 1;
           damageEnemy(enemy, damage, color, attack.counter, combo === 3 ? 0.35 : 0.12, '反击');
           if (combo === 3) hitPoise(enemy, attack.counter ? 13 : 6);
+        }
+      }
+      if (contacts && bonuses.myriadSwords && (combo === 3 || attack.counter)) {
+        const target = enemies.find((e) => e.hp > 0 && e.delay <= 0);
+        if (target) {
+          fx.reaction?.(target.actor.object.position, 'swords', 2.8);
+          sound.play('reaction-swords');
+          damageEnemy(target, 28, 0xbef6ff, true, 0, '万剑', 1);
         }
       }
       if (contacts && attack.counter) state.dashCooldown = Math.max(0, state.dashCooldown - rules.dashRefund);
@@ -1685,6 +2075,8 @@ function refreshHud() {
   if (expedition) {
     state.zone = expedition.entry.name;
     updateGoal();
+  } else if (customRegion) {
+    state.zone = customRegion.zoneAt(player.x, player.z);
   } else if (state.chapter === 3 && player.z < -62) state.zone = zoneAtCoast(player);
   else if (player.z < -51) state.zone = '雪线 · 封雪台';
   else if (player.z < -43) state.zone = '北岸 · 回声谷';
@@ -1719,6 +2111,24 @@ function refreshHud() {
   }
   state.realm = realm;
   state.realmName = realm.name;
+  state.economy = economy.view();
+  state.customRegion = customRegion ? { id: customRegion.id, name: customRegion.name } : null;
+  if (state.screen === 'world-map') {
+    const maxChapter = maxUnlockedStoryChapter();
+    const questSummary = Object.fromEntries(worldRegions.map((r) => [r.id, questBoard.summaryForRegion(r.id)]));
+    state.worldMap = {
+      currentRegionId: currentWorldRegionId(),
+      selectedRegionId: selectedMapRegion,
+      maxChapter,
+      anomaly: activeWorldAnomaly(Date.now(), { maxChapter }),
+      questSummary,
+      inCombat,
+    };
+  } else if (state.screen === 'quests') {
+    state.questsPanel = { quests: questBoard.view(), economy: state.economy, notice: panelNotice };
+  } else if (state.screen === 'pavilion') {
+    state.pavilionPanel = { economy: state.economy, tab: pavilionTab, inMarket: pavilionInMarket, notice: panelNotice };
+  }
   if (state.screen === 'expeditions') {
     state.expeditions = {
       ...cultivation.view(state.chapter, Boolean(expedition), inCombat),
@@ -1734,13 +2144,14 @@ function refreshHud() {
 
 function step(dt) {
   clock += dt;
+  const bonuses = economy.bonuses();
   state.skillCooldown = Math.max(0, state.skillCooldown - dt);
   state.dashCooldown = Math.max(0, state.dashCooldown - dt);
   state.counterReady = Math.max(0, state.counterReady - dt);
   state.guardReady = Math.max(0, state.guardReady - dt);
   dashAge += dt;
   state.relicCooldown = Math.max(0, state.relicCooldown - dt);
-  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * (9.6 + towerPerk('clarity') * 3));
+  state.spirit = Math.min(state.maxSpirit, state.spirit + dt * (9.6 + towerPerk('clarity') * 3) * bonuses.spiritRegenScale);
   comboTimer = Math.max(0, comboTimer - dt);
   invulnerable = Math.max(0, invulnerable - dt);
   flash = Math.max(0, flash - dt);
@@ -1753,7 +2164,7 @@ function step(dt) {
     dash = Math.max(0, dash - dt);
     velocity.copy(heading).multiplyScalar(13.4);
   } else {
-    const speed = skill || relicPulse > 0 ? 0.76 : attack ? 2.35 : 5.05;
+    const speed = (skill || relicPulse > 0 ? 0.76 : attack ? 2.35 : 5.05) * bonuses.speedScale;
     velocity.lerp(wish.multiplyScalar(speed), 1 - Math.exp(-dt * 17));
     if (movingSpeed > 0.1 && !attack && !skill && relicPulse === 0) {
       heading.copy(wish).normalize();
@@ -1762,7 +2173,7 @@ function step(dt) {
   }
   const lastZ = player.z;
   moveActor(player, velocity.x * dt, velocity.z * dt, 0.38);
-  if (!expedition) traverseCoast(lastZ);
+  if (!expedition && !customRegion) traverseCoast(lastZ);
   heroShadow.position.copy(player).addScaledVector(THREE.Object3D.DEFAULT_UP, 0.05);
   if (!dash && queuedCounter) {
     queuedCounter = false;
@@ -1932,7 +2343,126 @@ function handleAction(action) {
     refreshHud();
     return;
   }
+  if (['world-map', 'quests', 'pavilion'].includes(state.screen) && typeof action === 'string') {
+    if (action === 'close' || action === 'pause' || action === state.screen) {
+      setScreen(worldPanelReturn);
+      return;
+    }
+    if (action.startsWith('world-select:')) {
+      selectedMapRegion = action.slice('world-select:'.length);
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('world-teleport:')) {
+      const targetId = action.slice('world-teleport:'.length);
+      teleportToRegion(targetId);
+      return;
+    }
+    if (action.startsWith('quest-accept:')) {
+      const res = questBoard.accept(action.slice('quest-accept:'.length));
+      panelNotice = res.ok ? `已接取悬赏：${res.quest.title}` : res.error;
+      if (res.ok) sound.play('interact');
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('quest-claim:')) {
+      const res = questBoard.claim(action.slice('quest-claim:'.length));
+      if (!res.ok) {
+        panelNotice = res.error;
+        refreshHud();
+        return;
+      }
+      const { stones = 0, contribution = 0, insight = 0, item } = res.reward;
+      if (stones) economy.addStones(stones);
+      if (contribution) economy.addContribution(contribution);
+      if (insight) grantMerit(insight);
+      if (item) economy.addItem(item.id, item.count);
+      panelNotice = `悬赏结案！获得 ${stones} 灵石、${contribution} 贡献${insight ? `、${insight} 道行` : ''}。`;
+      sound.play('victory');
+      refreshHud();
+      return;
+    }
+    if (action === 'sect-promote') {
+      const res = economy.promoteSectRank();
+      panelNotice = res.ok ? `恭喜晋升「${res.rank.name}」！获赠俸禄 ${res.rank.stipend} 灵石，藏宝阁已开至第 ${res.rank.pavilionFloor} 层。` : res.error;
+      if (res.ok) sound.play('breakthrough');
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('pavilion-tab:')) {
+      pavilionTab = action.slice('pavilion-tab:'.length);
+      panelNotice = '';
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('shop-buy:')) {
+      const res = economy.buyItem(action.slice('shop-buy:'.length), { discount: pavilionInMarket ? 0.9 : 1 });
+      panelNotice = res.ok ? `已购入 ${res.item.name} ×1（花费 ${res.cost} 灵石）。` : res.error;
+      if (res.ok) {
+        sound.play('interact');
+        if (pavilionInMarket) notifyQuestUpdates(questBoard.record('market_trade', 1));
+      }
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('shop-manual:')) {
+      const res = economy.buyManual(action.slice('shop-manual:'.length));
+      panelNotice = res.ok ? `已研习 ${res.manual.name}！战力与身法即刻生效。` : res.error;
+      if (res.ok) sound.play('breakthrough');
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('craft-recipe:')) {
+      const res = economy.craftRecipe(action.slice('craft-recipe:'.length));
+      panelNotice = res.ok ? `丹成开炉！获得 ${res.outputItem.name} ×${res.recipe.quantity}。` : res.error;
+      if (res.ok) sound.play('pass');
+      refreshHud();
+      return;
+    }
+    if (action === 'forge-sword') {
+      const res = economy.forgeNextSword();
+      panelNotice = res.ok ? `重铸大成！本命飞剑进阶为「${res.sword.name}」。` : res.error;
+      if (res.ok) {
+        applyCharacterStats();
+        sound.play('breakthrough');
+      }
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('sell-item:')) {
+      const res = economy.sellItem(action.slice('sell-item:'.length), 1, { bonus: pavilionInMarket ? 1.25 : 1 });
+      panelNotice = res.ok ? `已出售 ${res.item.name} ×${res.qty}，获 ${res.earned} 灵石。` : res.error;
+      if (res.ok) {
+        sound.play('interact');
+        if (pavilionInMarket) notifyQuestUpdates(questBoard.record('market_trade', 1));
+      }
+      refreshHud();
+      return;
+    }
+    if (action.startsWith('use-item:')) {
+      useConsumable(action.slice('use-item:'.length));
+      panelNotice = state.notice || '已使用。';
+      refreshHud();
+      return;
+    }
+    if (!['world-map', 'quests', 'pavilion'].includes(action)) return;
+  }
   switch (action) {
+    case 'world-map':
+    case 'quests':
+    case 'pavilion':
+      if (['play', 'pause', 'chapter-end', 'win', 'world-map', 'quests', 'pavilion'].includes(state.screen) && !expedition) {
+        if (state.screen === action) {
+          setScreen(worldPanelReturn);
+          return;
+        }
+        if (!['world-map', 'quests', 'pavilion'].includes(state.screen)) worldPanelReturn = state.screen;
+        panelNotice = '';
+        if (action === 'world-map') selectedMapRegion = currentWorldRegionId();
+        if (action === 'pavilion') pavilionInMarket = customRegion?.id === 'market';
+        setScreen(action);
+      }
+      return;
     case 'expeditions':
       if (['play', 'pause', 'chapter-end', 'win'].includes(state.screen)) {
         expeditionBookReturn = state.screen;
@@ -2007,6 +2537,10 @@ function handleAction(action) {
     case 'interact': interact(); break;
     case 'relic': ringRelic(); break;
     default:
+      if (typeof action === 'string' && action.startsWith('use-item:')) {
+        useConsumable(action.slice('use-item:'.length));
+        return;
+      }
       if (typeof action === 'string' && action.startsWith('element:')) {
         const selected = action.slice(8);
         if (elementData[selected] && selected !== state.element) {
@@ -2023,7 +2557,9 @@ function handleAction(action) {
 const keyActions = {
   KeyJ: 'attack', KeyE: 'skill', Space: 'dash', KeyQ: 'relic', KeyF: 'interact',
   Digit1: 'element:frost', Digit2: 'element:fire', Digit3: 'element:thunder',
+  Digit4: 'use-item:heal_pill', Digit5: 'use-item:spirit_pill', Digit6: 'use-item:thunder_talisman',
   Escape: 'pause', KeyH: 'help', Tab: 'map', KeyM: 'mute', KeyR: 'training', KeyB: 'expeditions',
+  KeyG: 'world-map', KeyV: 'quests', KeyC: 'pavilion',
 };
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -2103,10 +2639,11 @@ function updateCamera(dt) {
   camera.position.y += Math.cos(clock * 91) * shake * 0.5;
   camera.lookAt(focus);
   const northernAir = THREE.MathUtils.smoothstep(-focus.z, 24, 50);
-  const shadowZ = expedition ? focus.z : Math.min(-7, focus.z);
+  const shadowZ = expedition || customRegion ? focus.z : Math.min(-7, focus.z);
   moon.target.position.z = shadowZ;
   moon.position.z = shadowZ + 16;
   if (expedition) scene.fog.color.copy(expeditionFog[expedition.run.id]);
+  else if (customRegion) scene.fog.color.setHex(customRegion.fogColor);
   else scene.fog.color.copy(southFog).lerp(northFog, northernAir).lerp(tideFog, THREE.MathUtils.smoothstep(-focus.z, 62, 77));
   const secondForm = boss && secondForms[boss.kind];
   bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
@@ -2163,6 +2700,7 @@ function frame(now) {
     }
     if (animating) worldClock += dt;
     if (expedition) expeditionWorld.update(animating ? dt : 0, expedition.run);
+    else if (customRegion) customRegion.update(animating ? dt : 0, worldClock, player, state);
     else {
       if (worldPhase !== state.phase) {
         worldPhase = state.phase;
@@ -2170,13 +2708,13 @@ function frame(now) {
       }
       world.update(animating ? dt : 0, worldClock, state.phase, state);
     }
-    relayKeeper.object.visible = !expedition && player.z < -20;
+    relayKeeper.object.visible = !expedition && !customRegion && player.z < -20;
     if (relayKeeper.object.visible) {
       const nearRelay = player.distanceToSquared(relayKeeper.object.position) < 13;
       relayKeeper.update(animating ? dt : 0, worldClock, nearRelay);
     }
     if (tideKeeper) {
-      tideKeeper.object.visible = !expedition && state.chapter === 3 && player.z > -89;
+      tideKeeper.object.visible = !expedition && !customRegion && state.chapter === 3 && player.z > -89;
       if (tideKeeper.object.visible) tideKeeper.update(animating ? dt : 0, worldClock, player.distanceToSquared(tideKeeper.object.position) < 11);
     }
     fx.landmark(activeLandmark(), worldClock, !!currentPrompt);
@@ -2204,6 +2742,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_GAME_QA === '1') {
       expedition: expedition ? { ...expedition.run, starWarning: fallingStar?.active ?? false, heavenlyMarks: heavenlyMarks.size } : null,
       cultivation: characterStats(),
       realm: { ...realm },
+      currentRegion: currentWorldRegionId(),
+      economy: economy.view(),
       musicMode,
       combat: { ...techniques.status(), preciseBells, executions, bellWindow: state.bellWindow, executionReady: state.executionReady },
     }),
