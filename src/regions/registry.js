@@ -1,0 +1,157 @@
+export const worldRegions = [
+  {
+    id: 'sect',
+    name: '照雪剑宗',
+    subtitle: '宗门山门 · 传送枢纽',
+    kind: 'sect',
+    x: 235,
+    y: 445,
+    realmHint: '炼气可入',
+    summary: '许青砚师门所在。广场设九州传送阵、任务殿悬赏碑、藏宝阁、演武台与后山洞府，是修行与补给之所。',
+    features: ['任务殿赚灵石', '藏宝阁与炼丹铸剑', '演武场宗门大比', '洞府聚灵领俸禄'],
+    lazy: true,
+    load: () => import('./sect-world.js'),
+  },
+  {
+    id: 'market',
+    name: '云津坊市',
+    subtitle: '仙家集市 · 灵材商贸',
+    kind: 'market',
+    x: 475,
+    y: 515,
+    realmHint: '炼气可入',
+    summary: '山海交界处的散修坊市。灯火彻夜不歇，可将猎妖所得内丹与灵草高价出手，也能淘到打折丹符与奇珍。',
+    features: ['灵材收购换灵石', '坊市特惠丹符', '黑市奇珍与传闻'],
+    lazy: true,
+    load: () => import('./market-world.js'),
+  },
+  {
+    id: 'cold-mountain',
+    name: '寒灯山',
+    subtitle: '主线一章 · 寒灯引',
+    kind: 'story',
+    chapter: 1,
+    x: 420,
+    y: 345,
+    realmHint: '炼气境',
+    summary: '师父许青砚传音中断之地。循山道查探镇妖祭坛、取回镇魂铃，与守印石傀一战并开启山门。',
+    features: ['镇妖祭坛', '听雪灯', '守印石傀', '霜魈与烬魈'],
+    lazy: false,
+  },
+  {
+    id: 'mist-reef',
+    name: '寒霜妖林',
+    subtitle: '野外灵脉 · 采药狩猎',
+    kind: 'wilds',
+    x: 685,
+    y: 385,
+    realmHint: '炼气～筑基',
+    summary: '寒灯山东麓的古林灵脉。盛产寒霜灵草与寒铁精髓，常有妖群与林间妖王出没，适合刷取灵石、内丹与悬赏。',
+    features: ['寒霜灵草采集', '寒铁灵矿脉', '巡逻妖群掉灵石', '林间妖王祭坛'],
+    lazy: true,
+    load: () => import('./wilds-world.js'),
+  },
+  {
+    id: 'north-snow',
+    name: '雪线以北',
+    subtitle: '主线二章 · 断霜封雪',
+    kind: 'story',
+    chapter: 2,
+    x: 455,
+    y: 205,
+    realmHint: '炼气～筑基',
+    summary: '穿过山门后的极寒雪原。在雪驿遇见等父亲回家的阿芒，唤醒鸣霜碑与回雷盘，于封雪台唤回执灯人裴照。',
+    features: ['雪驿与阿芒', '断霜桥', '元素回声机关', '执灯人·裴照'],
+    lazy: false,
+  },
+  {
+    id: 'tide-temple',
+    name: '潮生观',
+    subtitle: '主线三章 · 潮退见山',
+    kind: 'story',
+    chapter: 3,
+    x: 735,
+    y: 165,
+    realmHint: '筑基～金丹',
+    summary: '雪线极北的海隅古观。可择西线引潮水道或东线风铃栈道入观，归还盐九漂流信，与听潮使无晦交锋。',
+    features: ['引潮水道 / 风铃栈道', '盐九与漂流信', '听潮使·无晦', '澄潮镜'],
+    lazy: false,
+  },
+  {
+    id: 'tower-peak',
+    name: '问剑雪塔',
+    subtitle: '宗门试炼 · 肉鸽爬塔',
+    kind: 'trial',
+    expeditionId: 'tower',
+    x: 205,
+    y: 230,
+    realmHint: '全境界',
+    summary: '照雪剑宗北峰古塔。逐层破阵、三选一道箓构筑流派，赚取大量灵砂、道行与灵石，并可生成问道战报。',
+    features: ['九种道箓流派', '五层镇塔首领', '每日同种挑战', '问道战报'],
+    lazy: false,
+  },
+];
+
+export const worldRoutes = [
+  ['sect', 'cold-mountain'],
+  ['sect', 'market'],
+  ['sect', 'tower-peak'],
+  ['market', 'cold-mountain'],
+  ['market', 'mist-reef'],
+  ['cold-mountain', 'mist-reef'],
+  ['cold-mountain', 'north-snow'],
+  ['north-snow', 'tide-temple'],
+  ['north-snow', 'tower-peak'],
+  ['mist-reef', 'tide-temple'],
+];
+
+const regionIndex = new Map(worldRegions.map((item) => [item.id, item]));
+
+export function getRegion(id) {
+  return regionIndex.get(id) ?? null;
+}
+
+export function isRegionUnlocked(region, { maxChapter = 1 } = {}) {
+  if (!region) return false;
+  if (region.kind === 'story') return (region.chapter ?? 1) <= Math.max(1, maxChapter);
+  return true;
+}
+
+const anomalyPool = [
+  {
+    regionId: 'mist-reef',
+    title: '寒霜妖林 · 妖气暴涨',
+    detail: '妖林北端灵脉异动，此时斩妖与采矿额外获得灵石，林间妖王必掉寒铁精髓。',
+    bonusStones: 35,
+    bonusMaterial: 'cold_iron',
+  },
+  {
+    regionId: 'cold-mountain',
+    title: '寒灯山 · 寒潮凝灵',
+    detail: '山道古阵灵气外溢，清剿妖物可获得额外灵石与妖兽内丹。',
+    bonusStones: 28,
+    bonusMaterial: 'monster_core',
+  },
+  {
+    regionId: 'north-snow',
+    title: '雪线以北 · 冰原灵雪',
+    detail: '断霜桥北岸降下灵雪，战斗额外掉落灵石与寒霜灵草。',
+    bonusStones: 38,
+    bonusMaterial: 'frost_herb',
+  },
+  {
+    regionId: 'tide-temple',
+    title: '潮生观 · 潮汐涌宝',
+    detail: '观外海潮卷来灵脉碎晶，清剿潮卫与首领将获得双倍灵石赏格。',
+    bonusStones: 45,
+    bonusMaterial: 'cold_iron',
+  },
+];
+
+export function activeWorldAnomaly(nowMs = Date.now(), { maxChapter = 1 } = {}) {
+  const unlocked = anomalyPool.filter((item) => isRegionUnlocked(getRegion(item.regionId), { maxChapter }));
+  const list = unlocked.length ? unlocked : [anomalyPool[0]];
+  const windowId = Math.floor(Math.max(0, nowMs) / (30 * 60 * 1000));
+  const selected = list[windowId % list.length];
+  return { ...selected, windowId };
+}
