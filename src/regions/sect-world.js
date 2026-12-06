@@ -8,11 +8,294 @@ import {
 } from './region-kit.js';
 import { createSectArchitecture, makeCourtyardStone } from './sect-architecture.js';
 
-const guide = { id: 'sect-guide', x: .45, z: .75, radius: 3.05, height: 2.45 };
-const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.25, height: 1.85 };
+const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
+const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.15, height: 1.85 };
+const fortuneSpot = { id: 'sect-fortune', x: -2.35, z: .45, radius: 2.25, height: 1.85 };
+const cultivateSpot = { id: 'sect-cultivate', x: 0, z: -3.65, radius: 2.9, height: 1.4 };
+const alchemySpot = { id: 'sect-alchemy-mini', x: 6.7, z: -1.65, radius: 2.45, height: 1.75 };
+const forgeSpot = { id: 'sect-forge', x: 7.6, z: -3.75, radius: 2.25, height: 1.55 };
+const fishingSpot = { id: 'sect-fishing', x: 11.6, z: -7.1, radius: 3.1, height: 1.3 };
+const traderSpot = { id: 'sect-trader', x: -5.6, z: 7.55, radius: 2.6, height: 2.2 };
+const dummySpot = { id: 'sect-dummy', x: 3.45, z: -10.85, radius: 2.45, height: 2.0 };
 const portal = { id: 'sect-portal', x: 0, z: 9.35, radius: 2.55, height: 1.05 };
 const marketPortal = { id: 'sect-market', x: 5.2, z: 8.85, radius: 2.45, height: 1.05 };
 const towerPortal = { id: 'sect-tower', x: -9.4, z: -11.6, radius: 2.65, height: 1.05 };
+
+function createMeditationDais(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xb7c5d4, roughness: .78, metalness: .08 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9b97b, roughness: .42, metalness: .38 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.45, .24, 8), stoneMat);
+  base.position.y = .12;
+  base.receiveShadow = true;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 2.0, .08, 8), rimMat);
+  top.position.y = .26;
+  const rune = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 3.45), new THREE.MeshBasicMaterial({
+    map: makeRuneRingTexture('#8ef5d4'), color: 0x9cf7dc, transparent: true, opacity: .66, depthWrite: false,
+  }));
+  rune.rotation.x = -Math.PI / 2;
+  rune.position.y = .31;
+  g.add(base, top, rune);
+
+  const crystals = [];
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: 0x92f2dd, emissive: 0x3ec4a8, emissiveIntensity: .62, roughness: .22,
+  });
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2 + Math.PI / 4;
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(.22, 0), crystalMat);
+    shard.position.set(Math.cos(angle) * 2.05, .95, Math.sin(angle) * 2.05);
+    g.add(shard);
+    crystals.push({ mesh: shard, phase: i * 1.57 });
+  }
+  root.add(g);
+  return (time) => {
+    rune.rotation.z = time * .28;
+    for (const c of crystals) {
+      c.mesh.position.y = .95 + Math.sin(time * 2.1 + c.phase) * .16;
+      c.mesh.rotation.y = time * 1.1 + c.phase;
+    }
+  };
+}
+
+function createFortuneStand(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(.36, .45, .76, 6),
+    new THREE.MeshStandardMaterial({ color: 0x6b2f2d, roughness: .72 }));
+  stand.position.y = .38;
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, .52, 10),
+    new THREE.MeshStandardMaterial({ color: 0x9e3b2e, roughness: .55, metalness: .16 }));
+  tube.position.y = .98;
+  const goldBand = new THREE.Mesh(new THREE.TorusGeometry(.22, .025, 8, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf0c975, metalness: .55, roughness: .3 }));
+  goldBand.rotation.x = Math.PI / 2;
+  goldBand.position.y = 1.06;
+  g.add(stand, tube, goldBand);
+
+  const stickMat = new THREE.MeshStandardMaterial({ color: 0xebd39c, roughness: .6 });
+  for (let i = 0; i < 5; i++) {
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(.035, .42, .016), stickMat);
+    const a = (i / 5) * Math.PI * 2;
+    stick.position.set(Math.cos(a) * .08, 1.32, Math.sin(a) * .08);
+    stick.rotation.z = Math.cos(a) * .22;
+    stick.rotation.x = Math.sin(a) * .22;
+    g.add(stick);
+  }
+  const aura = new THREE.Mesh(new THREE.RingGeometry(.42, .62, 20), new THREE.MeshBasicMaterial({
+    color: 0xffd77e, transparent: true, opacity: .48, side: THREE.DoubleSide, depthWrite: false,
+  }));
+  aura.rotation.x = -Math.PI / 2;
+  aura.position.y = .04;
+  g.add(aura);
+  root.add(g);
+  return (time) => {
+    aura.material.opacity = .36 + Math.sin(time * 2.6) * .15;
+    aura.rotation.z = -time * .35;
+  };
+}
+
+function createAlchemyCauldron(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x57483b, metalness: .58, roughness: .42 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(.62, 14, 10), bronze);
+  body.scale.set(1, .84, 1);
+  body.position.y = .72;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.48, .08, 8, 16),
+    new THREE.MeshStandardMaterial({ color: 0xc99c58, metalness: .65, roughness: .32 }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 1.15;
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.34, .58, 8), new THREE.MeshBasicMaterial({
+    color: 0xff8b42, transparent: true, opacity: .88,
+  }));
+  flame.position.y = .3;
+  const spiritOrb = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshBasicMaterial({
+    color: 0xffcf70, transparent: true, opacity: .74,
+  }));
+  spiritOrb.position.y = 1.38;
+  g.add(body, rim, flame, spiritOrb);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.08, .06, .55, 6), bronze);
+    leg.position.set(Math.cos(a) * .42, .26, Math.sin(a) * .42);
+    g.add(leg);
+  }
+  root.add(g);
+  return (time) => {
+    flame.scale.y = .85 + Math.sin(time * 9.5) * .22;
+    spiritOrb.position.y = 1.38 + Math.sin(time * 3.1) * .12;
+  };
+}
+
+function createForgeAnvil(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const iron = new THREE.MeshStandardMaterial({ color: 0x3f4754, metalness: .72, roughness: .36 });
+  const block = new THREE.Mesh(new THREE.BoxGeometry(.82, .52, .52),
+    new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: .88 }));
+  block.position.y = .26;
+  const anvil = new THREE.Mesh(new THREE.BoxGeometry(.96, .26, .42), iron);
+  anvil.position.y = .64;
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(.85, .04, .11), new THREE.MeshStandardMaterial({
+    color: 0xa5e6ff, emissive: 0x4ca8db, emissiveIntensity: .45, metalness: .7, roughness: .2,
+  }));
+  blade.position.set(0, .80, 0);
+  blade.rotation.y = .22;
+  g.add(block, anvil, blade);
+  root.add(g);
+  return (time) => {
+    blade.material.emissiveIntensity = .35 + Math.sin(time * 3.4) * .22;
+  };
+}
+
+function createSpiritPool(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.55, .24, 8, 18),
+    new THREE.MeshStandardMaterial({ color: 0x8e9cab, roughness: .86 }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = .1;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(2.45, 20), new THREE.MeshStandardMaterial({
+    color: 0x3b9aa6, emissive: 0x195c68, emissiveIntensity: .45, roughness: .18, metalness: .25,
+  }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = .07;
+  const ripple = new THREE.Mesh(new THREE.RingGeometry(.55, .74, 24), new THREE.MeshBasicMaterial({
+    color: 0xb6fff2, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false,
+  }));
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.position.y = .11;
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(1.75, .14, .92),
+    new THREE.MeshStandardMaterial({ color: 0x7a5c44, roughness: .84 }));
+  pier.position.set(-2.35, .14, 0);
+  const lotus = new THREE.Mesh(new THREE.OctahedronGeometry(.22, 0), new THREE.MeshStandardMaterial({
+    color: 0xffd2e6, emissive: 0xd96c9e, emissiveIntensity: .55, roughness: .3,
+  }));
+  lotus.position.set(.65, .22, -.55);
+  g.add(rim, water, ripple, pier, lotus);
+  root.add(g);
+  return (time) => {
+    const p = (time * .55) % 1;
+    const s = .6 + p * 2.4;
+    ripple.scale.set(s, s, 1);
+    ripple.material.opacity = (1 - p) * .52;
+    lotus.position.y = .22 + Math.sin(time * 2.2) * .06;
+    lotus.rotation.y = time * .6;
+  };
+}
+
+function createTrainingPost(stage, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x866143, roughness: .84 });
+  const rope = new THREE.MeshStandardMaterial({ color: 0xd8c398, roughness: .9 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, 1.85, 8), wood);
+  post.position.y = .92;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.22, .16, .16), wood);
+  arm.position.y = 1.34;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.21, .21, .45, 8), rope);
+  band.position.y = 1.05;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), rope);
+  head.position.y = 1.92;
+  g.add(post, arm, band, head);
+  stage.add(g);
+  return (time) => {
+    g.rotation.z = Math.sin(time * 1.9) * .03;
+  };
+}
+
+function createMerchantCart(root, x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x7c583c, roughness: .82 });
+  const canopy = new THREE.MeshStandardMaterial({ color: 0xa44636, roughness: .75 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, .62, .95), wood);
+  body.position.set(-1.05, .52, -.2);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.18, .65, 4), canopy);
+  roof.position.set(-1.05, 1.65, -.2);
+  roof.rotation.y = Math.PI / 4;
+  const poleL = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.1, 6), wood);
+  poleL.position.set(-1.62, 1.05, -.55);
+  const poleR = poleL.clone();
+  poleR.position.set(-.48, 1.05, -.55);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc66e }));
+  lamp.position.set(-.48, 1.32, .25);
+  g.add(body, roof, poleL, poleR, lamp);
+  root.add(g);
+  const npcAnim = createNpcFigure(root, x, z, {
+    robeColor: 0x5c7361, trimColor: 0xe6bf74, rotationY: .55, hasSword: false, gesture: 'greet',
+  });
+  return (time) => {
+    npcAnim(time);
+    lamp.position.y = 1.32 + Math.sin(time * 2.8) * .04;
+  };
+}
+
+function createPatrolDisciple(root) {
+  const holder = new THREE.Group();
+  root.add(holder);
+  const anim = createNpcFigure(holder, 0, 0, {
+    robeColor: 0x99b3c9, trimColor: 0x3b597d, hasSword: true, gesture: 'idle',
+  });
+  const waypoints = [
+    [-5.6, -5.8],
+    [5.1, -5.8],
+    [5.1, 4.9],
+    [-5.6, 4.9],
+  ];
+  const speed = 1.45;
+  return (time) => {
+    anim(time);
+    const totalPerim = 10.7 * 4;
+    let d = (time * speed) % totalPerim;
+    let seg = 0;
+    while (seg < 4) {
+      const [x0, z0] = waypoints[seg];
+      const [x1, z1] = waypoints[(seg + 1) % 4];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (d <= len) {
+        const t = d / len;
+        holder.position.set(x0 + (x1 - x0) * t, Math.abs(Math.sin(time * 6.2)) * .05, z0 + (z1 - z0) * t);
+        holder.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+        return;
+      }
+      d -= len;
+      seg++;
+    }
+  };
+}
+
+function createSkyCranes(root) {
+  const cranes = [];
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, emissive: 0x89a8c4, emissiveIntensity: .22, roughness: .5 });
+  const tipMat = new THREE.MeshStandardMaterial({ color: 0x243140, roughness: .7 });
+  for (let i = 0; i < 2; i++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.ConeGeometry(.18, .95, 6), whiteMat);
+    body.rotation.x = Math.PI / 2;
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(.95, .04, .34), whiteMat);
+    wingL.position.set(-.48, 0, 0);
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(.95, .04, .34), whiteMat);
+    wingR.position.set(.48, 0, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(.22, .03, .28), tipMat);
+    tail.position.set(0, 0, -.52);
+    g.add(body, wingL, wingR, tail);
+    root.add(g);
+    cranes.push({ g, wingL, wingR, radius: 11.5 + i * 3.4, height: 9.8 + i * 1.4, phase: i * 3.14, speed: .22 + i * .05 });
+  }
+  return (time) => {
+    for (const c of cranes) {
+      const a = time * c.speed + c.phase;
+      c.g.position.set(Math.cos(a) * c.radius, c.height + Math.sin(time * 1.1 + c.phase) * .45, Math.sin(a) * c.radius - 4.0);
+      c.g.rotation.y = -a;
+      const flap = Math.sin(time * 4.4 + c.phase) * .36;
+      c.wingL.rotation.z = flap;
+      c.wingR.rotation.z = -flap;
+    }
+  };
+}
 
 export function createRegion(scene) {
   const root = new THREE.Group();
@@ -39,11 +322,30 @@ export function createRegion(scene) {
   architecture.pavilion(11.9, -15.0, -Math.PI * .22, '雪崖洞府', 4.9, 4.2);
   obstacles.push({ x: -11.8, z: -2.0, r: 3.4 }, { x: 11.6, z: .8, r: 3.4 }, { x: 11.9, z: -15.0, r: 2.5 });
 
-  // Central guide disciple & notice board
+  // Central guide disciple, notice board, fortune stand & 问心修炼坛
   architecture.noticeBoard(1.85, .10);
   obstacles.push({ x: 2.15, z: .1, r: .68 });
   animations.push(createNpcFigure(root, guide.x, guide.z, { robeColor: 0x48667e, trimColor: 0xa1b4c2, hasSword: false, gesture: 'greet' }));
   obstacles.push({ x: guide.x, z: guide.z, r: .51 });
+
+  animations.push(createFortuneStand(root, fortuneSpot.x, fortuneSpot.z));
+  obstacles.push({ x: fortuneSpot.x, z: fortuneSpot.z, r: .52 });
+
+  animations.push(createMeditationDais(root, cultivateSpot.x, cultivateSpot.z));
+  animations.push(createAlchemyCauldron(root, alchemySpot.x, alchemySpot.z));
+  obstacles.push({ x: alchemySpot.x, z: alchemySpot.z, r: .76 });
+  animations.push(createForgeAnvil(root, forgeSpot.x, forgeSpot.z));
+  obstacles.push({ x: forgeSpot.x, z: forgeSpot.z, r: .68 });
+
+  animations.push(createSpiritPool(root, fishingSpot.x, fishingSpot.z));
+  obstacles.push({ x: fishingSpot.x + .45, z: fishingSpot.z, r: 2.25 });
+
+  animations.push(createMerchantCart(root, traderSpot.x, traderSpot.z));
+  obstacles.push({ x: traderSpot.x - 1.05, z: traderSpot.z - .2, r: .92 }, { x: traderSpot.x, z: traderSpot.z, r: .48 });
+
+  // Living hub ambiance: patrolling sword disciple + circling white cranes
+  animations.push(createPatrolDisciple(root));
+  animations.push(createSkyCranes(root));
 
   // Align hall attendants & triggers directly in front of each pavilion's front steps
   const questSpot = { x: -8.65, z: 1.45 };
@@ -77,6 +379,8 @@ export function createRegion(scene) {
   animations.push(createNpcFigure(stage, 0, -15.6, { robeColor: 0xc2d8ee, trimColor: 0x3f5e8c }));
   animations.push(createNpcFigure(stage, -3.34, -12.7, { robeColor: 0x8095a7, trimColor: 0xd3e1eb, rotationY: 1.9, gesture: 'practice' }));
   animations.push(createNpcFigure(stage, 3.34, -12.5, { robeColor: 0xb6c4d2, trimColor: 0x536c87, rotationY: -1.38, gesture: 'practice' }));
+  animations.push(createTrainingPost(stage, dummySpot.x, dummySpot.z));
+  obstacles.push({ x: dummySpot.x, z: dummySpot.z, r: .42 });
 
   // Lantern stands including distinctive portal beacon lamps
   for (const [x, z, tint] of [
@@ -128,6 +432,13 @@ export function createRegion(scene) {
     { id: 'sect-quests', x: questSpot.x, z: questSpot.z, radius: 3.1, height: 2.35, label: '查看任务殿悬赏' },
     { id: 'sect-pavilion', x: pavilionSpot.x, z: pavilionSpot.z, radius: 3.15, height: 2.35, label: '进入藏宝阁（炼丹 / 铸剑 / 功法）' },
     { id: 'sect-duel', x: 0, z: -14.8, radius: 3.2, height: 2.35, label: '登演武台切磋同门' },
+    { ...dummySpot, label: '演武台机关试招木桩（自由连招测伤）' },
+    { ...cultivateSpot, label: '问心修炼坛 · 引灵吐纳破境（灵脉耗石 -25%）' },
+    { ...fortuneSpot, label: '宗门灵签筒 · 每日求签 / 道心机缘' },
+    { ...alchemySpot, label: '真火炼丹炉 · 控火炼丹小游戏' },
+    { ...forgeSpot, label: '淬剑铁砧 · 装备穿戴与灵石淬炼' },
+    { ...fishingSpot, label: '寒潭灵泉 · 灵潭垂钓（钓灵鱼 / 古匣装备）' },
+    { ...traderSpot, label: '云游行脚商 · 九州行商行情与奇货' },
     { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, label: '前往九曲洞府（药园 / 聚灵）' },
     { ...towerPortal, label: '踏阵入问剑雪塔（肉鸽爬塔）' },
     { ...notice, label: '查看宗门告示（异象 / 天象）' },
@@ -150,8 +461,11 @@ export function createRegion(scene) {
       if (z < -9 && x > 5.8) return '照雪剑宗 · 雪崖洞府';
       if (z < -9 && x < -6.2) return '照雪剑宗 · 问剑雪塔阵';
       if (z < -8) return '照雪剑宗 · 演武台';
-      if (x < -5.8) return '照雪剑宗 · 任务殿';
-      if (x > 6.2 && z < 7.0) return '照雪剑宗 · 藏宝阁';
+      if (x > 8.4 && z < -4.2) return '照雪剑宗 · 寒潭灵泉';
+      if (Math.hypot(x, z + 3.65) < 3.4) return '照雪剑宗 · 问心修炼坛';
+      if (x < -5.8 && z < 5.5) return '照雪剑宗 · 任务殿';
+      if (x < -3.2 && z >= 5.5) return '照雪剑宗 · 行商驿棚';
+      if (x > 5.8 && z < 7.0) return '照雪剑宗 · 藏宝丹锻坊';
       if (z > 6.8 && x > 3.0) return '照雪剑宗 · 云津坊市驿';
       if (z > 7.5) return '照雪剑宗 · 九州传送阵';
       return '照雪剑宗 · 问剑广场';

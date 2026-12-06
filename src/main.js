@@ -1783,6 +1783,50 @@ function interactCustomRegion(nearby) {
     startSectDuel();
     return;
   }
+  if (id === 'sect-dummy') {
+    const existing = enemies.find((e) => e.dummy && e.hp > 0);
+    if (existing) {
+      clearEnemies();
+      notify('已收起演武台试招木桩，广场重归宁静。', 2.4);
+      refreshHud();
+      return;
+    }
+    if (enemiesAlive() > 0) return;
+    restorePlayer();
+    const dummy = addEnemy('sentinel', 1.9, -12.6, 0, {
+      name: '机关试招木桩',
+      hp: 999,
+      damage: 0,
+      dummy: true,
+      dummyHits: 0,
+      dummyTotal: 0,
+      dummyStartAt: 0,
+      dummyLastHitAt: 0,
+    });
+    dummy.poise = 100;
+    dummy.maxPoise = 100;
+    fx.relic(dummy.actor.object.position, 0xffdf9a);
+    sound.play('interact');
+    notify('机关试招木桩已立起！可自由测试剑招、五行反应与本命法宝（走下演武台或再按 F 收起）。', 4.0);
+    refreshHud();
+    return;
+  }
+  if (id === 'sect-cultivate') {
+    fx.charge(player, 0x9ef5dc);
+    sound.play('interact');
+    openSectOrder('cultivation');
+    return;
+  }
+  if (id === 'sect-forge') {
+    sound.play('interact');
+    openSectOrder('treasures');
+    return;
+  }
+  if (id === 'sect-fortune' || id === 'sect-alchemy-mini' || id === 'sect-fishing' || id === 'sect-trader') {
+    sound.play('interact');
+    openSectOrder('cultivation');
+    return;
+  }
   if (id === 'market-rumor') {
     const anomaly = activeWorldAnomaly(Date.now(), { maxChapter: maxUnlockedStoryChapter() });
     const targetName = getRegion(anomaly.regionId)?.name || '寒霜妖林';
@@ -2491,6 +2535,28 @@ function damageEnemy(enemy, amount, color, weakness, push = 0, reaction = '克�
   }
   enemy.hp = Math.max(0, enemy.hp - amount);
   enemy.hit = 0.27;
+  if (enemy.dummy) {
+    if (!enemy.dummyStartAt || clock - enemy.dummyLastHitAt > 4.5) {
+      enemy.dummyStartAt = clock;
+      enemy.dummyTotal = 0;
+      enemy.dummyHits = 0;
+    }
+    enemy.dummyHits += 1;
+    enemy.dummyTotal += amount;
+    enemy.dummyLastHitAt = clock;
+    const elapsed = Math.max(0.4, clock - enemy.dummyStartAt);
+    const dps = Math.round(enemy.dummyTotal / elapsed);
+    const point = position.clone().add(new THREE.Vector3(0, 1.35, 0));
+    if (fx.impact) fx.impact(point, color, weakness, heading);
+    else fx.burst(point, color, weakness ? 16 : 8, 1.8);
+    fx.label(point, `${amount}${weakness ? ` ${reaction}` : ''} · DPS ${dps}`, color, weakness);
+    sound.play(weakness ? 'break' : 'hit', amount);
+    if (enemy.hp <= 15) {
+      enemy.hp = enemy.maxHealth;
+      fx.label(point.clone().add(new THREE.Vector3(0, 0.7, 0)), `木桩回灵 · 本轮总伤 ${enemy.dummyTotal}`, 0x9ef5dc, true);
+    }
+    return;
+  }
   if (!enemy.large) {
     enemy.stun = Math.max(enemy.stun, 0.16);
     if (enemy.stage === 'windup' && enemy.t > 0.2) {
@@ -2872,6 +2938,20 @@ function updateEnemy(enemy, dt) {
   const delta = work.subVectors(player, position).setY(0);
   const dist = Math.max(0.0001, delta.length());
   delta.divideScalar(dist);
+  if (enemy.dummy) {
+    rotateActor(actor.object, delta, 1 - Math.exp(-dt * 8));
+    if (enemy.hp < enemy.maxHealth && clock - (enemy.dummyLastHitAt || 0) > 4.2) {
+      enemy.hp = enemy.maxHealth;
+    }
+    actor.update(dt, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: enemy.hit / 0.27, dead: false, combo: 0, element: state.element });
+    enemy.lifeBar.update(position, enemy.hp / enemy.maxHealth, 1.65, enemy.poise / Math.max(1, enemy.maxPoise), false, enemy.mark?.element, enemy.mark?.stacks || 0);
+    if (player.z > -6.5) {
+      clearEnemies();
+      notify('已离开演武台，机关木桩自动收起。', 2.2);
+      refreshHud();
+    }
+    return;
+  }
   if (enemy.stage === 'idle' || enemy.stage === 'walk') rotateActor(actor.object, delta, 1 - Math.exp(-dt * 13));
 
   let motion = 0;
