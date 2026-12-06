@@ -259,6 +259,23 @@ export function createCultivationV2(getStorage: () => StorageLike = () => global
       save();
       return amount;
     },
+    addBonusQi(amount: number) {
+      if (!Number.isFinite(amount) || amount <= 0) return 0;
+      state.qi = Math.min(999999, state.qi + Math.floor(amount));
+      const def = currentDef();
+      const neededQi = qiRequiredForCurrent();
+      if (state.rank === 0 && state.qi >= neededQi) {
+        state.qi -= neededQi;
+        state.rank = 1;
+        state.layer = 1;
+        state.peakRank = Math.max(state.peakRank, 1);
+      } else if (state.rank > 0 && state.layer < def.maxLayer && state.qi >= neededQi) {
+        state.qi -= neededQi;
+        state.layer += 1;
+      }
+      save();
+      return Math.floor(amount);
+    },
     /**
      * Active resource-driven cultivation: spend Spirit Stones (or optional Qi herb/pill) to gain Qi and break through sub-layers (1 -> 10).
      */

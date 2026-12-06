@@ -12,6 +12,7 @@ const stores = {
   ownSect: 'xuejin-own-sect',
   cultivationV2: 'xuejin-cultivation-v2',
   equipment: 'xuejin-equipment',
+  lifeSkills: 'xuejin-life-skills',
 };
 
 function fnv1aHex(text) {

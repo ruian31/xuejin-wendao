@@ -33,6 +33,7 @@ import { createTreasureVault } from './systems/treasures.ts';
 import { createOwnSect } from './systems/own-sect.ts';
 import { createCultivationV2 } from './systems/cultivation-v2.ts';
 import { createEquipmentVault } from './systems/equipment.ts';
+import { createLifeSkills } from './systems/life-skills.ts';
 import { mountSectApp } from './ui/app/mount.tsx';
 import { SectOverlayApp } from './ui/app/SectOverlayApp.tsx';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
@@ -179,8 +180,10 @@ let treasures = createTreasureVault();
 let ownSect = createOwnSect();
 let cultV2 = createCultivationV2();
 let equipment = createEquipmentVault();
+let lifeSkills = createLifeSkills();
 let sectOrderOpen = false;
 let sectOrderTab = 'cultivation';
+let lifeSubTab = 'fortune';
 let sectOrderNotice = '';
 let furyUntil = 0;
 let fortuneUntil = 0;
@@ -425,6 +428,7 @@ function reloadProgressStores() {
   ownSect = createOwnSect();
   cultV2 = createCultivationV2();
   equipment = createEquipmentVault();
+  lifeSkills = createLifeSkills();
   realm = realms.view();
   cultivationStats = characterStats();
 }
@@ -1012,7 +1016,8 @@ function grantKillLoot(enemy) {
   if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
   if (outdoorBloodMoon) stones = Math.round(stones * skyState.lootScale);
   const eqStoneScale = 1 + (equipment?.bonuses().stonePct ?? 0);
-  const stoneBoost = (economy.bonuses().lootStoneScale ?? 1) * eqStoneScale * (clock < fortuneUntil ? 1.5 : 1);
+  const fortuneStoneScale = lifeSkills ? lifeSkills.bonuses().stoneScale : 1;
+  const stoneBoost = (economy.bonuses().lootStoneScale ?? 1) * eqStoneScale * fortuneStoneScale * (clock < fortuneUntil ? 1.5 : 1);
   stones = Math.max(1, Math.round(stones * stoneBoost));
   if (treasures.equipped().id === 'soul_banner' && soulBannerStacks < 5) {
     soulBannerStacks += 1;
@@ -1824,7 +1829,10 @@ function interactCustomRegion(nearby) {
   }
   if (id === 'sect-fortune' || id === 'sect-alchemy-mini' || id === 'sect-fishing' || id === 'sect-trader') {
     sound.play('interact');
-    openSectOrder('cultivation');
+    lifeSubTab = id === 'sect-fortune' ? 'fortune'
+      : id === 'sect-alchemy-mini' ? 'alchemy'
+        : id === 'sect-fishing' ? 'fishing' : 'market';
+    openSectOrder('life');
     return;
   }
   if (id === 'market-rumor') {
@@ -3075,6 +3083,7 @@ function syncSectOverlay() {
     sectUi.update({
       open: false,
       tab: sectOrderTab,
+      lifeSubTab,
       notice: '',
       realmName: realm.name,
       realmRank: realm.rank,
@@ -3091,6 +3100,7 @@ function syncSectOverlay() {
       equipmentView: null,
       treasuresView: null,
       ownSectView: null,
+      lifeSkillsView: null,
       onAction: handleSectOverlayAction,
       onClose: closeSectOrder,
     });
@@ -3101,9 +3111,11 @@ function syncSectOverlay() {
   const cultView = cultV2.view(vein ? 0.75 : 1);
   const ownView = ownSect.view({ stones: econ.stones, realmRank: cultView.rank });
   const isCustom = econ.faction.id === 'custom' && ownView.founded;
+  const sellScale = (economy.bonuses().sellPriceScale ?? 1) * (lifeSkills ? lifeSkills.bonuses().stoneScale : 1);
   sectUi.update({
     open: true,
     tab: sectOrderTab,
+    lifeSubTab,
     notice: sectOrderNotice,
     realmName: cultView.fullLabel,
     realmRank: cultView.rank,
@@ -3120,6 +3132,7 @@ function syncSectOverlay() {
     equipmentView: equipment.view(),
     treasuresView: buildTreasuresPanelView(),
     ownSectView: ownView,
+    lifeSkillsView: lifeSkills.view(Date.now(), sellScale),
     onAction: handleSectOverlayAction,
     onClose: closeSectOrder,
   });
@@ -3180,6 +3193,11 @@ function handleSectOverlayAction(action) {
       syncSectOverlay();
       return;
     }
+    const fortQiScale = lifeSkills ? lifeSkills.bonuses().qiScale : 1;
+    if (fortQiScale > 1 && res.qiGained > 0) {
+      const extraQi = Math.max(1, Math.round(res.qiGained * (fortQiScale - 1)));
+      cultV2.addBonusQi(extraQi);
+    }
     applyCharacterStats();
     if (res.leveledUp) {
       fx.relic(player, 0xffe49e);
@@ -3225,6 +3243,154 @@ function handleSectOverlayAction(action) {
     sectOrderTab = action.slice('sect-tab:'.length);
     sectOrderNotice = '';
     syncSectOverlay();
+    return;
+  }
+  if (action.startsWith('life-subtab:')) {
+    lifeSubTab = action.slice('life-subtab:'.length);
+    sectOrderNotice = '';
+    syncSectOverlay();
+    return;
+  }
+  if (action === 'life-draw-fortune') {
+    const res = lifeSkills.drawDailyFortune();
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    if (res.bonusStones) economy.addStones(res.bonusStones);
+    sectOrderNotice = `✦ 求得「${res.fortune.tier} · ${res.fortune.title}」！获赠 ${res.bonusStones} 灵石，${res.fortune.effectLabel}。`;
+    fx.relic(player, 0xffdf8c);
+    sound.play('breakthrough');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('life-encounter:')) {
+    const choiceId = action.slice('life-encounter:'.length);
+    const res = lifeSkills.resolveEncounter(choiceId);
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    const c = res.choice;
+    const rewards = [];
+    if (c.stones) {
+      economy.addStones(c.stones);
+      rewards.push(`+${c.stones} 灵石`);
+    }
+    if (c.qi) {
+      cultV2.addBonusQi(c.qi);
+      rewards.push(`+${c.qi} 灵气`);
+    }
+    if (c.itemId && c.itemQty) {
+      economy.addItem(c.itemId, c.itemQty);
+      rewards.push(`${itemCatalog[c.itemId]?.name || c.itemId} ×${c.itemQty}`);
+    }
+    if (c.gearDrop) {
+      const g = equipment.rollLoot(cultV2.view().rank, { boss: false });
+      applyCharacterStats();
+      rewards.push(`装备「${g.name}」`);
+    }
+    sectOrderNotice = `${c.outcomeText}${rewards.length ? `（获 ${rewards.join('、')}）` : ''}`;
+    sound.play('pass');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('life-alchemy-finish:')) {
+    const [recipeId, scoreStr] = action.slice('life-alchemy-finish:'.length).split('|');
+    const score = Number(scoreStr) || 50;
+    const econ = economy.view();
+    const factionBonus = econ.faction.id === 'crimson_alchemy' ? 1 : 0;
+    const res = lifeSkills.resolveAlchemy(recipeId, score, {
+      stones: econ.stones,
+      items: econ.items,
+      spendStones: (n) => economy.spendStones(n),
+      consumeItem: (id, qty = 1) => economy.consumeItem(id, qty),
+      factionAlchemyBonus: factionBonus,
+    });
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    economy.addItem(res.outputItem, res.yieldCount);
+    if (res.bonusStones) economy.addStones(res.bonusStones);
+    sectOrderNotice = `🔥 开炉成丹！控火得分 ${score} → 炼出【${res.quality}·${res.recipeName}】×${res.yieldCount}${res.bonusStones ? `，并得赏石 +${res.bonusStones}` : ''}！`;
+    fx.relic(player, 0xffaa5c);
+    sound.play(res.quality === '极品' || res.quality === '上品' ? 'breakthrough' : 'pass');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('life-fish-catch:')) {
+    const quality = action.slice('life-fish-catch:'.length);
+    const res = lifeSkills.resolveFishing(quality);
+    if (!res.caught) {
+      sectOrderNotice = `${res.title}：${res.detail}`;
+      sound.play('interact');
+      syncSectOverlay();
+      return;
+    }
+    const extras = [];
+    if (res.stones) {
+      economy.addStones(res.stones);
+      extras.push(`+${res.stones} 灵石`);
+    }
+    if (res.itemId && res.itemQty) {
+      economy.addItem(res.itemId, res.itemQty);
+      extras.push(`${itemCatalog[res.itemId]?.name || res.itemId} ×${res.itemQty}`);
+    }
+    if (res.gearDrop) {
+      const g = equipment.rollLoot(cultV2.view().rank, { boss: true });
+      applyCharacterStats();
+      extras.push(`装备「${g.name}」`);
+    }
+    sectOrderNotice = `${res.title} ${res.detail}（${extras.join(' · ')}）`;
+    fx.relic(player, 0x7ef2e2);
+    sound.play(res.gearDrop ? 'victory' : 'pass');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('life-market-sell:')) {
+    const [itemId, qtyStr] = action.slice('life-market-sell:'.length).split('|');
+    const qty = Math.max(1, Number(qtyStr) || 1);
+    const sellScale = (economy.bonuses().sellPriceScale ?? 1) * (lifeSkills ? lifeSkills.bonuses().stoneScale : 1);
+    const quote = lifeSkills.marketQuotes(Date.now(), sellScale).find((q) => q.itemId === itemId);
+    if (!quote || !economy.consumeItem(itemId, qty)) {
+      sectOrderNotice = '灵材数量不足，无法售出。';
+      syncSectOverlay();
+      return;
+    }
+    const earned = quote.sellPrice * qty;
+    economy.addStones(earned);
+    sectOrderNotice = `行商成交！以 ${Math.round(quote.multiplier * 100)}% 行情售出「${quote.name} ×${qty}」，净得 ${earned} 灵石！`;
+    sound.play('interact');
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('life-trader-buy:')) {
+    const offerId = action.slice('life-trader-buy:'.length);
+    const res = lifeSkills.buyTraderOffer(offerId, {
+      stones: economy.stones,
+      spendStones: (n) => economy.spendStones(n),
+    });
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    const o = res.offer;
+    if (o.rewardKind === 'gear') {
+      const g = equipment.rollLoot(cultV2.view().rank, { boss: true });
+      applyCharacterStats();
+      sectOrderNotice = `启封「${o.name}」——竟开出稀有装备「${g.name}」（已入装备栏）！`;
+      sound.play('victory');
+    } else if (o.itemId && o.qty) {
+      economy.addItem(o.itemId, o.qty);
+      sectOrderNotice = `购入特惠「${o.name}」（耗 ${o.price} 灵石）。`;
+      sound.play('pass');
+    }
+    refreshHud();
     return;
   }
   if (action.startsWith('sect-join:')) {

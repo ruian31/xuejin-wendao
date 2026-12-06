@@ -1,7 +1,27 @@
 import type { CultivationView } from '../../systems/cultivation-v2.ts';
 import type { GearBonuses, GearItem } from '../../systems/equipment.ts';
+import type { AlchemyRecipe, DaoEncounter, FortuneDef, MarketQuote, TraderOffer } from '../../systems/life-skills.ts';
 
 export type SectPathKind = 'sect' | 'rogue' | 'custom';
+export type LifeSkillSubTab = 'fortune' | 'alchemy' | 'fishing' | 'market';
+
+export interface LifeSkillsPanelView {
+  fortune: FortuneDef | null;
+  fortuneDrawnToday: boolean;
+  daoClarity: number;
+  daoResolve: number;
+  daoTitle: string;
+  encounterReady: boolean;
+  encounterCooldownSec: number;
+  encounter: DaoEncounter;
+  alchemyLevel: number;
+  alchemyCount: number;
+  recipes: readonly AlchemyRecipe[];
+  fishingCount: number;
+  anglerTitle: string;
+  marketQuotes: MarketQuote[];
+  traderOffers: TraderOffer[];
+}
 
 export interface GearBagItemView extends GearItem {
   rarityName: string;
@@ -27,7 +47,8 @@ export interface SectOrderAction {
 
 export interface SectOverlayProps {
   open: boolean;
-  tab: 'cultivation' | 'identity' | 'treasures' | 'own-sect';
+  tab: 'cultivation' | 'identity' | 'treasures' | 'own-sect' | 'life';
+  lifeSubTab: LifeSkillSubTab;
   notice: string;
   realmName: string;
   realmRank: number;
@@ -44,6 +65,7 @@ export interface SectOverlayProps {
   equipmentView: EquipmentPanelView | null;
   treasuresView: TreasuresPanelView | null;
   ownSectView: OwnSectPanelView | null;
+  lifeSkillsView: LifeSkillsPanelView | null;
   onAction: (action: string) => void;
   onClose: () => void;
 }

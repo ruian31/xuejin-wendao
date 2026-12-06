@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { majorRealms } from '../../systems/cultivation-v2.ts';
+import { LifeSkillsPanel } from './LifeSkillsPanel.tsx';
 import type { SectOverlayProps } from './types.ts';
 import './sect-hub-app.css';
 
@@ -111,6 +112,13 @@ export function SectOverlayApp(props: SectOverlayProps) {
               onClick={() => props.onAction('sect-tab:own-sect')}
             >
               {own?.founded ? `自建山门 · ${own.name}` : '开宗立派（新建宗门）'}
+            </button>
+            <button
+              type="button"
+              class={`sect-tab-btn ${props.tab === 'life' ? 'is-active' : ''}`}
+              onClick={() => props.onAction('sect-tab:life')}
+            >
+              修仙百艺（炼丹/垂钓/求签/行商）
             </button>
             <button type="button" class="sect-close-btn" onClick={props.onClose}>
               收起 (Esc)
@@ -670,6 +678,16 @@ export function SectOverlayApp(props: SectOverlayProps) {
                 </div>
               </>
             )
+          )}
+          {props.tab === 'life' && props.lifeSkillsView && (
+            <LifeSkillsPanel
+              view={props.lifeSkillsView}
+              subTab={props.lifeSubTab}
+              stones={props.stones}
+              items={props.items}
+              onSubTab={(st) => props.onAction(`life-subtab:${st}`)}
+              onAction={props.onAction}
+            />
           )}
         </div>
       </div>
