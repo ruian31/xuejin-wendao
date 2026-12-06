@@ -348,10 +348,10 @@ export function createHud(root, onAction) {
         <span class="world-currency-chip" data-ref="currencyChip">灵石 90 <span>· 外门弟子</span></span>
         <span class="sky-clock-chip" data-ref="skyChip">晴昼</span>
       </div>
-      <article class="objective-panel">
+      <article class="objective-panel" data-ref="objectivePanel" data-action="lobby-go-goal" title="在大厅点击可自动寻路前往目标地标">
         <div class="objective-crest" aria-hidden="true">${icon('interact')}</div>
         <div>
-          <span class="objective-caption">当前指引</span>
+          <span class="objective-caption" data-ref="objectiveCaption">当前指引</span>
           <h2 data-ref="objective"></h2>
           <p data-ref="objectiveDetail"></p>
         </div>
@@ -391,8 +391,35 @@ export function createHud(root, onAction) {
       <div class="closure-realm" data-ref="closureRealm"></div>
       <div class="closure-next" data-ref="closureNext"></div>
       <div class="closure-actions">
-        <button type="button" class="closure-btn-primary" data-action="closure-return">御剑回照雪大厅</button>
+        <button type="button" class="closure-btn-primary" data-action="closure-return">御剑回青冥主峰</button>
         <button type="button" class="closure-btn-secondary" data-action="closure-close">继续探索</button>
+      </div>
+    </aside>
+    <aside class="lobby-guide-dock" data-ref="lobbyGuideDock" aria-label="青云主峰导览" hidden>
+      <div class="lobby-guide-head">
+        <strong>青云主峰导览</strong>
+        <button type="button" class="lobby-guide-toggle" data-ref="lobbyGuideToggle" data-action="lobby-guide-toggle">收起</button>
+      </div>
+      <div class="lobby-guide-body" data-ref="lobbyGuideBody">
+        <button type="button" class="lobby-guide-next" data-action="lobby-go-goal">
+          <span class="lobby-guide-kicker">✦ 推荐下一步（点我自动寻路）</span>
+          <strong data-ref="lobbyGuideNextTitle">问心修炼坛 · 引气入体</strong>
+          <small data-ref="lobbyGuideNextDesc">前往广场中央修炼破境</small>
+        </button>
+        <div class="lobby-guide-section">广场去处（点击自动走过去）</div>
+        <div class="lobby-guide-grid">
+          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-cultivate"><b>问心坛</b><span>修炼破境</span></button>
+          <button type="button" class="lobby-guide-chip is-cyan" data-action="lobby-go:sect-portal"><b>九州阵</b><span>闯关掉装备</span></button>
+          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-fortune"><b>灵签筒</b><span>求签 / 机缘</span></button>
+          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-quests"><b>任务殿</b><span>悬赏赚灵石</span></button>
+          <button type="button" class="lobby-guide-chip is-amber" data-action="lobby-go:sect-alchemy-mini"><b>炼丹炉</b><span>控火炼丹</span></button>
+          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-fishing"><b>碧玉潭</b><span>垂钓古匣</span></button>
+          <button type="button" class="lobby-guide-chip is-sky" data-action="lobby-go:sect-forge"><b>淬剑砧</b><span>装备 / 法宝</span></button>
+          <button type="button" class="lobby-guide-chip is-amber" data-action="lobby-go:sect-trader"><b>行商棚</b><span>卖材行情</span></button>
+          <button type="button" class="lobby-guide-chip is-violet" data-action="lobby-go:sect-tower"><b>问道塔</b><span>肉鸽爬塔</span></button>
+          <button type="button" class="lobby-guide-chip" data-action="sect-order"><b>仙途谱</b><span>宗门 / 开宗</span></button>
+        </div>
+        <div class="lobby-guide-foot">左键点地行走 · 按 O 开仙途谱 · 走到地标按 F 交互</div>
       </div>
     </aside>
     <div class="lobby-cue" data-ref="lobbyCue" hidden>
@@ -728,7 +755,7 @@ export function createHud(root, onAction) {
       renderAtlas(page.dataset.mapRegion, mapState);
       return;
     }
-    const button = event.target.closest('button[data-action]');
+    const button = event.target.closest('[data-action]');
     if (!button || button.disabled) return;
     if (event.detail > 0) button.blur();
     if (button.dataset.action === 'jade-import') {
@@ -885,6 +912,19 @@ export function createHud(root, onAction) {
       if (lobby) {
         setText(refs.lobbyLocation.firstElementChild, customRegion?.name || '青冥剑宗');
         setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '青云广场');
+        setText(refs.objectiveCaption, '当前指引 · 点击自动寻路');
+      } else {
+        setText(refs.objectiveCaption, '当前指引');
+      }
+      const showGuideDock = lobby && isPlaying && customRegion?.id === 'sect';
+      refs.lobbyGuideDock.hidden = !showGuideDock;
+      if (showGuideDock) {
+        const collapsed = Boolean(state.lobbyGuideCollapsed);
+        refs.lobbyGuideBody.hidden = collapsed;
+        refs.lobbyGuideDock.classList.toggle('is-collapsed', collapsed);
+        setText(refs.lobbyGuideToggle, collapsed ? '展开导览' : '收起');
+        setText(refs.lobbyGuideNextTitle, state.objective || '前往问心修炼坛');
+        setText(refs.lobbyGuideNextDesc, state.objectiveDetail || '点击自动寻路前往');
       }
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
@@ -904,7 +944,7 @@ export function createHud(root, onAction) {
           ? '自由散修'
           : econ.faction?.id === 'custom'
             ? `${state.ownSectName || '自建仙宗'}·宗主`
-            : `${econ.faction?.short || '照雪'}·${econ.rank.name}`;
+            : `${econ.faction?.short || '青冥'}·${econ.rank.name}`;
         const chipHtml = `灵石 ${econ.stones} <span>· ${roleLabel}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
         if (lobby) {

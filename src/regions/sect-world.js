@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   createCloudSeaBackdrop,
+  createLandmarkSign,
   createLanternStand,
   createNpcFigure,
   createTeleportArray,
@@ -441,6 +442,27 @@ export function createRegion(scene) {
     [-7.8, .9, 1.24, .55], [8.4, 3.3, 1.15, .71], [5.15, -8.8, 1.32, .72], [-4.95, -9.07, 1.62, .76]]) {
     architecture.snowDrift(x, z, w, d, x);
   }
+  // Floating 3D jade signposts so every plaza station is instantly clear at a glance
+  const signposts = [
+    [cultivateSpot.x, 2.55, cultivateSpot.z, '问心修炼坛', '打坐引灵 · 破境升级', '#8ef5d4'],
+    [fortuneSpot.x, 2.35, fortuneSpot.z, '宗门灵签筒', '每日求签 · 道心机缘', '#ffdf8c'],
+    [alchemySpot.x, 2.55, alchemySpot.z, '真火炼丹炉', '控火炼丹小游戏', '#ffb067'],
+    [forgeSpot.x, 2.25, forgeSpot.z, '淬剑铁砧', '装备穿戴 · 灵石淬炼', '#8ed9ff'],
+    [fishingSpot.x - 1.1, 2.15, fishingSpot.z, '碧玉灵潭', '垂钓灵鱼 · 沉海古匣', '#7ef2e2'],
+    [traderSpot.x - .4, 2.65, traderSpot.z, '云游行脚商', '九州行情 · 奇货买卖', '#ffd584'],
+    [dummySpot.x, 3.05, dummySpot.z, '试招木桩', '无伤连招 · 实测DPS', '#ffc09e'],
+    [0, 3.55, -14.8, '演武台', '同门切磋 · 赚宗门贡献', '#ff9e9e'],
+    [questSpot.x, 3.05, questSpot.z, '任务殿', '接悬赏 · 领灵石', '#ffe094'],
+    [pavilionSpot.x, 3.05, pavilionSpot.z, '藏宝阁', '功法秘录 · 丹符铸剑', '#ffe094'],
+    [portal.x, 2.25, portal.z, '九州传送阵', '剧情闯关 · 野外打宝', '#8fe8fe'],
+    [marketPortal.x, 2.15, marketPortal.z, '云津坊市驿', '坊市交易 · 仙楼拍卖', '#ffbd70'],
+    [towerPortal.x, 2.25, towerPortal.z, '问道塔阵', '肉鸽爬塔 · 道箓构筑', '#cfaeff'],
+    [8.4, 2.15, -11.6, '青崖洞府阵', '离线药园 · 灵脉聚灵', '#7cf2c8'],
+  ];
+  for (const [sx, sy, sz, title, sub, accent] of signposts) {
+    animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent));
+  }
+
   architecture.finish();
   scene.add(root);
 

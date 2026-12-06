@@ -215,8 +215,24 @@ let nextStarAt = 0;
 const heavenlyMarks = new Map();
 const expeditionTarget = new THREE.Vector3();
 const lobbyCuePoint = new THREE.Vector3();
+const lobbyGuideVec = new THREE.Vector3();
 let lobbyWalkTarget = null;
+let lobbyWalkInteractId = null;
+let lobbyGuideCollapsed = false;
 let closureData = null;
+
+// Glowing ground spirit-step guidance trail in the peaceful Sect Hub
+const lobbyGuideTrail = new THREE.Group();
+lobbyGuideTrail.visible = false;
+const guideBeads = [];
+const guideBeadGeo = new THREE.OctahedronGeometry(0.14, 0);
+const guideBeadMat = new THREE.MeshBasicMaterial({ color: 0x9ef7dc, transparent: true, opacity: 0.78, toneMapped: false });
+for (let i = 0; i < 8; i++) {
+  const bead = new THREE.Mesh(guideBeadGeo, guideBeadMat);
+  lobbyGuideTrail.add(bead);
+  guideBeads.push(bead);
+}
+scene.add(lobbyGuideTrail);
 let hitstop = 0;
 let trauma = 0;
 let queuedAttack = false;
@@ -478,28 +494,66 @@ function nextStoryLabel() {
 
 function computeSectLobbyGoal() {
   if (sectGuideGoals[state.sectGuide]) return sectGuideGoals[state.sectGuide];
-  if (realm.available && realm.nextName) {
-    return [`修为圆满 · 可渡${realm.nextName}劫`, `点左下角境界珠，准备渡过「${realm.nextName}」天劫。`, 'sect-guide'];
+  const cv = cultV2 ? cultV2.view(0.75) : null;
+  if (cv && cv.rank === 0 && economy.stones >= cv.stoneCost) {
+    return ['凡人引气入体 · 踏入炼气境', `去广场中央「问心修炼坛」耗 ${cv.stoneCost} 灵石引气破境。`, 'sect-cultivate'];
+  }
+  if (cv?.canBreakthroughMajor && cv.nextMajorName) {
+    return [`十层圆满 · 渡劫晋升【${cv.nextMajorName}境】`, `去广场中央「问心修炼坛」完成大境破境，解锁新神通！`, 'sect-cultivate'];
+  }
+  if (lifeSkills && !lifeSkills.activeFortune()) {
+    return ['每日免费求签 · 领 25 灵石与吉运', '去广场西中侧「宗门灵签筒」摇签问卜，顺手触发道心机缘。', 'sect-fortune'];
   }
   if (questBoard.view().some((q) => q.status === 'ready')) {
-    return ['宗门悬赏已达成', '前往西侧任务殿交付悬赏，领取灵石与贡献。', 'sect-quests'];
+    return ['宗门悬赏已达成 · 领灵石与贡献', '前往西侧「任务殿」交付悬赏领取灵石赏格。', 'sect-quests'];
   }
   if (cave.view().plots.some((p) => p.ready)) {
-    return ['洞府灵草已成熟', '步入东北雪崖洞府阵，收割灵草炼丹并收取聚灵道行。', 'sect-cave'];
+    return ['青崖洞府灵草已成熟', '步入东北「青崖洞府阵」，收割灵草炼丹并收取聚灵道行。', 'sect-cave'];
+  }
+  if (cv && economy.stones >= cv.stoneCost) {
+    return [`灵石充足 · 问心坛破层（${cv.fullLabel}）`, `前往中央「问心修炼坛」消耗 ${cv.stoneCost} 灵石引灵升级。`, 'sect-cultivate'];
   }
   if (skyState.marketNight) {
-    return ['子夜血月 · 仙楼夜拍开启', '经南侧云津坊市驿可赴仙楼竞拍稀世珍宝，或往妖林赚双倍灵石。', 'sect-market'];
+    return ['子夜血月 · 仙楼夜拍开启', '经东南「云津坊市驿」可赴仙楼竞拍珍宝，或去野外赚双倍灵石。', 'sect-market'];
   }
   const econ = economy.view();
   const nextSword = econ.nextSword;
-  if (nextSword && econ.stones >= nextSword.stones && (econ.items.frost_iron ?? 0) >= nextSword.iron) {
-    return ['灵材齐备 · 可升炼飞剑', `前往东侧藏宝阁铸造「${nextSword.name}」，大幅提升战力。`, 'sect-pavilion'];
+  if (nextSword && econ.stones >= nextSword.stones && (econ.items.cold_iron ?? 0) >= nextSword.iron) {
+    return ['灵材齐备 · 可升炼飞剑', `前往东侧「藏宝阁」铸造「${nextSword.name}」，大幅提升战力。`, 'sect-pavilion'];
   }
   const nextStory = nextStoryLabel();
   if (nextStory) {
-    return [`主线推进 · ${nextStory}`, `踏上南侧九州传送阵前往${nextStory}，寻觅师父线索。`, 'sect-portal'];
+    return [`外出历练 · ${nextStory}（刷灵石与装备）`, `踏上南侧「九州传送阵」前往${nextStory}，或去「碧玉灵潭」垂钓古匣。`, 'sect-portal'];
   }
-  return ['登临青冥问道塔 · 历练破境', '步入西北问道塔引路阵挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
+  return ['登临青冥问道塔 · 历练破境', '步入西北「问道塔阵」挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
+}
+
+function walkToLobbyLandmark(id) {
+  if (!state.lobby || !customRegion) return;
+  const target = customInteractions().find((item) => item.id === id);
+  if (!target) {
+    if (id === 'sect-cultivate') openSectOrder('cultivation');
+    else if (id === 'sect-forge') openSectOrder('treasures');
+    else if (id === 'sect-portal') {
+      selectedMapRegion = currentWorldRegionId();
+      worldPanelReturn = 'play';
+      setScreen('world-map');
+    }
+    return;
+  }
+  const dist = Math.hypot(target.x - player.x, target.z - player.z);
+  const arriveDist = Math.min(2.0, (target.radius ?? 2.4) * 0.75);
+  if (dist <= arriveDist) {
+    lobbyWalkTarget = null;
+    lobbyWalkInteractId = null;
+    interactCustomRegion(target.id);
+    return;
+  }
+  lobbyWalkTarget = new THREE.Vector3(target.x, 0, target.z);
+  lobbyWalkInteractId = target.id;
+  fx.charge(lobbyWalkTarget, 0x9ef7dc);
+  sound.play('interact');
+  notify(`自动寻路前往：${target.label.split('（')[0]}（按 WASD 可随时取消）`, 2.2);
 }
 
 function customInteractions() {
@@ -2247,12 +2301,17 @@ function inputDirection() {
   const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + touch.y;
   if (x !== 0 || z !== 0) {
     lobbyWalkTarget = null;
+    lobbyWalkInteractId = null;
     return work.copy(right).multiplyScalar(x).addScaledVector(back, z).clampLength(0, 1);
   }
   if (state.lobby && lobbyWalkTarget) {
     work.set(lobbyWalkTarget.x - player.x, 0, lobbyWalkTarget.z - player.z);
-    if (work.lengthSq() < 0.16) {
+    const stopDistSq = lobbyWalkInteractId ? 2.6 : 0.16;
+    if (work.lengthSq() < stopDistSq) {
+      const pendingId = lobbyWalkInteractId;
       lobbyWalkTarget = null;
+      lobbyWalkInteractId = null;
+      if (pendingId) interactCustomRegion(pendingId);
       return work.set(0, 0, 0);
     }
     return work.normalize();
@@ -3610,7 +3669,11 @@ function refreshHud() {
   }
   const activeEnemies = enemiesAlive() > 0;
   state.lobby = (customRegion?.id === 'sect' || customRegion?.id === 'own-sect') && !expedition && !activeEnemies;
-  if (!state.lobby) lobbyWalkTarget = null;
+  if (!state.lobby) {
+    lobbyWalkTarget = null;
+    lobbyWalkInteractId = null;
+  }
+  state.lobbyGuideCollapsed = lobbyGuideCollapsed;
   if (state.lobby || expedition) closureData = null;
   state.closure = closureData;
   state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
@@ -4051,7 +4114,21 @@ function handleAction(action) {
     }
     if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
+  if (typeof action === 'string' && action.startsWith('lobby-go:')) {
+    walkToLobbyLandmark(action.slice('lobby-go:'.length));
+    return;
+  }
   switch (action) {
+    case 'lobby-guide-toggle':
+      lobbyGuideCollapsed = !lobbyGuideCollapsed;
+      refreshHud();
+      return;
+    case 'lobby-go-goal': {
+      if (!state.lobby) return;
+      const goalId = computeSectLobbyGoal()[2];
+      if (goalId) walkToLobbyLandmark(goalId);
+      return;
+    }
     case 'open-cultivation':
       if (!expedition && ['play', 'pause'].includes(state.screen)) openSectOrder('cultivation');
       return;
@@ -4235,12 +4312,25 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   if (state.lobby) {
     if (hit && customRegion) {
       const b = customRegion.bounds;
-      lobbyWalkTarget = new THREE.Vector3(
-        THREE.MathUtils.clamp(hit.x, b.minX + 0.6, b.maxX - 0.6),
-        0,
-        THREE.MathUtils.clamp(hit.z, b.minZ + 0.6, b.maxZ - 0.6),
-      );
-      fx.charge(lobbyWalkTarget, 0x99dcff);
+      const cx = THREE.MathUtils.clamp(hit.x, b.minX + 0.6, b.maxX - 0.6);
+      const cz = THREE.MathUtils.clamp(hit.z, b.minZ + 0.6, b.maxZ - 0.6);
+      // If user clicked directly on or near a landmark, auto-walk & interact upon arrival!
+      let clickedLandmark = null;
+      let bestDist = 2.0;
+      for (const item of customInteractions()) {
+        const d = Math.hypot(item.x - cx, item.z - cz);
+        if (d < bestDist) {
+          bestDist = d;
+          clickedLandmark = item;
+        }
+      }
+      if (clickedLandmark) {
+        walkToLobbyLandmark(clickedLandmark.id);
+      } else {
+        lobbyWalkInteractId = null;
+        lobbyWalkTarget = new THREE.Vector3(cx, 0, cz);
+        fx.charge(lobbyWalkTarget, 0x9ef7dc);
+      }
     }
     return;
   }
@@ -4401,7 +4491,29 @@ function frame(now) {
       if (tideKeeper.object.visible) tideKeeper.update(animating ? dt : 0, worldClock, player.distanceToSquared(tideKeeper.object.position) < 11);
     }
     const landmark = activeLandmark();
-    fx.landmark(state.lobby ? null : landmark, worldClock, !!currentPrompt);
+    const lobbyGuidePoint = state.lobby && state.screen === 'play'
+      ? (lobbyWalkTarget || (landmark ? lobbyGuideVec.set(landmark.x, 0, landmark.z) : null))
+      : null;
+    fx.landmark(state.lobby ? lobbyGuidePoint : landmark, worldClock, !!currentPrompt);
+    if (lobbyGuidePoint) {
+      const dist = Math.hypot(lobbyGuidePoint.x - player.x, lobbyGuidePoint.z - player.z);
+      lobbyGuideTrail.visible = dist > 2.4;
+      if (lobbyGuideTrail.visible) {
+        const phase = (worldClock * 0.65) % 1;
+        for (let i = 0; i < guideBeads.length; i++) {
+          const t = ((i + phase) / guideBeads.length);
+          const bx = THREE.MathUtils.lerp(player.x, lobbyGuidePoint.x, t);
+          const bz = THREE.MathUtils.lerp(player.z, lobbyGuidePoint.z, t);
+          const by = groundHeight(bx, bz) + 0.24 + Math.sin(t * Math.PI) * 0.16;
+          guideBeads[i].position.set(bx, by, bz);
+          guideBeads[i].rotation.y = worldClock * 2.2 + i;
+          const sc = 0.65 + Math.sin(t * Math.PI) * 0.55;
+          guideBeads[i].scale.setScalar(sc);
+        }
+      }
+    } else {
+      lobbyGuideTrail.visible = false;
+    }
     fx.update(animating ? dt : 0, worldClock);
     updateCamera(dt);
     if (state.lobbyCue && state.screen === 'play' && !state.dialogue && (currentPrompt || landmark)) {

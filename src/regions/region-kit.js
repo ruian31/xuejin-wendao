@@ -464,6 +464,57 @@ export function createCloudSeaBackdrop(root) {
   };
 }
 
+export function createLandmarkSign(root, x, y, z, title, subtitle, accent = '#8ef5d4') {
+  const tex = makeCanvasTexture(320, 116, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    // Pill card backdrop
+    const r = 18;
+    ctx.beginPath();
+    ctx.moveTo(r + 6, 8);
+    ctx.lineTo(w - r - 6, 8);
+    ctx.quadraticCurveTo(w - 6, 8, w - 6, r + 8);
+    ctx.lineTo(w - 6, h - r - 14);
+    ctx.quadraticCurveTo(w - 6, h - 14, w - r - 6, h - 14);
+    ctx.lineTo(w / 2 + 12, h - 14);
+    ctx.lineTo(w / 2, h - 2);
+    ctx.lineTo(w / 2 - 12, h - 14);
+    ctx.lineTo(r + 6, h - 14);
+    ctx.quadraticCurveTo(6, h - 14, 6, h - r - 14);
+    ctx.lineTo(6, r + 8);
+    ctx.quadraticCurveTo(6, 8, r + 6, 8);
+    ctx.closePath();
+
+    const bg = ctx.createLinearGradient(0, 8, 0, h - 14);
+    bg.addColorStop(0, 'rgba(13, 33, 38, 0.90)');
+    bg.addColorStop(1, 'rgba(9, 22, 28, 0.92)');
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff5dc';
+    ctx.font = '700 32px "STKaiti", "Kaiti SC", "Noto Serif SC", serif';
+    ctx.fillText(title, w / 2, 42);
+
+    ctx.fillStyle = accent;
+    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(subtitle, w / 2, 78);
+  });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.set(x, y, z);
+  sprite.scale.set(2.85, 1.04, 1);
+  sprite.renderOrder = 10;
+  root.add(sprite);
+  const phase = (x * 0.37 + z * 0.51);
+  return (time) => {
+    sprite.position.y = y + Math.sin(time * 2.0 + phase) * 0.08;
+  };
+}
+
 export function disposeHierarchy(root) {
   const geometries = new Set();
   const materials = new Set();
