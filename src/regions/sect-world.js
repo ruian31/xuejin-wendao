@@ -17,11 +17,9 @@ const cultivateSpot = { id: 'sect-cultivate', x: 0, z: -3.65, radius: 2.9, heigh
 const alchemySpot = { id: 'sect-alchemy-mini', x: 6.7, z: -1.65, radius: 2.45, height: 1.75 };
 const forgeSpot = { id: 'sect-forge', x: 7.6, z: -3.75, radius: 2.25, height: 1.55 };
 const fishingSpot = { id: 'sect-fishing', x: 11.6, z: -7.1, radius: 3.1, height: 1.3 };
-const traderSpot = { id: 'sect-trader', x: -5.6, z: 7.55, radius: 2.6, height: 2.2 };
+const sectOrderSpot = { id: 'sect-order-pillar', x: -5.2, z: 5.4, radius: 2.6, height: 2.3 };
 const dummySpot = { id: 'sect-dummy', x: 3.45, z: -10.85, radius: 2.45, height: 2.0 };
-const portal = { id: 'sect-portal', x: 0, z: 9.35, radius: 2.55, height: 1.05 };
-const marketPortal = { id: 'sect-market', x: 5.2, z: 8.85, radius: 2.45, height: 1.05 };
-const towerPortal = { id: 'sect-tower', x: -9.4, z: -11.6, radius: 2.65, height: 1.05 };
+const portal = { id: 'sect-portal', x: 0, z: 9.35, radius: 3.1, height: 1.2 };
 
 function createMeditationDais(root, x, z) {
   const g = new THREE.Group();
@@ -208,30 +206,52 @@ function createTrainingPost(stage, x, z) {
   };
 }
 
-function createMerchantCart(root, x, z) {
+function createSectStele(root, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  const wood = new THREE.MeshStandardMaterial({ color: 0x7c583c, roughness: .82 });
-  const canopy = new THREE.MeshStandardMaterial({ color: 0xa44636, roughness: .75 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, .62, .95), wood);
-  body.position.set(-1.05, .52, -.2);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.18, .65, 4), canopy);
-  roof.position.set(-1.05, 1.65, -.2);
-  roof.rotation.y = Math.PI / 4;
-  const poleL = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.1, 6), wood);
-  poleL.position.set(-1.62, 1.05, -.55);
-  const poleR = poleL.clone();
-  poleR.position.set(-.48, 1.05, -.55);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffc66e }));
-  lamp.position.set(-.48, 1.32, .25);
-  g.add(body, roof, poleL, poleR, lamp);
+  const stone = new THREE.MeshStandardMaterial({ color: 0x3b5c63, roughness: .72, metalness: .12 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe6bf72, roughness: .35, metalness: .52 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.55, .36, .95), stone);
+  base.position.y = .18;
+  const tablet = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.05, .26), stone);
+  tablet.position.y = 1.35;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1.38, .22, .42), gold);
+  cap.position.y = 2.44;
+  const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(.26, 0), new THREE.MeshStandardMaterial({
+    color: 0x9ef5dc, emissive: 0x4ad4b4, emissiveIntensity: .7, roughness: .2,
+  }));
+  emblem.position.set(0, 2.95, 0);
+  g.add(base, tablet, cap, emblem);
   root.add(g);
-  const npcAnim = createNpcFigure(root, x, z, {
-    robeColor: 0x5c7361, trimColor: 0xe6bf74, rotationY: .55, hasSword: false, gesture: 'greet',
-  });
   return (time) => {
-    npcAnim(time);
-    lamp.position.y = 1.32 + Math.sin(time * 2.8) * .04;
+    emblem.position.y = 2.95 + Math.sin(time * 2.2) * .12;
+    emblem.rotation.y = time * 1.1;
+  };
+}
+
+function createGatePillars(root, x, z) {
+  const stone = new THREE.MeshStandardMaterial({ color: 0x527375, roughness: .75 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe6c072, metalness: .45, roughness: .35 });
+  const orbMat = new THREE.MeshBasicMaterial({ color: 0x9cf2ff });
+  const orbs = [];
+  for (const side of [-1, 1]) {
+    const px = x + side * 2.85;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(.95, .42, .95), stone);
+    base.position.set(px, .21, z);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.32, .38, 3.1, 8), stone);
+    shaft.position.set(px, 1.9, z);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(.82, .22, .82), gold);
+    crown.position.set(px, 3.55, z);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(.28, 0), orbMat);
+    orb.position.set(px, 4.15, z);
+    root.add(base, shaft, crown, orb);
+    orbs.push({ orb, phase: side > 0 ? 0 : Math.PI });
+  }
+  return (time) => {
+    for (const o of orbs) {
+      o.orb.position.y = 4.15 + Math.sin(time * 2.4 + o.phase) * .14;
+      o.orb.rotation.y = time * 1.3;
+    }
   };
 }
 
@@ -357,8 +377,9 @@ export function createRegion(scene) {
   animations.push(createSpiritPool(root, fishingSpot.x, fishingSpot.z));
   obstacles.push({ x: fishingSpot.x + .45, z: fishingSpot.z, r: 2.25 });
 
-  animations.push(createMerchantCart(root, traderSpot.x, traderSpot.z));
-  obstacles.push({ x: traderSpot.x - 1.05, z: traderSpot.z - .2, r: .92 }, { x: traderSpot.x, z: traderSpot.z, r: .48 });
+  // In-sect 宗门总谱碑 (Manage sect identity, own sect buildings & disciples right inside the hall)
+  animations.push(createSectStele(root, sectOrderSpot.x, sectOrderSpot.z));
+  obstacles.push({ x: sectOrderSpot.x, z: sectOrderSpot.z, r: .78 });
 
   // Living hub ambiance: patrolling sword disciple + circling white cranes
   animations.push(createPatrolDisciple(root));
@@ -371,15 +392,13 @@ export function createRegion(scene) {
   animations.push(createNpcFigure(root, pavilionSpot.x, pavilionSpot.z, { robeColor: 0xe3dccd, trimColor: 0x74543e, rotationY: -.44, hasSword: false, gesture: 'greet' }));
   obstacles.push({ x: questSpot.x, z: questSpot.z, r: .46 }, { x: pavilionSpot.x, z: pavilionSpot.z, r: .46 });
 
-  // Distinct color-coded Teleport Arrays around the 2.5D plaza
-  // South center: Cyan-Blue 九州出征阵
+  // Single grand outward gateway at South Gate: 山门传送阵 (all out-of-sect regions: story, market, tower, wilds, other sects)
   animations.push(createTeleportArray(root, portal.x, portal.z, 0x8fe8fe));
-  // Northeast: Emerald-Jade 九曲洞府阵
+  animations.push(createGatePillars(root, portal.x, portal.z));
+  obstacles.push({ x: portal.x - 2.85, z: portal.z, r: .55 }, { x: portal.x + 2.85, z: portal.z, r: .55 });
+
+  // Back-mountain sect cave entrance (in-sect herb garden & spirit vein)
   animations.push(createTeleportArray(root, 8.4, -11.6, 0x6cecc0));
-  // Northwest: Violet-Gold 问剑雪塔引路阵
-  animations.push(createTeleportArray(root, towerPortal.x, towerPortal.z, 0xc4a4ff));
-  // South-east: Warm Amber 云津坊市驿阵 (turns crimson on Blood Moon)
-  animations.push(createTeleportArray(root, marketPortal.x, marketPortal.z, 0xffbd70));
 
   // North elevated Arena (演武台)
   architecture.arena(0, -13.2);
@@ -442,22 +461,20 @@ export function createRegion(scene) {
     [-7.8, .9, 1.24, .55], [8.4, 3.3, 1.15, .71], [5.15, -8.8, 1.32, .72], [-4.95, -9.07, 1.62, .76]]) {
     architecture.snowDrift(x, z, w, d, x);
   }
-  // Floating 3D jade signposts so every plaza station is instantly clear at a glance
+  // Floating 3D jade signposts: purely in-sect facilities + the single grand South Gate Teleport Array
   const signposts = [
     [cultivateSpot.x, 2.55, cultivateSpot.z, '问心修炼坛', '打坐引灵 · 破境升级', '#8ef5d4'],
+    [sectOrderSpot.x, 3.65, sectOrderSpot.z, '宗门总谱碑', '加入宗门 / 散修 / 开宗', '#9ef5dc'],
     [fortuneSpot.x, 2.35, fortuneSpot.z, '宗门灵签筒', '每日求签 · 道心机缘', '#ffdf8c'],
-    [alchemySpot.x, 2.55, alchemySpot.z, '真火炼丹炉', '控火炼丹小游戏', '#ffb067'],
-    [forgeSpot.x, 2.25, forgeSpot.z, '淬剑铁砧', '装备穿戴 · 灵石淬炼', '#8ed9ff'],
-    [fishingSpot.x - 1.1, 2.15, fishingSpot.z, '碧玉灵潭', '垂钓灵鱼 · 沉海古匣', '#7ef2e2'],
-    [traderSpot.x - .4, 2.65, traderSpot.z, '云游行脚商', '九州行情 · 奇货买卖', '#ffd584'],
+    [alchemySpot.x, 2.55, alchemySpot.z, '真火炼丹炉', '宗门丹房 · 控火炼丹', '#ffb067'],
+    [forgeSpot.x, 2.25, forgeSpot.z, '淬剑铁砧', '宗门器坊 · 装备淬炼', '#8ed9ff'],
+    [fishingSpot.x - 1.1, 2.15, fishingSpot.z, '碧玉灵潭', '后山垂钓 · 沉海古匣', '#7ef2e2'],
     [dummySpot.x, 3.05, dummySpot.z, '试招木桩', '无伤连招 · 实测DPS', '#ffc09e'],
     [0, 3.55, -14.8, '演武台', '同门切磋 · 赚宗门贡献', '#ff9e9e'],
-    [questSpot.x, 3.05, questSpot.z, '任务殿', '接悬赏 · 领灵石', '#ffe094'],
+    [questSpot.x, 3.05, questSpot.z, '任务殿', '宗门悬赏 · 领灵石', '#ffe094'],
     [pavilionSpot.x, 3.05, pavilionSpot.z, '藏宝阁', '功法秘录 · 丹符铸剑', '#ffe094'],
-    [portal.x, 2.25, portal.z, '九州传送阵', '剧情闯关 · 野外打宝', '#8fe8fe'],
-    [marketPortal.x, 2.15, marketPortal.z, '云津坊市驿', '坊市交易 · 仙楼拍卖', '#ffbd70'],
-    [towerPortal.x, 2.25, towerPortal.z, '问道塔阵', '肉鸽爬塔 · 道箓构筑', '#cfaeff'],
-    [8.4, 2.15, -11.6, '青崖洞府阵', '离线药园 · 灵脉聚灵', '#7cf2c8'],
+    [8.4, 2.15, -11.6, '青崖洞府', '后山药园 · 离线聚灵', '#7cf2c8'],
+    [portal.x, 3.25, portal.z, '山门传送阵', '出宗门 · 闯关 / 坊市 / 爬塔', '#8fe8fe'],
   ];
   for (const [sx, sy, sz, title, sub, accent] of signposts) {
     animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent));
@@ -471,14 +488,13 @@ export function createRegion(scene) {
     { id: 'sect-pavilion', x: pavilionSpot.x, z: pavilionSpot.z, radius: 3.15, height: 2.35, label: '进入藏宝阁（炼丹 / 铸剑 / 功法）' },
     { id: 'sect-duel', x: 0, z: -14.8, radius: 3.2, height: 2.35, label: '登演武台切磋同门' },
     { ...dummySpot, label: '演武台机关试招木桩（自由连招测伤）' },
-    { ...cultivateSpot, label: '问心修炼坛 · 引灵吐纳破境（灵脉耗石 -25%）' },
+    { ...cultivateSpot, label: '问心修炼坛 · 引灵吐纳破境（宗门灵脉耗石 -25%）' },
+    { ...sectOrderSpot, label: '宗门总谱碑 · 加入宗门 / 散修 / 开宗立派与招徒' },
     { ...fortuneSpot, label: '宗门灵签筒 · 每日求签 / 道心机缘' },
     { ...alchemySpot, label: '真火炼丹炉 · 控火炼丹小游戏' },
     { ...forgeSpot, label: '淬剑铁砧 · 装备穿戴与灵石淬炼' },
-    { ...fishingSpot, label: '碧玉灵潭 · 灵潭垂钓（钓灵鱼 / 古匣装备）' },
-    { ...traderSpot, label: '云游行脚商 · 九州行商行情与奇货' },
-    { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, label: '前往九曲洞府（药园 / 聚灵）' },
-    { ...towerPortal, label: '踏阵入青冥问道塔（肉鸽爬塔）' },
+    { ...fishingSpot, label: '碧玉灵潭 · 后山垂钓（钓灵鱼 / 古匣装备）' },
+    { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, label: '进入后山青崖洞府（药园 / 聚灵）' },
     { ...notice, label: '查看宗门告示（异象 / 天象）' },
   ];
 
@@ -487,7 +503,7 @@ export function createRegion(scene) {
     name: '青冥剑宗',
     root,
     fogColor: 0x9ad3d8,
-    spawn: { x: 0, z: 6.57 },
+    spawn: { x: 0, z: 6.15 },
     bounds: { minX: -14.5, maxX: 14.5, minZ: -17.5, maxZ: 12.2 },
     obstacles,
     groundHeight(x, z) {
@@ -496,17 +512,15 @@ export function createRegion(scene) {
       return z < -8.98 ? .46 : z < -8.65 ? .32 : .17;
     },
     zoneAt(x, z) {
-      if (z < -9 && x > 5.8) return '青冥剑宗 · 青崖洞府';
-      if (z < -9 && x < -6.2) return '青冥剑宗 · 问道塔阵';
+      if (z < -9 && x > 5.8) return '青冥剑宗 · 后山青崖洞';
       if (z < -8) return '青冥剑宗 · 演武台';
       if (x > 8.4 && z < -4.2) return '青冥剑宗 · 碧玉灵潭';
       if (Math.hypot(x, z + 3.65) < 3.4) return '青冥剑宗 · 问心修炼坛';
-      if (x < -5.8 && z < 5.5) return '青冥剑宗 · 任务殿';
-      if (x < -3.2 && z >= 5.5) return '青冥剑宗 · 行商驿棚';
+      if (x < -5.8 && z < 4.5) return '青冥剑宗 · 任务殿';
+      if (x < -2.6 && z >= 4.2 && z < 7.8) return '青冥剑宗 · 宗门总谱坪';
       if (x > 5.8 && z < 7.0) return '青冥剑宗 · 藏宝丹锻坊';
-      if (z > 6.8 && x > 3.0) return '青冥剑宗 · 云津坊市驿';
-      if (z > 7.5) return '青冥剑宗 · 九州传送阵';
-      return '青冥剑宗 · 青云广场';
+      if (z > 7.2) return '青冥剑宗 · 山门传送阵';
+      return '青冥剑宗 · 宗门主殿坪';
     },
     getInteractables(enemies, { factionId, storyGuide, marketNight, nextStoryLabel } = {}) {
       if (enemies > 0) return locations;
@@ -514,19 +528,17 @@ export function createRegion(scene) {
         ...locations,
         {
           ...portal,
-          label: storyGuide === 'outbound' ? '御剑前往寒灯山'
-            : storyGuide === 'north' ? '御剑前往雪驿'
-              : nextStoryLabel ? `九州传送阵 · ${nextStoryLabel}` : '打开山海舆图',
-        },
-        {
-          ...marketPortal,
-          label: marketNight ? '赴云津坊市（血月仙楼夜拍中！）' : '赴云津坊市（交易 / 拍卖）',
+          label: storyGuide === 'outbound' ? '山门传送阵 · 御剑出宗往寒灯山'
+            : storyGuide === 'north' ? '山门传送阵 · 御剑出宗往雪驿'
+              : marketNight ? '山门传送阵 · 出宗（云津坊市血月夜拍中！）'
+                : nextStoryLabel ? `山门传送阵 · 出宗历练（${nextStoryLabel} / 坊市 / 爬塔）`
+                  : '山门传送阵 · 开启九州山海舆图出宗',
         },
         {
           ...guide,
           label: storyGuide === 'arrival' ? '与接引弟子交谈'
             : storyGuide === 'report' ? '向接引弟子交线索'
-              : '向接引弟子请教去处',
+              : '向宗门执事请教去处',
         },
       ];
       if (factionId && factionId !== 'snow_sword') points.push({

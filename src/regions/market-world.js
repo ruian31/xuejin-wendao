@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createLandmarkSign,
   createLanternStand,
   createMapleTree,
   createNpcFigure,
@@ -165,13 +166,43 @@ export function createRegion(scene) {
     obstacles.push({ x: px, z: pz, r: 0.8 * s });
   }
 
+  // Wandering regional trader & market cart (moved out of sect into 云津坊市!)
+  const traderPos = { x: -6.2, z: 4.8 };
+  const cartGroup = new THREE.Group();
+  cartGroup.position.set(traderPos.x, 0, traderPos.z);
+  const cartWood = new THREE.MeshStandardMaterial({ color: 0x7c583c, roughness: .82 });
+  const cartCanopy = new THREE.MeshStandardMaterial({ color: 0xb24a38, roughness: .75 });
+  const cartBody = new THREE.Mesh(new THREE.BoxGeometry(1.55, .62, .95), cartWood);
+  cartBody.position.set(-1.05, .52, -.2);
+  const cartRoof = new THREE.Mesh(new THREE.ConeGeometry(1.18, .65, 4), cartCanopy);
+  cartRoof.position.set(-1.05, 1.65, -.2);
+  cartRoof.rotation.y = Math.PI / 4;
+  cartGroup.add(cartBody, cartRoof);
+  root.add(cartGroup);
+  animations.push(createNpcFigure(root, traderPos.x, traderPos.z, {
+    robeColor: 0x5c7361, trimColor: 0xe6bf74, rotationY: .75, hasSword: false, gesture: 'greet',
+  }));
+  obstacles.push({ x: traderPos.x - 1.05, z: traderPos.z - .2, r: .92 }, { x: traderPos.x, z: traderPos.z, r: .48 });
+
+  // Floating 3D signposts across 云津坊市
+  for (const [sx, sy, sz, title, sub, accent] of [
+    [0, 2.35, 8.2, '坊市传送阵', '回宗门 / 前往九州', '#ffd584'],
+    [-5.6, 3.05, -2.5, '云津商会', '收购灵材 · 9折丹符', '#ffd584'],
+    [5.6, 3.05, -2.5, '百草丹阁', '坊市炼丹 · 铸剑炉', '#8ef5d4'],
+    [0, 3.4, -10.5, '云津仙楼', '实时竞价 · 血月夜拍', '#d6bcff'],
+    [traderPos.x, 2.65, traderPos.z, '云游行脚商', '15分轮动高价行情', '#ffb56b'],
+  ]) {
+    animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent));
+  }
+
   scene.add(root);
 
   const interactables = [
-    { id: 'market-portal', x: 0, z: 8.2, radius: 3.2, label: '开启山海大舆图 · 御剑传送' },
+    { id: 'market-portal', x: 0, z: 8.2, radius: 3.2, label: '开启山海大舆图 · 御剑回宗或远行' },
     { id: 'market-merchant', x: -5.6, z: -2.5, radius: 2.8, label: '云津商会（高价收购灵材 · 9折丹符）' },
     { id: 'market-alchemy', x: 5.6, z: -2.5, radius: 2.8, label: '百草丹阁（炼丹炉与铸剑炉）' },
     { id: 'market-auction', x: 0, z: -9.2, radius: 2.7, label: '登云津仙楼 · 参与珍宝拍卖' },
+    { id: 'market-trader', x: traderPos.x, z: traderPos.z, radius: 2.8, label: '云游行脚商 · 九州行商行情与特惠奇货' },
     { id: 'market-rumor', x: 6.5, z: -10.5, radius: 2.3, label: '向黑市奇人打探天地异象与传闻' },
   ];
 

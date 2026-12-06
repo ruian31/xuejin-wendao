@@ -514,7 +514,7 @@ function computeSectLobbyGoal() {
     return [`灵石充足 · 问心坛破层（${cv.fullLabel}）`, `前往中央「问心修炼坛」消耗 ${cv.stoneCost} 灵石引灵升级。`, 'sect-cultivate'];
   }
   if (skyState.marketNight) {
-    return ['子夜血月 · 仙楼夜拍开启', '经东南「云津坊市驿」可赴仙楼竞拍珍宝，或去野外赚双倍灵石。', 'sect-market'];
+    return ['子夜血月 · 赴云津坊市夜拍', '前往南侧「山门传送阵」出宗赴云津坊市竞拍珍宝，或往野外赚双倍灵石。', 'sect-portal'];
   }
   const econ = economy.view();
   const nextSword = econ.nextSword;
@@ -523,9 +523,9 @@ function computeSectLobbyGoal() {
   }
   const nextStory = nextStoryLabel();
   if (nextStory) {
-    return [`外出历练 · ${nextStory}（刷灵石与装备）`, `踏上南侧「九州传送阵」前往${nextStory}，或去「碧玉灵潭」垂钓古匣。`, 'sect-portal'];
+    return [`出宗历练 · ${nextStory}（刷灵石与装备）`, `前往南侧「山门传送阵」出宗前往${nextStory}，或去坊市/野外历练。`, 'sect-portal'];
   }
-  return ['登临青冥问道塔 · 历练破境', '步入西北「问道塔阵」挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
+  return ['出宗历练 · 挑战青冥问道塔', '前往南侧「山门传送阵」传送至青冥问道塔进行肉鸽爬塔。', 'sect-portal'];
 }
 
 function walkToLobbyLandmark(id) {
@@ -1881,7 +1881,12 @@ function interactCustomRegion(nearby) {
     openSectOrder('treasures');
     return;
   }
-  if (id === 'sect-fortune' || id === 'sect-alchemy-mini' || id === 'sect-fishing' || id === 'sect-trader') {
+  if (id === 'sect-order-pillar') {
+    sound.play('interact');
+    openSectOrder(ownSect.isFounded() ? 'own-sect' : 'identity');
+    return;
+  }
+  if (id === 'sect-fortune' || id === 'sect-alchemy-mini' || id === 'sect-fishing' || id === 'sect-trader' || id === 'market-trader') {
     sound.play('interact');
     lifeSubTab = id === 'sect-fortune' ? 'fortune'
       : id === 'sect-alchemy-mini' ? 'alchemy'

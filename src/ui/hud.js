@@ -339,7 +339,7 @@ export function createHud(root, onAction) {
         <button type="button" class="expedition-entry" data-action="expeditions" data-ref="expeditionEntry" aria-haspopup="dialog" aria-expanded="false" title="山行录（B）">${icon('journal')}<span>山行录</span><kbd>B</kbd></button>
       </div>
       <div class="world-nav-row" aria-label="大世界与宗门入口">
-        <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回青冥剑宗主峰大厅" hidden>回青冥主峰</button>
+        <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回宗门大厅" hidden>回宗门大厅</button>
         <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
         <button type="button" class="world-nav-pill" data-action="sect-order" title="加入宗门 / 散修 / 开宗立派 / 法宝灵丹（O）">宗门仙途<kbd>O</kbd></button>
         <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
@@ -391,13 +391,13 @@ export function createHud(root, onAction) {
       <div class="closure-realm" data-ref="closureRealm"></div>
       <div class="closure-next" data-ref="closureNext"></div>
       <div class="closure-actions">
-        <button type="button" class="closure-btn-primary" data-action="closure-return">御剑回青冥主峰</button>
+        <button type="button" class="closure-btn-primary" data-action="closure-return">御剑回宗门大厅</button>
         <button type="button" class="closure-btn-secondary" data-action="closure-close">继续探索</button>
       </div>
     </aside>
-    <aside class="lobby-guide-dock" data-ref="lobbyGuideDock" aria-label="青云主峰导览" hidden>
+    <aside class="lobby-guide-dock" data-ref="lobbyGuideDock" aria-label="宗门大厅导览" hidden>
       <div class="lobby-guide-head">
-        <strong>青云主峰导览</strong>
+        <strong>宗门大厅导览</strong>
         <button type="button" class="lobby-guide-toggle" data-ref="lobbyGuideToggle" data-action="lobby-guide-toggle">收起</button>
       </div>
       <div class="lobby-guide-body" data-ref="lobbyGuideBody">
@@ -406,20 +406,25 @@ export function createHud(root, onAction) {
           <strong data-ref="lobbyGuideNextTitle">问心修炼坛 · 引气入体</strong>
           <small data-ref="lobbyGuideNextDesc">前往广场中央修炼破境</small>
         </button>
-        <div class="lobby-guide-section">广场去处（点击自动走过去）</div>
+        <div class="lobby-guide-section">宗门之内（殿宇与后山 · 点击自动走过去）</div>
         <div class="lobby-guide-grid">
           <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-cultivate"><b>问心坛</b><span>修炼破境</span></button>
-          <button type="button" class="lobby-guide-chip is-cyan" data-action="lobby-go:sect-portal"><b>九州阵</b><span>闯关掉装备</span></button>
-          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-fortune"><b>灵签筒</b><span>求签 / 机缘</span></button>
-          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-quests"><b>任务殿</b><span>悬赏赚灵石</span></button>
+          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-order-pillar"><b>宗门谱</b><span>建宗 / 散修</span></button>
+          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-quests"><b>任务殿</b><span>宗门悬赏</span></button>
+          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-pavilion"><b>藏宝阁</b><span>功法丹符</span></button>
           <button type="button" class="lobby-guide-chip is-amber" data-action="lobby-go:sect-alchemy-mini"><b>炼丹炉</b><span>控火炼丹</span></button>
-          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-fishing"><b>碧玉潭</b><span>垂钓古匣</span></button>
-          <button type="button" class="lobby-guide-chip is-sky" data-action="lobby-go:sect-forge"><b>淬剑砧</b><span>装备 / 法宝</span></button>
-          <button type="button" class="lobby-guide-chip is-amber" data-action="lobby-go:sect-trader"><b>行商棚</b><span>卖材行情</span></button>
-          <button type="button" class="lobby-guide-chip is-violet" data-action="lobby-go:sect-tower"><b>问道塔</b><span>肉鸽爬塔</span></button>
-          <button type="button" class="lobby-guide-chip" data-action="sect-order"><b>仙途谱</b><span>宗门 / 开宗</span></button>
+          <button type="button" class="lobby-guide-chip is-sky" data-action="lobby-go:sect-forge"><b>淬剑砧</b><span>装备法宝</span></button>
+          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-fortune"><b>灵签筒</b><span>求签机缘</span></button>
+          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-fishing"><b>碧玉潭</b><span>后山垂钓</span></button>
+          <button type="button" class="lobby-guide-chip is-violet" data-action="lobby-go:sect-duel"><b>演武台</b><span>切磋试招</span></button>
+          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-cave"><b>青崖洞</b><span>后山药园</span></button>
         </div>
-        <div class="lobby-guide-foot">左键点地行走 · 按 O 开仙途谱 · 走到地标按 F 交互</div>
+        <div class="lobby-guide-section">宗门之外（经南侧山门传送阵出山）</div>
+        <button type="button" class="lobby-guide-portal" data-action="lobby-go:sect-portal">
+          <b>✦ 前往山门传送阵 · 出宗远行</b>
+          <span>剧情闯关 · 云津坊市 · 幽翠灵林 · 问道爬塔 · 他派仙宗</span>
+        </button>
+        <div class="lobby-guide-foot">左键点地行走 · 按 O 开宗门谱 · 走到地标按 F 交互</div>
       </div>
     </aside>
     <div class="lobby-cue" data-ref="lobbyCue" hidden>
