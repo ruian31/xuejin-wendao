@@ -32,6 +32,7 @@ import { createQuestBoard } from './systems/sect-quests.js';
 import { createTreasureVault } from './systems/treasures.ts';
 import { createOwnSect } from './systems/own-sect.ts';
 import { createCultivationV2 } from './systems/cultivation-v2.ts';
+import { createEquipmentVault } from './systems/equipment.ts';
 import { mountSectApp } from './ui/app/mount.tsx';
 import { SectOverlayApp } from './ui/app/SectOverlayApp.tsx';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
@@ -177,6 +178,7 @@ let questBoard = createQuestBoard();
 let treasures = createTreasureVault();
 let ownSect = createOwnSect();
 let cultV2 = createCultivationV2();
+let equipment = createEquipmentVault();
 let sectOrderOpen = false;
 let sectOrderTab = 'cultivation';
 let sectOrderNotice = '';
@@ -270,6 +272,7 @@ const techniques = createElementTechniques({
 function characterStats() {
   const stats = cultivation.stats();
   const cv = cultV2 ? cultV2.view() : null;
+  const eqBonus = equipment ? equipment.bonuses() : null;
   const econBonuses = economy?.bonuses();
   const swordBonus = econBonuses?.damageBonus ?? 0;
   const treasureBonus = treasures ? treasures.bonuses(ownSect?.totalLevel() ?? 0, soulBannerStacks) : null;
@@ -280,9 +283,9 @@ function characterStats() {
   const baseSp = cv ? cv.stats.maxSpirit + Math.max(0, stats.maxSpirit - 100) : stats.maxSpirit + realm.rank * 6;
   const realmScale = cv ? cv.stats.damageScale : (1 + realm.rank * .045);
   return {
-    maxHealth: baseHp + (econBonuses?.temperHpBonus ?? 0) + (treasureBonus?.maxHealthBonus ?? 0) + (doc?.maxHpBonus ?? 0),
-    maxSpirit: baseSp + (econBonuses?.temperSpiritBonus ?? 0),
-    damageScale: stats.damageScale * realmScale * (1 + swordBonus) * (treasureBonus?.allDamageScale ?? 1) * (doc?.swordScale ?? 1) * furyScale,
+    maxHealth: baseHp + (econBonuses?.temperHpBonus ?? 0) + (treasureBonus?.maxHealthBonus ?? 0) + (doc?.maxHpBonus ?? 0) + (eqBonus?.hpBonus ?? 0),
+    maxSpirit: baseSp + (econBonuses?.temperSpiritBonus ?? 0) + (eqBonus?.spiritBonus ?? 0),
+    damageScale: stats.damageScale * realmScale * (1 + swordBonus + (eqBonus?.attackPct ?? 0)) * (treasureBonus?.allDamageScale ?? 1) * (doc?.swordScale ?? 1) * furyScale,
   };
 }
 
@@ -418,6 +421,10 @@ function reloadProgressStores() {
   auction = null;
   syncCompanion();
   questBoard = createQuestBoard();
+  treasures = createTreasureVault();
+  ownSect = createOwnSect();
+  cultV2 = createCultivationV2();
+  equipment = createEquipmentVault();
   realm = realms.view();
   cultivationStats = characterStats();
 }
@@ -1004,7 +1011,8 @@ function grantKillLoot(enemy) {
   let stones = isBoss ? 52 : 14;
   if (inAnomaly) stones += Math.round(anomaly.bonusStones * (isBoss ? 1 : 0.3));
   if (outdoorBloodMoon) stones = Math.round(stones * skyState.lootScale);
-  const stoneBoost = (economy.bonuses().lootStoneScale ?? 1) * (clock < fortuneUntil ? 1.5 : 1);
+  const eqStoneScale = 1 + (equipment?.bonuses().stonePct ?? 0);
+  const stoneBoost = (economy.bonuses().lootStoneScale ?? 1) * eqStoneScale * (clock < fortuneUntil ? 1.5 : 1);
   stones = Math.max(1, Math.round(stones * stoneBoost));
   if (treasures.equipped().id === 'soul_banner' && soulBannerStacks < 5) {
     soulBannerStacks += 1;
@@ -1017,6 +1025,15 @@ function grantKillLoot(enemy) {
   if (isBoss) economy.addItem('cold_iron', inAnomaly ? 2 : 1);
   else if (inAnomaly && anomaly.bonusMaterial) economy.addItem(anomaly.bonusMaterial, 1);
 
+  let droppedGear = null;
+  if (isBoss || Math.random() < 0.28) {
+    droppedGear = equipment.rollLoot(cultV2.view().rank, { boss: isBoss });
+    applyCharacterStats();
+    const dropPos = enemy.actor.object.position.clone().add(new THREE.Vector3(0, isBoss ? 3.9 : 2.4, 0));
+    fx.label(dropPos, `掉落装备 · ${droppedGear.name}`, 0x8ef5d4, isBoss);
+    notify(`获得装备「${droppedGear.name}」（按 O 装备/淬炼）`, 3.4);
+  }
+
   const labelPos = enemy.actor.object.position.clone().add(new THREE.Vector3(0, isBoss ? 3.1 : 1.7, 0));
   fx.label(labelPos, scattered ? `散落 ${stones} 灵石` : `+${stones} 灵石`, 0xffe19c, isBoss);
 
@@ -1026,7 +1043,7 @@ function grantKillLoot(enemy) {
     grantMerit(14);
     notifyQuestUpdates(questBoard.record('sect_duel', 1));
     notify(`宗门大比获胜！获 ${stones} 灵石、35 宗门贡献与 14 道行`, 4.0);
-    if (customRegion?.id !== 'sect') openClosure('宗门切磋获胜', [`+${stones} 灵石`, '+35 宗门贡献', '+14 道行']);
+    if (customRegion?.id !== 'sect') openClosure('宗门切磋获胜', [`+${stones} 灵石`, '+35 宗门贡献', '+14 道行', ...(droppedGear ? [`装备：${droppedGear.name}`] : [])]);
     sound.play('victory');
     return;
   }
@@ -1037,14 +1054,14 @@ function grantKillLoot(enemy) {
     customRegion.syncMistState(mistSea.view());
     speak('沉舟渡人·沧溟', '……我听见名字了。原来岸边的灯，真的亮到了雾海里。去舵台启封许先生留给你的名册吧。', 9);
     notify('沉舟渡人归寂 · 去舵台启封沉舟名册', 4.0);
-    openClosure('沉舟渡人归寂', [`+${stones} 灵石`, '启封舵台沉舟名册后可归宗']);
+    openClosure('沉舟渡人归寂', [`+${stones} 灵石`, ...(droppedGear ? [`装备：${droppedGear.name}`] : []), '启封舵台沉舟名册后可归宗']);
     sound.play('victory');
     return;
   }
   if (customRegion?.id === 'mist-reef' && isBoss) {
     grantMerit(16);
     notify(`斩落寒林妖王！获 ${stones} 灵石与寒铁精髓`, 3.6);
-    openClosure('斩落寒林妖王', [`+${stones} 灵石`, '+16 道行', '寒铁精髓']);
+    openClosure('斩落寒林妖王', [`+${stones} 灵石`, '+16 道行', '寒铁精髓', ...(droppedGear ? [`装备：${droppedGear.name}`] : [])]);
     sound.play('victory');
   }
 }
@@ -2566,7 +2583,8 @@ function damageHero(amount, source) {
   const ownTakenScale = economy.view().faction.id === 'custom' && ownSect.isFounded() ? ownSect.doctrineBonuses().damageTakenScale : 1;
   const furyTakenScale = clock < furyUntil ? 1.15 : 1;
   const realmTakenScale = cultV2.view().stats.damageTakenScale;
-  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1) * ownTakenScale * furyTakenScale * realmTakenScale);
+  const eqDefScale = 1 - (equipment?.bonuses().defensePct ?? 0);
+  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1) * ownTakenScale * furyTakenScale * realmTakenScale * eqDefScale);
   if (expedition?.run.id === 'tower') towerDamageTaken += amount;
   else if (!expedition) storyDamageTaken += amount;
   state.health = Math.max(0, state.health - amount);
@@ -2990,6 +3008,7 @@ function syncSectOverlay() {
       items: {},
       cultivationView: null,
       inVeinZone: false,
+      equipmentView: null,
       treasuresView: null,
       ownSectView: null,
       onAction: handleSectOverlayAction,
@@ -3018,6 +3037,7 @@ function syncSectOverlay() {
     items: econ.items,
     cultivationView: cultView,
     inVeinZone: vein,
+    equipmentView: equipment.view(),
     treasuresView: buildTreasuresPanelView(),
     ownSectView: ownView,
     onAction: handleSectOverlayAction,
@@ -3142,6 +3162,43 @@ function handleSectOverlayAction(action) {
     if (res.ok) {
       applyCharacterStats();
       sound.play('breakthrough');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('equip-wear:')) {
+    const uid = action.slice('equip-wear:'.length);
+    const res = equipment.equip(uid);
+    sectOrderNotice = res.ok ? `已穿戴「${res.item.name}${res.item.enhance > 0 ? ` +${res.item.enhance}` : ''}」。` : res.error;
+    if (res.ok) {
+      applyCharacterStats();
+      sound.play('interact');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('equip-enhance:')) {
+    const uid = action.slice('equip-enhance:'.length);
+    const res = equipment.enhance(uid, { stones: economy.stones, spendStones: (n) => economy.spendStones(n) });
+    sectOrderNotice = res.ok ? `淬炼成功！「${res.item.name}」强化至 +${res.item.enhance}（耗 ${res.cost} 灵石）。` : res.error;
+    if (res.ok) {
+      applyCharacterStats();
+      fx.relic(player, 0xffd98a);
+      sound.play('breakthrough');
+    }
+    refreshHud();
+    return;
+  }
+  if (action.startsWith('equip-sell:')) {
+    const uid = action.slice('equip-sell:'.length);
+    const sellScale = economy.bonuses().sellPriceScale ?? 1;
+    const res = equipment.sell(uid, sellScale);
+    if (res.ok) {
+      economy.addStones(res.earned);
+      sectOrderNotice = `已售出「${res.item.name}」，获 ${res.earned} 灵石。`;
+      sound.play('interact');
+    } else {
+      sectOrderNotice = res.error;
     }
     refreshHud();
     return;

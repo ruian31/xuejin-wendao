@@ -103,7 +103,7 @@ export function SectOverlayApp(props: SectOverlayProps) {
               class={`sect-tab-btn ${props.tab === 'treasures' ? 'is-active' : ''}`}
               onClick={() => props.onAction('sect-tab:treasures')}
             >
-              本命法宝 &amp; 灵丹妙药
+              装备法宝 &amp; 灵丹
             </button>
             <button
               type="button"
@@ -316,6 +316,91 @@ export function SectOverlayApp(props: SectOverlayProps) {
                   ))}
                 </div>
               )}
+
+              {props.equipmentView && (() => {
+                const eq = props.equipmentView;
+                const b = eq.bonuses;
+                const slotLabel: Record<string, string> = { weapon: '飞剑兵器', armor: '护身道袍', accessory: '随身灵饰' };
+                const fmtStats = (item: typeof eq.bag[number]) => {
+                  const parts: string[] = [];
+                  const scale = 1 + item.enhance * 0.14;
+                  if (item.attackPct > 0) parts.push(`剑伤 +${Math.round(item.attackPct * scale * 100)}%`);
+                  if (item.hpBonus > 0) parts.push(`气血 +${Math.round(item.hpBonus * scale)}`);
+                  if (item.spiritBonus > 0) parts.push(`灵力 +${Math.round(item.spiritBonus * scale)}`);
+                  if (item.defensePct > 0) parts.push(`减伤 +${Math.round(item.defensePct * scale * 100)}%`);
+                  if (item.stonePct > 0) parts.push(`灵石掉率 +${Math.round(item.stonePct * scale * 100)}%`);
+                  return parts.join(' · ');
+                };
+                return (
+                  <div>
+                    <h3 class="sect-section-title">
+                      <span>随身装备（飞剑 · 道袍 · 灵饰 — 闯关/首领/垂钓掉落）</span>
+                      <span style="font-size:12px;color:#a4f0d8;font-weight:400;">
+                        总加成：剑伤 +{Math.round(b.attackPct * 100)}% · 气血 +{b.hpBonus} · 灵力 +{b.spiritBonus} · 减伤 +{Math.round(b.defensePct * 100)}% · 灵石 +{Math.round(b.stonePct * 100)}%
+                      </span>
+                    </h3>
+                    <div class="sect-card-grid" style="margin-bottom:12px;">
+                      {(['weapon', 'armor', 'accessory'] as const).map((slotKey) => {
+                        const worn = eq.equipped[slotKey];
+                        return (
+                          <article class={`sect-card ${worn ? 'is-highlight' : ''}`} key={`slot-${slotKey}`}>
+                            <div class="sect-card-top">
+                              <strong>{slotLabel[slotKey]}</strong>
+                              <span class={`sect-pill ${worn ? 'gold' : ''}`}>
+                                {worn ? `${worn.name}${worn.enhance > 0 ? ` +${worn.enhance}` : ''}` : '空位'}
+                              </span>
+                            </div>
+                            <p>{worn ? `词条：${worn.affix}` : '击败妖兽、挑战首领或寒潭垂钓获取此部位装备。'}</p>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    <div class="sect-card-grid">
+                      {eq.bag.map((g) => (
+                        <article class={`sect-card ${g.isEquipped ? 'is-highlight' : ''}`} key={g.uid}>
+                          <div class="sect-card-top">
+                            <strong style={`color:${g.rarityColor};`}>
+                              {g.name}{g.enhance > 0 ? ` +${g.enhance}` : ''}
+                            </strong>
+                            <span class={`sect-pill ${g.isEquipped ? 'gold' : ''}`}>
+                              {g.isEquipped ? `已穿戴 · ${slotLabel[g.slot]}` : `${g.rarityName} · ${slotLabel[g.slot]}`}
+                            </span>
+                          </div>
+                          <p>{fmtStats(g)} · {g.affix}</p>
+                          <div class="sect-card-actions">
+                            <button
+                              type="button"
+                              class={`sect-btn ${g.isEquipped ? '' : 'primary'}`}
+                              disabled={g.isEquipped}
+                              onClick={() => props.onAction(`equip-wear:${g.uid}`)}
+                            >
+                              {g.isEquipped ? '穿戴中' : '穿戴'}
+                            </button>
+                            <button
+                              type="button"
+                              class="sect-btn jade"
+                              disabled={g.enhance >= 5 || props.stones < g.enhanceCost}
+                              onClick={() => props.onAction(`equip-enhance:${g.uid}`)}
+                            >
+                              {g.enhance >= 5 ? '淬炼圆满' : `淬炼 +1 (${g.enhanceCost}石)`}
+                            </button>
+                            {!g.isEquipped && (
+                              <button
+                                type="button"
+                                class="sect-btn"
+                                onClick={() => props.onAction(`equip-sell:${g.uid}`)}
+                              >
+                                售出 (+{g.sellPrice}石)
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <h3 class="sect-section-title">

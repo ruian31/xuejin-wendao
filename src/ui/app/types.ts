@@ -1,6 +1,24 @@
 import type { CultivationView } from '../../systems/cultivation-v2.ts';
+import type { GearBonuses, GearItem } from '../../systems/equipment.ts';
 
 export type SectPathKind = 'sect' | 'rogue' | 'custom';
+
+export interface GearBagItemView extends GearItem {
+  rarityName: string;
+  rarityColor: string;
+  isEquipped: boolean;
+  enhanceCost: number;
+}
+
+export interface EquipmentPanelView {
+  equipped: {
+    weapon: GearItem | null;
+    armor: GearItem | null;
+    accessory: GearItem | null;
+  };
+  bag: GearBagItemView[];
+  bonuses: GearBonuses;
+}
 
 export interface SectOrderAction {
   type: string;
@@ -23,6 +41,7 @@ export interface SectOverlayProps {
   items: Record<string, number>;
   cultivationView: CultivationView | null;
   inVeinZone: boolean;
+  equipmentView: EquipmentPanelView | null;
   treasuresView: TreasuresPanelView | null;
   ownSectView: OwnSectPanelView | null;
   onAction: (action: string) => void;
