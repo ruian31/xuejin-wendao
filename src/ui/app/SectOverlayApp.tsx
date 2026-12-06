@@ -22,7 +22,7 @@ const materialNames: Record<string, string> = {
 const factionList = [
   {
     id: 'snow_sword',
-    name: '照雪剑宗',
+    name: '青冥剑宗',
     tag: '剑修名门',
     summary: '剑击伤害 +12%，精准弹反额外回灵 +8 并多削 15 点韧性。',
     costLabel: '30 灵石拜师贴',

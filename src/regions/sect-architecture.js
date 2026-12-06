@@ -9,23 +9,23 @@ export function makeCourtyardStone() {
       return seed / 4294967296;
     };
 
-    ctx.fillStyle = '#665f5c';
+    ctx.fillStyle = '#5c7566';
     ctx.fillRect(0, 0, size, size);
-    const palette = ['#a4a09a', '#96938e', '#9f9b95', '#8c9094', '#9b9793', '#a7a3a0'];
+    const palette = ['#c7d4c6', '#bccbc0', '#d1dcd0', '#b4c6bc', '#c3d2c7', '#cdd9cb'];
     for (let row = 0; row < 8; row++) {
       for (let col = -1; col < 8; col++) {
         const x = col * 64 + (row % 2 ? 32 : 0);
         const y = row * 64;
         ctx.fillStyle = palette[Math.floor(random() * palette.length)];
         ctx.fillRect(x + 1, y + 1, 62, 62);
-        ctx.fillStyle = '#dcd5c440';
+        ctx.fillStyle = '#f2edd94c';
         ctx.fillRect(x + 2, y + 2, 60, 1);
-        ctx.fillStyle = '#46485045';
+        ctx.fillStyle = '#3b574845';
         ctx.fillRect(x + 4, y + 61, 58, 1);
       }
     }
     for (let i = 0; i < 6200; i++) {
-      ctx.fillStyle = i % 2 ? '#4f4b4819' : '#e9e2d322';
+      ctx.fillStyle = i % 2 ? '#3e614e1a' : '#f5efd926';
       ctx.fillRect(random() * size, random() * size, 1 + random() * 3, 1 + random() * 2);
     }
   });
@@ -43,19 +43,20 @@ export function createSectArchitecture(root) {
   const groundMark = new THREE.PlaneGeometry(1, 1);
   groundMark.rotateX(-Math.PI / 2);
   const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: .85, flatShading: true });
-  const granite = material(0x666c77);
-  const coping = material(0x9999a0);
-  const wood = material(0x704a34);
-  const trim = material(0x44352c);
-  const planks = material(0x9a7a60);
-  const backWall = material(0x7f6d5f);
-  const steel = material(0x485163);
-  const snow = material(0xdbe6f0);
-  const pines = material(0x4a5f4d);
-  const rocks = material(0x535e70);
-  const paper = material(0xd3ba93);
-  const enamel = material(0x508594);
-  const brass = material(0xbc965d);
+  const granite = material(0x5b7375);
+  const coping = material(0xcdd8cc);
+  const wood = material(0x7c3c2c);
+  const trim = material(0x4c2b21);
+  const planks = material(0xb88f62);
+  const backWall = material(0xe4decf);
+  const steel = material(0x235c63);
+  const mossLawn = material(0x529968);
+  const pines = material(0x2a7652);
+  const pineBright = material(0x4ba171);
+  const rocks = material(0x3f6170);
+  const paper = material(0xebd8b0);
+  const enamel = material(0x3b8e8c);
+  const brass = material(0xd8b163);
   const glow = new THREE.MeshStandardMaterial({ color: 0xffd699, emissive: 0xffac53, emissiveIntensity: .78 });
   const groundFeather = makeCanvasTexture(64, 64, (ctx) => {
     const fade = ctx.createRadialGradient(32, 32, 5, 32, 32, 31);
@@ -122,7 +123,7 @@ export function createSectArchitecture(root) {
       }
     }
 
-    const tileColors = [0x384754, 0x424e59, 0x3a4653, 0x475563, 0x34424e];
+    const tileColors = [0x1e5a63, 0x266b70, 0x1a4e57, 0x2e7573, 0x215d64];
     const columns = Math.ceil(width / .32);
     for (const side of [-1, 1]) {
       for (let row = 0; row < pitches.length - 1; row++) {
@@ -133,14 +134,13 @@ export function createSectArchitecture(root) {
           const v = -1 + 2 * (col + 1) / columns;
           const color = tileColors[(col + (col % 3) * 2 + row * 3) % tileColors.length];
           face([point(u, a, side), point(v, a, side), point(v, b, side), point(u, b, side)], color);
-          if ((row === 0 && (Math.sin(col * .35) > -.15 || col > columns - 4)) || (row === 2 && col > 3 && col < 11 && side === 1)) {
-            const drift = (value) => a + (b - a) * (.48 + .24 * Math.sin(value * .71));
-            face([point(u, a, side, .05), point(v, a, side, .05), point(v, drift(col + 1), side, .05), point(u, drift(col), side, .05)], 0xdce7ef);
+          if (row === 0 && col % 2 === 0) {
+            face([point(u, a, side, .03), point(v, a, side, .03), point(v, a + .04, side, .03), point(u, a + .04, side, .03)], 0xd8b56c);
           }
         }
         if (side === 1) {
-          face([point(-1, a, -1), point(-1, a, 1), point(-1, b, 1), point(-1, b, -1)], 0x455462);
-          face([point(1, a, 1), point(1, a, -1), point(1, b, -1), point(1, b, 1)], 0x455462);
+          face([point(-1, a, -1), point(-1, a, 1), point(-1, b, 1), point(-1, b, -1)], 0x2c6a6d);
+          face([point(1, a, 1), point(1, a, -1), point(1, b, -1), point(1, b, 1)], 0x2c6a6d);
         }
       }
       box(parent, trim, 0, eavesY - .05, side * depth * .60, width * 1.08, .14, .16);
@@ -154,9 +154,9 @@ export function createSectArchitecture(root) {
     mesh.receiveShadow = true;
     parent.add(mesh);
     box(parent, steel, 0, eavesY + 1.69, 0, width, .18, .22);
-    box(parent, snow, -width * .18, eavesY + 1.79, .01, width * .54, .04, .16);
+    box(parent, brass, 0, eavesY + 1.80, 0, width * .86, .06, .14);
     for (const sign of [-1, 1]) {
-      box(parent, steel, sign * width * .49, eavesY + 1.80, 0, .29, .25, .23);
+      box(parent, brass, sign * width * .49, eavesY + 1.84, 0, .29, .28, .23);
     }
   }
 
@@ -227,7 +227,7 @@ export function createSectArchitecture(root) {
       }
     }
     box(parent, steel, 0, 1.66, 0, 1.91, .13, .64);
-    box(parent, snow, -.23, 1.74, -.04, 1.23, .045, .51);
+    box(parent, brass, 0, 1.74, 0, 1.82, .045, .18);
     box(parent, wood, 1.05, 1.02, 0, .12, 2.04, .12);
     box(parent, wood, .98, 1.98, 0, .53, .09, .12);
     lantern(parent, 1.21, 1.53, .02, .72);
@@ -238,8 +238,8 @@ export function createSectArchitecture(root) {
     const spaces = Math.round(span / 1.57);
     for (let i = 0; i <= spaces; i++) {
       const px = span * (i / spaces - .5);
-      box(parent, granite, px, .45, 0, .29, .90, .29);
-      box(parent, snow, px, .93, 0, .37, .14, .36);
+      box(parent, coping, px, .45, 0, .29, .90, .29);
+      box(parent, brass, px, .95, 0, .34, .12, .34);
     }
     box(parent, coping, 0, .57, 0, span, .15, .15);
     box(parent, coping, 0, .24, 0, span, .13, .15);
@@ -247,8 +247,8 @@ export function createSectArchitecture(root) {
 
   function stone(x, y, z, sx, sy, sz, angle, frosted = true) {
     prop(staticRoot, rockGeometry, rocks, x, y, z, sx, sy, sz, angle, angle * .19);
-    if (frosted) prop(staticRoot, canopyGeometry, snow, x - .05 * sx, y + .55 * sy, z,
-      .87 * sx, .36 * sy, .86 * sz, angle, angle * .13);
+    if (frosted) prop(staticRoot, canopyGeometry, mossLawn, x - .05 * sx, y + .55 * sy, z,
+      .87 * sx, .34 * sy, .86 * sz, angle, angle * .13);
   }
 
   function snowDrift(x, z, width, depth, seed) {
@@ -266,8 +266,8 @@ export function createSectArchitecture(root) {
     box(parent, wood, 0, 1.15 * scale, 0, .29 * scale, 2.3 * scale, .29 * scale);
     for (const [px, py, pz, radius] of [[.94, 1.73, .1, .98], [-.75, 2.13, .06, 1.1], [.36, 2.03, .67, .64],
       [.58, 2.63, -.12, .98], [-.40, 2.56, -.61, .65], [-.25, 3.03, .03, .92], [.04, 3.57, -.11, .62]]) {
-      prop(parent, canopyGeometry, pines, px * scale, py * scale, pz * scale, radius * scale, .37 * scale, .70 * radius * scale, py);
-      prop(parent, canopyGeometry, snow, px * scale - .06, (py + .23) * scale, pz * scale, .82 * radius * scale, .24 * scale, .63 * radius * scale, py);
+      prop(parent, canopyGeometry, pines, px * scale, py * scale, pz * scale, radius * scale, .39 * scale, .74 * radius * scale, py);
+      prop(parent, canopyGeometry, pineBright, px * scale - .06, (py + .22) * scale, pz * scale, .80 * radius * scale, .24 * scale, .62 * radius * scale, py);
     }
   }
 
@@ -305,7 +305,7 @@ export function createSectArchitecture(root) {
           item.removeFromParent();
         });
         mesh.instanceMatrix.needsUpdate = true;
-        mesh.castShadow = surface !== glow && surface !== snow && geometry !== groundMark;
+        mesh.castShadow = surface !== glow && surface !== mossLawn && geometry !== groundMark;
         mesh.receiveShadow = surface !== glow && geometry !== groundMark;
         mesh.computeBoundingSphere();
         root.add(mesh);
@@ -317,7 +317,7 @@ export function createSectArchitecture(root) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(drifts, 3));
       geometry.computeVertexNormals();
-      const patches = new THREE.Mesh(geometry, snow);
+      const patches = new THREE.Mesh(geometry, mossLawn);
       patches.receiveShadow = true;
       root.add(patches);
     }

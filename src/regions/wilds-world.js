@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
+  createEmeraldPine,
   createLanternStand,
-  createSnowPine,
   createTeleportArray,
   disposeHierarchy,
   makeCanvasTexture,
@@ -113,7 +113,7 @@ export function createRegion(scene) {
   const animations = [];
   const obstacles = [];
 
-  const floorTex = makeStoneFloorTexture('#213448', '#142333', '#9fd8f2');
+  const floorTex = makeStoneFloorTexture('#1f3b35', '#132724', '#86ebb8');
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(52, 56),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 }),
@@ -160,18 +160,18 @@ export function createRegion(scene) {
   ].map((node) => ({ ...node, visual: createHarvestNode(root, node.x, node.z, node.kind) }));
   const updateFoxTrail = createFoxTrail(root);
 
-  // Snow pines and rocks
+  // Lush emerald spirit pines (幽翠灵林 biome)
   const pineCoords = [
     [-14, 9, 1.3], [14, 9, 1.25], [-14.5, -1, 1.35], [14.8, -1.5, 1.2],
     [-13.5, -13, 1.4], [14.2, -16, 1.3], [-6.2, 6.2, 1.0], [6.5, 6.4, 1.05],
     [-5.8, -4.5, 0.95], [5.8, -5.2, 1.0],
   ];
   for (const [px, pz, s] of pineCoords) {
-    createSnowPine(root, px, pz, s);
+    createEmeraldPine(root, px, pz, s);
     obstacles.push({ x: px, z: pz, r: 0.78 * s });
   }
   for (const [lx, lz] of [[-3.5, 8.2], [3.5, 8.2], [-4.5, -13.5], [4.5, -13.5]]) {
-    animations.push(createLanternStand(root, lx, lz, 0x9ce3ff));
+    animations.push(createLanternStand(root, lx, lz, 0x8ef5c8));
     obstacles.push({ x: lx, z: lz, r: 0.28 });
   }
 
@@ -182,18 +182,18 @@ export function createRegion(scene) {
 
   return {
     id: 'mist-reef',
-    name: '寒霜妖林',
+    name: '幽翠灵林',
     root,
-    fogColor: 0x16293d,
+    fogColor: 0x173632,
     spawn: { x: 0, z: 7.5 },
     bounds: { minX: -15.5, maxX: 15.5, minZ: -20.5, maxZ: 14.5 },
     obstacles,
     groundHeight: () => 0,
     zoneAt(x, z) {
-      if (z < -12) return '寒霜妖林 · 妖王古坛';
-      if (x < -6.5) return '寒霜妖林 · 西麓矿谷';
-      if (x > 6.5) return '寒霜妖林 · 东坡灵草坪';
-      return '寒霜妖林 · 古松猎场';
+      if (z < -12) return '幽翠灵林 · 妖王古坛';
+      if (x < -6.5) return '幽翠灵林 · 西麓灵矿谷';
+      if (x > 6.5) return '幽翠灵林 · 东坡灵草坪';
+      return '幽翠灵林 · 古松猎场';
     },
     harvest(id) {
       const target = resources.find((item) => item.id === id);

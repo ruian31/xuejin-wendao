@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {
   createLanternStand,
+  createMapleTree,
   createNpcFigure,
   createPavilion,
-  createSnowPine,
   createTeleportArray,
   disposeHierarchy,
   makeCanvasTexture,
@@ -116,7 +116,7 @@ export function createRegion(scene) {
   const animations = [];
   const obstacles = [];
 
-  const floorTex = makeStoneFloorTexture('#322f3c', '#201e2b', '#e2b678');
+  const floorTex = makeStoneFloorTexture('#46383b', '#312529', '#efc07a');
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(42, 42),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.85 }),
@@ -125,10 +125,10 @@ export function createRegion(scene) {
   floor.receiveShadow = true;
   root.add(floor);
 
-  // Market main avenue
+  // Market main avenue (warm amber flagstone)
   const street = new THREE.Mesh(
     new THREE.PlaneGeometry(4.6, 26),
-    new THREE.MeshStandardMaterial({ color: 0x4b4454, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: 0x624e4d, roughness: 0.82 }),
   );
   street.rotation.x = -Math.PI / 2;
   street.position.set(0, 0.02, -2);
@@ -160,8 +160,8 @@ export function createRegion(scene) {
     animations.push(createLanternStand(root, lx, lz, 0xffad63));
     obstacles.push({ x: lx, z: lz, r: 0.28 });
   }
-  for (const [px, pz, s] of [[-12.5, 6.5, 1.1], [12.5, 6.5, 1.15], [-12.5, -11, 1.2], [12.5, -11, 1.2]]) {
-    createSnowPine(root, px, pz, s);
+  for (const [px, pz, s] of [[-12.5, 6.5, 1.15], [12.5, 6.5, 1.2], [-12.5, -11, 1.25], [12.5, -11, 1.25]]) {
+    createMapleTree(root, px, pz, s);
     obstacles.push({ x: px, z: pz, r: 0.8 * s });
   }
 
@@ -179,7 +179,7 @@ export function createRegion(scene) {
     id: 'market',
     name: '云津坊市',
     root,
-    fogColor: 0x262336,
+    fogColor: 0x3b2a38,
     spawn: { x: 0, z: 4.5 },
     bounds: { minX: -13.5, maxX: 13.5, minZ: -15.5, maxZ: 11.8 },
     obstacles,

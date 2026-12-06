@@ -282,7 +282,7 @@ export function LifeSkillsPanel({ view, subTab, stones, items, onSubTab, onActio
         <div class="sect-form-box">
           <div class="sect-card-top">
             <strong style="font-size:17px;color:#c9fff4;">
-              照雪寒潭灵泉 · {view.anglerTitle}（累计起竿 {view.fishingCount} 次）
+              青冥碧玉灵潭 · {view.anglerTitle}（累计起竿 {view.fishingCount} 次）
             </strong>
             <span class="sect-pill jade">免费垂钓 · 可钓沉海古匣装备与灵鱼</span>
           </div>

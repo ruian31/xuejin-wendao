@@ -26,8 +26,8 @@ export const treasureCatalog: readonly TreasureDefinition[] = [
   },
   {
     id: 'frost_mirror',
-    name: '照雪冰魄镜',
-    source: '照雪剑宗秘宝',
+    name: '青冥照影镜',
+    source: '青冥剑宗秘宝',
     activeLabel: 'Q 折射寒魄镜光，冰封周围妖物并挂霜印',
     passiveLabel: '寒霜伤害 +15%，闪避冷却 -10%',
     costStones: 220,

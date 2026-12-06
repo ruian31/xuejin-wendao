@@ -5,7 +5,7 @@ export const worldCycleMs = 36 * minute;
 const phases = [
   { phase: 'dawn', label: '破晓', start: 0, light: .92, fogTint: 0x6e7184, moon: 0, snowfall: .32 },
   { phase: 'day', label: '晴昼', start: 4 * minute, light: 1.18, fogTint: 0x8badc9, moon: 0, snowfall: .055 },
-  { phase: 'dusk', label: '暮雪', start: 18 * minute, light: .83, fogTint: 0x716480, moon: 0, snowfall: .57 },
+  { phase: 'dusk', label: '落霞', start: 18 * minute, light: .83, fogTint: 0x8e6b78, moon: 0, snowfall: .57 },
   { phase: 'night', label: '深夜', start: 22 * minute, light: .60, fogTint: 0x344661, moon: .24, snowfall: .78 },
   { phase: 'bloodMoon', label: '子夜血月', start: 33 * minute, light: .73, fogTint: 0x71354c, moon: 1, snowfall: .87 },
 ];

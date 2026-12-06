@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createCloudSeaBackdrop,
   createLanternStand,
   createNpcFigure,
   createTeleportArray,
@@ -15,10 +16,11 @@ export function createRegion(scene) {
   const animations = [];
   const obstacles = [];
   const architecture = createSectArchitecture(root);
+  animations.push(createCloudSeaBackdrop(root));
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(34, 34),
-    new THREE.MeshStandardMaterial({ map: makeCourtyardStone(), roughness: 0.86 }),
+    new THREE.MeshStandardMaterial({ map: makeCourtyardStone(), roughness: 0.84 }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = -3.4;
@@ -27,7 +29,7 @@ export function createRegion(scene) {
 
   const terrace = new THREE.Mesh(
     new THREE.BoxGeometry(34, 2.4, 34),
-    new THREE.MeshStandardMaterial({ color: 0x6b7788, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ color: 0x4e6e72, roughness: 0.90 }),
   );
   terrace.position.set(0, -1.25, -3.4);
   root.add(terrace);
@@ -142,7 +144,7 @@ export function createRegion(scene) {
       return currentName;
     },
     root,
-    fogColor: 0x95adc6,
+    fogColor: 0x94cdd4,
     spawn: { x: 0, z: 5.4 },
     bounds: { minX: -14.5, maxX: 14.5, minZ: -17.5, maxZ: 12.0 },
     obstacles,

@@ -499,7 +499,7 @@ function computeSectLobbyGoal() {
   if (nextStory) {
     return [`主线推进 · ${nextStory}`, `踏上南侧九州传送阵前往${nextStory}，寻觅师父线索。`, 'sect-portal'];
   }
-  return ['登临问剑雪塔 · 冲刺化神', '步入西北问剑雪塔引路阵挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
+  return ['登临青冥问道塔 · 历练破境', '步入西北问道塔引路阵挑战肉鸽爬塔与每日同种榜。', 'sect-tower'];
 }
 
 function customInteractions() {
@@ -759,7 +759,7 @@ function startSectDuel() {
   state.relicUnlocked = true;
   restorePlayer();
   boss = addEnemy('warden', 0, -14.2, 0.7, { name, hp, damage: dmg, sectDuel: true });
-  speak(name, '请赐教。接下我三招不退，方算照雪剑宗栋梁！', 6);
+  speak(name, '请赐教。接下我三招不退，方算青冥剑宗栋梁！', 6);
   fx.relic(boss.actor.object.position, 0x99dfff);
   sound.play('pass');
   syncMusicMode();
@@ -769,7 +769,7 @@ function startSectDuel() {
 async function teleportToRegion(regionId, { quiet = false } = {}) {
   if (state.teleporting) return;
   if (regionId === 'cold-mountain' && state.sectGuide === 'arrival') {
-    notify('先到照雪剑宗的问剑广场，向接引弟子打听寒灯山。', 3.4);
+    notify('先到青冥剑宗的青云广场，向接引弟子打听寒灯山。', 3.4);
     refreshHud();
     return;
   }
@@ -991,7 +991,7 @@ function openClosure(title, gains = []) {
     gains,
     realmReady,
     realmLine,
-    nextLine: `回照雪大厅建议：${nextTitle}`,
+    nextLine: `回青冥主峰建议：${nextTitle}`,
   };
   lastHudAt = -1;
 }
@@ -1256,7 +1256,7 @@ function finishExpedition(success, reason) {
     const build = expedition.draft().build;
     activeReport = {
       kind: run.dailyDate ? 'daily' : 'tower',
-      headline: run.dailyDate ? `每日同种雪塔 · 清至 ${run.cleared} 层` : `问剑雪塔 · 清至 ${run.cleared} 层`,
+      headline: run.dailyDate ? `每日同种问道塔 · 清至 ${run.cleared} 层` : `青冥问道塔 · 清至 ${run.cleared} 层`,
       realmName: realm.name,
       cleared: run.cleared,
       elapsed: run.elapsed,
@@ -1510,9 +1510,9 @@ function updateGoal() {
       ? ['深入北面的镇妖阵', '可先到东侧听雪灯恢复体力，镇魂铃能打断蓄势。']
       : ['拾取镇魂铃', '回到祭坛中心拾取镇魂铃，之后可用它打断石傀的蓄势。'],
     boss: ['击败守印石傀', '留意地面预警，以雷克石，摇铃可断其蓄势。'],
-    return: state.sectGuide ? ['开启山门，带回裴照的线索', '向北走到山门，开门后回照雪剑宗复命。']
+    return: state.sectGuide ? ['开启山门，带回裴照的线索', '向北走到山门，开门后回青冥剑宗复命。']
       : ['开启山门', '向北经过石傀倒下的位置，调查山门。'],
-    'sect-report': ['返回照雪剑宗交线索', '从山门返回宗门，把石傀提到的裴照和雪驿告诉接引弟子。'],
+    'sect-report': ['返回青冥剑宗交线索', '从山门返回宗门，把石傀提到的裴照和雪驿告诉接引弟子。'],
   };
   [state.objective, state.objectiveDetail] = state.chapter === 3
     ? tide.objective(remaining)
@@ -1577,7 +1577,7 @@ function promptAtPlayer() {
   if (!state.lanternUsed && ['aftermath', 'return'].includes(state.phase) && player.distanceTo(lantern) < 2.55) return { id: 'lantern', text: '点亮听雪灯' };
   if (state.phase === 'aftermath' && state.relicUnlocked && player.distanceTo(circle) < 3.6) return { id: 'circle', text: '进入镇妖阵' };
   if (state.phase === 'return' && player.distanceTo(gate) < 3.4) return { id: 'gate', text: state.sectGuide ? '开启山门并回宗门' : '开启山门' };
-  if (state.phase === 'sect-report' && player.distanceTo(gate) < 3.4) return { id: 'sect-return', text: '回照雪剑宗交线索' };
+  if (state.phase === 'sect-report' && player.distanceTo(gate) < 3.4) return { id: 'sect-return', text: '回青冥剑宗交线索' };
   if (state.phase === 'crossing' && player.distanceTo(station) < 2.7) return { id: 'station', text: '和雪驿的阿芒交谈' };
   if (state.chapter === 2 && !state.journal.includes(clues.note) && player.distanceTo(trailNote) < 2.5) return { id: 'note', text: '查看雪地里的旧行记' };
   if (state.phase === 'echoes' && state.journal.includes(clues.note) && !state.journal.includes(clues.promise)
@@ -1629,7 +1629,7 @@ function interactCustomRegion(nearby) {
     const readyQuests = questBoard.view().filter((q) => q.status === 'ready').length;
     const todayRec = dailyLedger.today().record;
     const towerLine = todayRec.bestFloor > 0 ? `今日雪塔最高 ${todayRec.bestFloor} 层` : '今日雪塔尚未登榜';
-    speak('照雪宗门告示', `【天象】${skyState.label}（余 ${mins}:${secs}）${skyState.marketNight ? ' · 血月夜拍正开！' : ''}。【山海异象】${anomaly.title}。【战绩】${towerLine}${readyQuests ? ` · 任务殿有 ${readyQuests} 单悬赏待领赏` : ''}。`, 10);
+    speak('青冥宗门告示', `【天象】${skyState.label}（余 ${mins}:${secs}）${skyState.marketNight ? ' · 血月夜拍正开！' : ''}。【山海异象】${anomaly.title}。【战绩】${towerLine}${readyQuests ? ` · 任务殿有 ${readyQuests} 单悬赏待领赏` : ''}。`, 10);
     return;
   }
   if (id === 'sect-tower') {
@@ -2379,7 +2379,7 @@ function ringRelic() {
         damageEnemy(foe, 34, 0x99e8ff, true, 0.3, '冰魄镜');
         hitPoise(foe, 14);
       }
-      notify('祭出照雪冰魄镜 · 寒光凝霜！', 1.8);
+      notify('祭出青冥照影镜 · 碧光凝霜！', 1.8);
       return;
     }
     if (activeTreasure.id === 'crimson_furnace') {
@@ -4066,7 +4066,7 @@ function handleAction(action) {
     case 'return-sect':
     case 'closure-return':
       if (expedition || enemiesAlive() > 0) {
-        notify('脱离战斗后方可御剑返回照雪大厅。', 2.2);
+        notify('脱离战斗后方可御剑返回青冥主峰。', 2.2);
         return;
       }
       closureData = null;
@@ -4297,10 +4297,14 @@ function updateCamera(dt) {
   const outdoors = !expedition && customRegion?.id !== 'cave';
   if (sect) {
     scene.background.copy(scene.fog.color);
-    hemiLight.intensity = 2.35;
-    moon.intensity = 2.75;
-    moon.color.setHex(0xffe0b5);
+    hemiLight.color.setHex(0xd6fff6);
+    hemiLight.groundColor.setHex(0x4a7365);
+    hemiLight.intensity = 2.45;
+    moon.intensity = 2.85;
+    moon.color.setHex(0xfff0cc);
   } else if (outdoors) {
+    hemiLight.color.setHex(0xbad4f0);
+    hemiLight.groundColor.setHex(0x2d3c52);
     skyTintColor.setHex(skyState.fogTint);
     scene.fog.color.lerp(skyTintColor, skyState.marketNight ? .46 : .24);
     scene.background.copy(scene.fog.color);
@@ -4308,6 +4312,8 @@ function updateCamera(dt) {
     moon.intensity = 2.55 * skyState.light;
     if (skyState.moon > .01) moon.color.lerp(bloodMoonColor, skyState.moon * .54);
   } else {
+    hemiLight.color.setHex(0xbad4f0);
+    hemiLight.groundColor.setHex(0x2d3c52);
     hemiLight.intensity = 1.85;
     moon.intensity = 2.55;
   }

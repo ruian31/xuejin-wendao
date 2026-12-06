@@ -45,7 +45,7 @@ export interface GearBonuses {
 }
 
 const slotNames: Record<EquipSlot, readonly string[]> = {
-  weapon: ['青霜剑', '寒渊剑', '听雪剑', '赤霄剑', '太虚剑', '雪烬问道剑'],
+  weapon: ['青霜剑', '寒渊剑', '听云剑', '赤霄剑', '太虚剑', '青冥问道剑'],
   armor: ['素布道衫', '听雪青袍', '澄潮法袍', '沧溟星袍', '紫霄玄甲', '太清仙衣'],
   accessory: ['松纹木佩', '寒灯玉佩', '澄潮灵戒', '招财聚灵玉', '九霄雷纹玦', '混沌道源佩'],
 };

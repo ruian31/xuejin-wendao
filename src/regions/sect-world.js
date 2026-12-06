@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createCloudSeaBackdrop,
   createLanternStand,
   createNpcFigure,
   createTeleportArray,
@@ -299,27 +300,42 @@ function createSkyCranes(root) {
 
 export function createRegion(scene) {
   const root = new THREE.Group();
-  root.name = '照雪剑宗';
+  root.name = '青冥剑宗';
   const animations = [];
   const obstacles = [];
   const architecture = createSectArchitecture(root);
 
+  // Floating emerald-cloud backdrop: distant《千里江山图》peaks, drifting clouds, rising spirit motes
+  animations.push(createCloudSeaBackdrop(root));
+
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 34.6),
-    new THREE.MeshStandardMaterial({ map: makeCourtyardStone(), roughness: .87 }));
+    new THREE.MeshStandardMaterial({ map: makeCourtyardStone(), roughness: .84 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.z = -3.8;
   floor.receiveShadow = true;
   root.add(floor);
 
   const terrace = new THREE.Mesh(new THREE.BoxGeometry(34, 2.4, 34.6),
-    new THREE.MeshStandardMaterial({ color: 0x798391, roughness: .93 }));
+    new THREE.MeshStandardMaterial({ color: 0x4e6e72, roughness: .90 }));
   terrace.position.set(0, -1.26, -3.8);
   root.add(terrace);
 
-  // West: 任务殿, East-South: 藏宝阁 (shifted south so 雪崖洞府 portal stays visually unobstructed), NE: 雪崖洞府
+  // Shimmering cliff waterfall beside the Jade Spirit Pool (NE edge)
+  const waterfall = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 12.5),
+    new THREE.MeshBasicMaterial({ color: 0xb7fff2, transparent: true, opacity: .52, side: THREE.DoubleSide }),
+  );
+  waterfall.position.set(16.9, -4.6, -7.2);
+  waterfall.rotation.y = Math.PI / 2;
+  root.add(waterfall);
+  animations.push((time) => {
+    waterfall.material.opacity = .44 + Math.sin(time * 3.4) * .12;
+  });
+
+  // West: 任务殿, East-South: 藏宝阁, NE: 青崖洞府
   architecture.pavilion(-11.8, -2.0, .70, '任务殿');
   architecture.pavilion(11.6, .8, -.44, '藏宝阁', 7.8, 5.7, true);
-  architecture.pavilion(11.9, -15.0, -Math.PI * .22, '雪崖洞府', 4.9, 4.2);
+  architecture.pavilion(11.9, -15.0, -Math.PI * .22, '青崖洞府', 4.9, 4.2);
   obstacles.push({ x: -11.8, z: -2.0, r: 3.4 }, { x: 11.6, z: .8, r: 3.4 }, { x: 11.9, z: -15.0, r: 2.5 });
 
   // Central guide disciple, notice board, fortune stand & 问心修炼坛
@@ -437,18 +453,18 @@ export function createRegion(scene) {
     { ...fortuneSpot, label: '宗门灵签筒 · 每日求签 / 道心机缘' },
     { ...alchemySpot, label: '真火炼丹炉 · 控火炼丹小游戏' },
     { ...forgeSpot, label: '淬剑铁砧 · 装备穿戴与灵石淬炼' },
-    { ...fishingSpot, label: '寒潭灵泉 · 灵潭垂钓（钓灵鱼 / 古匣装备）' },
+    { ...fishingSpot, label: '碧玉灵潭 · 灵潭垂钓（钓灵鱼 / 古匣装备）' },
     { ...traderSpot, label: '云游行脚商 · 九州行商行情与奇货' },
     { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, label: '前往九曲洞府（药园 / 聚灵）' },
-    { ...towerPortal, label: '踏阵入问剑雪塔（肉鸽爬塔）' },
+    { ...towerPortal, label: '踏阵入青冥问道塔（肉鸽爬塔）' },
     { ...notice, label: '查看宗门告示（异象 / 天象）' },
   ];
 
   return {
     id: 'sect',
-    name: '照雪剑宗',
+    name: '青冥剑宗',
     root,
-    fogColor: 0x9eb3c8,
+    fogColor: 0x9ad3d8,
     spawn: { x: 0, z: 6.57 },
     bounds: { minX: -14.5, maxX: 14.5, minZ: -17.5, maxZ: 12.2 },
     obstacles,
@@ -458,17 +474,17 @@ export function createRegion(scene) {
       return z < -8.98 ? .46 : z < -8.65 ? .32 : .17;
     },
     zoneAt(x, z) {
-      if (z < -9 && x > 5.8) return '照雪剑宗 · 雪崖洞府';
-      if (z < -9 && x < -6.2) return '照雪剑宗 · 问剑雪塔阵';
-      if (z < -8) return '照雪剑宗 · 演武台';
-      if (x > 8.4 && z < -4.2) return '照雪剑宗 · 寒潭灵泉';
-      if (Math.hypot(x, z + 3.65) < 3.4) return '照雪剑宗 · 问心修炼坛';
-      if (x < -5.8 && z < 5.5) return '照雪剑宗 · 任务殿';
-      if (x < -3.2 && z >= 5.5) return '照雪剑宗 · 行商驿棚';
-      if (x > 5.8 && z < 7.0) return '照雪剑宗 · 藏宝丹锻坊';
-      if (z > 6.8 && x > 3.0) return '照雪剑宗 · 云津坊市驿';
-      if (z > 7.5) return '照雪剑宗 · 九州传送阵';
-      return '照雪剑宗 · 问剑广场';
+      if (z < -9 && x > 5.8) return '青冥剑宗 · 青崖洞府';
+      if (z < -9 && x < -6.2) return '青冥剑宗 · 问道塔阵';
+      if (z < -8) return '青冥剑宗 · 演武台';
+      if (x > 8.4 && z < -4.2) return '青冥剑宗 · 碧玉灵潭';
+      if (Math.hypot(x, z + 3.65) < 3.4) return '青冥剑宗 · 问心修炼坛';
+      if (x < -5.8 && z < 5.5) return '青冥剑宗 · 任务殿';
+      if (x < -3.2 && z >= 5.5) return '青冥剑宗 · 行商驿棚';
+      if (x > 5.8 && z < 7.0) return '青冥剑宗 · 藏宝丹锻坊';
+      if (z > 6.8 && x > 3.0) return '青冥剑宗 · 云津坊市驿';
+      if (z > 7.5) return '青冥剑宗 · 九州传送阵';
+      return '青冥剑宗 · 青云广场';
     },
     getInteractables(enemies, { factionId, storyGuide, marketNight, nextStoryLabel } = {}) {
       if (enemies > 0) return locations;
@@ -492,7 +508,7 @@ export function createRegion(scene) {
         },
       ];
       if (factionId && factionId !== 'snow_sword') points.push({
-        id: 'sect-rejoin', x: -1.55, z: -2.2, radius: 2.55, height: 1.9, label: '重归照雪剑宗',
+        id: 'sect-rejoin', x: -1.55, z: -2.2, radius: 2.55, height: 1.9, label: '重归青冥剑宗',
       });
       return points;
     },

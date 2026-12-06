@@ -50,7 +50,7 @@ export function formatShareText(report) {
     ? report.build.map((item) => `${item.name}×${item.rank}`).join(' / ')
     : '';
   const parts = [
-    `【雪烬问道 · ${rank.seal}评】${report.headline}`,
+    `【青冥问道 · ${rank.seal}评】${report.headline}`,
     `境界：${report.realmName || '炼气'}境`,
     report.elapsed ? `耗时：${formatDuration(report.elapsed)}` : '',
     report.endingText ? `抉择：${report.endingText}` : '',
@@ -85,12 +85,12 @@ export function renderReportCard(report) {
   const ctx = canvas.getContext('2d');
   const rank = report.rank || computeReportRank(report);
 
-  // Night snow sky gradient
+  // Emerald-cloud mountain sky gradient
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, '#101b2f');
-  sky.addColorStop(0.45, '#192a43');
-  sky.addColorStop(0.82, '#111d30');
-  sky.addColorStop(1, '#0b1220');
+  sky.addColorStop(0, '#0d262b');
+  sky.addColorStop(0.45, '#174347');
+  sky.addColorStop(0.82, '#112e34');
+  sky.addColorStop(1, '#091a20');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
@@ -160,12 +160,12 @@ export function renderReportCard(report) {
   // Header brand
   ctx.fillStyle = '#f4ead7';
   ctx.font = '700 62px "Kaiti SC", "STKaiti", "Songti SC", serif';
-  ctx.fillText('雪烬问道', 76, 132);
+  ctx.fillText('青冥问道', 76, 132);
   ctx.fillStyle = '#cbb383';
   ctx.font = '600 18px system-ui, sans-serif';
-  ctx.fillText('SNOWBOUND DAO · 问道战报', 78, 168);
+  ctx.fillText('AZURE CLOUD DAO · 问道战报', 78, 168);
 
-  // Red seal stamp "照雪"
+  // Red seal stamp "青冥"
   ctx.fillStyle = '#8b2626';
   drawRoundedRect(ctx, 344, 84, 40, 52, 4);
   ctx.fill();
@@ -175,8 +175,8 @@ export function renderReportCard(report) {
   ctx.fillStyle = '#fbe9de';
   ctx.font = '700 17px "Kaiti SC", "STKaiti", serif';
   ctx.textAlign = 'center';
-  ctx.fillText('照', 364, 106);
-  ctx.fillText('雪', 364, 128);
+  ctx.fillText('青', 364, 106);
+  ctx.fillText('冥', 364, 128);
   ctx.textAlign = 'left';
 
   // Rank stamp (right side)

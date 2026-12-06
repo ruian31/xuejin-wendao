@@ -61,7 +61,7 @@ export const questTemplates = [
     title: '演武问道 · 切磋同门剑修',
     category: '宗门大比',
     regionId: 'sect',
-    summary: '在照雪剑宗演武台发起宗门大比并击败同门剑修 1 次。',
+    summary: '在青冥剑宗演武台发起宗门大比并击败同门剑修 1 次。',
     goalType: 'sect_duel',
     target: 1,
     reward: { stones: 120, contribution: 45, insight: 16 },

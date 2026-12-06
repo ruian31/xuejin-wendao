@@ -328,18 +328,18 @@ export function createHud(root, onAction) {
     <div class="hud-edge" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <section class="story-rail" aria-label="章节与任务">
       <header class="lobby-location" data-ref="lobbyLocation" hidden>
-        <strong>照雪剑宗</strong><span data-ref="lobbyZone">问剑广场</span>
+        <strong>青冥剑宗</strong><span data-ref="lobbyZone">青云广场</span>
       </header>
       <header class="game-brand">
-        <div class="game-wordmark"><h1>雪烬问道</h1><span class="game-seal" aria-hidden="true">照<br>雪</span></div>
-        <div class="wordmark-foot">SNOWBOUND DAO</div>
+        <div class="game-wordmark"><h1>青冥问道</h1><span class="game-seal" aria-hidden="true">青<br>冥</span></div>
+        <div class="wordmark-foot">AZURE CLOUD DAO</div>
       </header>
       <div class="story-navigation">
         <div class="chapter-label"><span class="chapter-glyph" aria-hidden="true">◇</span><span data-ref="chapterNumber">第一章</span><span class="chapter-divider"></span><span data-ref="chapterName">寒灯引</span></div>
         <button type="button" class="expedition-entry" data-action="expeditions" data-ref="expeditionEntry" aria-haspopup="dialog" aria-expanded="false" title="山行录（B）">${icon('journal')}<span>山行录</span><kbd>B</kbd></button>
       </div>
       <div class="world-nav-row" aria-label="大世界与宗门入口">
-        <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回照雪剑宗大厅" hidden>回照雪大厅</button>
+        <button type="button" class="world-nav-pill return-sect-pill" data-action="return-sect" data-ref="returnSectBtn" title="御剑返回青冥剑宗主峰大厅" hidden>回青冥主峰</button>
         <button type="button" class="world-nav-pill" data-action="world-map" title="打开山海大舆图（G）">山海舆图<kbd>G</kbd></button>
         <button type="button" class="world-nav-pill" data-action="sect-order" title="加入宗门 / 散修 / 开宗立派 / 法宝灵丹（O）">宗门仙途<kbd>O</kbd></button>
         <button type="button" class="world-nav-pill" data-action="quests" title="打开宗门任务殿（V）">任务殿<kbd>V</kbd></button>
@@ -464,7 +464,7 @@ export function createHud(root, onAction) {
         </div>
         <div class="world-panel-body" data-ref="worldPanel" hidden></div>
         <div class="report-preview" data-ref="reportPreview" hidden>
-          <img class="report-image" data-ref="reportImage" alt="雪烬问道战报图" />
+          <img class="report-image" data-ref="reportImage" alt="青冥问道战报图" />
           <p class="report-status" data-ref="reportStatus" role="status"></p>
         </div>
         <div class="expedition-catalog" data-ref="expeditionCatalog" tabindex="0" aria-label="主线、秘境与修行" hidden>
@@ -883,8 +883,8 @@ export function createHud(root, onAction) {
         setText(refs.closureNext, state.closure.nextLine || '');
       }
       if (lobby) {
-        setText(refs.lobbyLocation.firstElementChild, customRegion?.name || '照雪剑宗');
-        setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '问剑广场');
+        setText(refs.lobbyLocation.firstElementChild, customRegion?.name || '青冥剑宗');
+        setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '青云广场');
       }
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');

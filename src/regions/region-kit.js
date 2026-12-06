@@ -309,6 +309,161 @@ export function createSnowPine(root, x, z, scale = 1) {
   root.add(group);
 }
 
+export function createEmeraldPine(root, x, z, scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16 * scale, 0.26 * scale, 1.35 * scale, 6),
+    new THREE.MeshStandardMaterial({ color: 0x5c3e2c, roughness: 0.9 }),
+  );
+  trunk.position.y = 0.68 * scale;
+  const darkLeaf = new THREE.MeshStandardMaterial({ color: 0x22684b, roughness: 0.82, flatShading: true });
+  const brightLeaf = new THREE.MeshStandardMaterial({ color: 0x3a946a, roughness: 0.78, flatShading: true });
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.42 * scale, 2.1 * scale, 7), darkLeaf);
+  c1.position.y = 1.9 * scale;
+  c1.castShadow = true;
+  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.05 * scale, 1.85 * scale, 7), brightLeaf);
+  c2.position.y = 3.1 * scale;
+  c2.castShadow = true;
+  const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.65 * scale, 1.25 * scale, 6), brightLeaf);
+  c3.position.y = 4.05 * scale;
+  group.add(trunk, c1, c2, c3);
+  root.add(group);
+}
+
+export function createMapleTree(root, x, z, scale = 1) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15 * scale, 0.25 * scale, 1.55 * scale, 6),
+    new THREE.MeshStandardMaterial({ color: 0x4f3428, roughness: 0.88 }),
+  );
+  trunk.position.y = 0.78 * scale;
+  const crimson = new THREE.MeshStandardMaterial({ color: 0xc44332, roughness: 0.76, flatShading: true });
+  const amber = new THREE.MeshStandardMaterial({ color: 0xe6813e, roughness: 0.74, flatShading: true });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf4b653, roughness: 0.72, flatShading: true });
+  const geo = new THREE.DodecahedronGeometry(1, 0);
+  for (const [cx, cy, cz, rx, ry, rz, mat] of [
+    [0, 2.35, 0, 1.35, 0.82, 1.28, crimson],
+    [0.72, 2.68, 0.34, 0.92, 0.62, 0.88, amber],
+    [-0.68, 2.52, -0.28, 0.96, 0.64, 0.90, amber],
+    [0.12, 3.15, -0.08, 0.84, 0.56, 0.82, gold],
+  ]) {
+    const crown = new THREE.Mesh(geo, mat);
+    crown.position.set(cx * scale, cy * scale, cz * scale);
+    crown.scale.set(rx * scale, ry * scale, rz * scale);
+    crown.castShadow = true;
+    group.add(crown);
+  }
+  group.add(trunk);
+  root.add(group);
+}
+
+export function createCloudSeaBackdrop(root) {
+  const backdrop = new THREE.Group();
+  backdrop.name = '青绿云海远山';
+
+  // Stylized mineral-blue & malachite-green distant floating peaks (《千里江山图》 palette)
+  const peakBaseMat = new THREE.MeshStandardMaterial({ color: 0x2c6473, roughness: 0.86, flatShading: true });
+  const peakTopMat = new THREE.MeshStandardMaterial({ color: 0x4fa682, roughness: 0.78, flatShading: true });
+  const peakGoldMat = new THREE.MeshStandardMaterial({ color: 0xd6c48a, roughness: 0.74, flatShading: true });
+  const peakSpecs = [
+    [-34, -34, 15.5, 9.2], [-18, -42, 19.0, 11.4], [0, -45, 22.5, 13.0],
+    [20, -41, 18.2, 10.6], [36, -32, 16.0, 9.5], [-40, -10, 13.8, 8.6],
+    [40, -10, 14.5, 8.8], [-37, 16, 12.2, 7.6], [38, 15, 12.8, 8.0],
+    [0, -35, 11.0, 6.4],
+  ];
+  const floatPeaks = [];
+  for (let i = 0; i < peakSpecs.length; i++) {
+    const [px, pz, h, r] = peakSpecs[i];
+    const peak = new THREE.Group();
+    peak.position.set(px, -8.5 + (i % 3) * 1.1, pz);
+    const lower = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), peakBaseMat);
+    lower.position.y = h * 0.5;
+    const upper = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.58, 7), i % 4 === 0 ? peakGoldMat : peakTopMat);
+    upper.position.y = h * 0.74;
+    const under = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.42, 6), peakBaseMat);
+    under.rotation.x = Math.PI;
+    under.position.y = -h * 0.2;
+    peak.add(lower, upper, under);
+    backdrop.add(peak);
+    floatPeaks.push({ peak, baseY: peak.position.y, phase: i * 0.9 });
+  }
+
+  // Drifting white-jade cloud sea banks ringing the floating mountain terrace
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xeef9f7,
+    emissive: 0x8cc9cf,
+    emissiveIntensity: 0.22,
+    roughness: 0.92,
+    transparent: true,
+    opacity: 0.84,
+    flatShading: true,
+  });
+  const cloudGeo = new THREE.DodecahedronGeometry(1, 1);
+  const clouds = [];
+  for (let i = 0; i < 26; i++) {
+    const angle = (i / 26) * Math.PI * 2;
+    const dist = 20.5 + (i % 4) * 4.4;
+    const mesh = new THREE.Mesh(cloudGeo, cloudMat);
+    const sx = 3.8 + (i % 5) * 1.3;
+    const sy = 0.85 + (i % 3) * 0.32;
+    const sz = 2.6 + (i % 4) * 0.95;
+    mesh.scale.set(sx, sy, sz);
+    const cx = Math.cos(angle) * dist;
+    const cz = Math.sin(angle) * dist - 3.2;
+    const cy = -3.4 + (i % 3) * 0.75;
+    mesh.position.set(cx, cy, cz);
+    backdrop.add(mesh);
+    clouds.push({ mesh, cx, cy, cz, phase: i * 0.7, speed: 0.18 + (i % 4) * 0.05 });
+  }
+
+  // Gently ascending jade & gold spirit motes across the plaza (replaces winter snow vibe!)
+  const moteCount = 54;
+  const motePositions = new Float32Array(moteCount * 3);
+  const moteSeeds = [];
+  for (let i = 0; i < moteCount; i++) {
+    const mx = ((i * 73.1) % 34) - 17;
+    const my = ((i * 19.7) % 9.5) + 0.4;
+    const mz = ((i * 53.3) % 34) - 19;
+    motePositions[i * 3] = mx;
+    motePositions[i * 3 + 1] = my;
+    motePositions[i * 3 + 2] = mz;
+    moteSeeds.push({ x: mx, y: my, z: mz, speed: 0.32 + (i % 5) * 0.09, phase: i * 1.3 });
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+  const moteMat = new THREE.PointsMaterial({
+    color: 0xc9fff0,
+    size: 0.24,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const motes = new THREE.Points(moteGeo, moteMat);
+  backdrop.add(motes);
+
+  root.add(backdrop);
+  return (time) => {
+    for (const c of clouds) {
+      c.mesh.position.x = c.cx + Math.sin(time * c.speed + c.phase) * 1.8;
+      c.mesh.position.y = c.cy + Math.cos(time * c.speed * 0.8 + c.phase) * 0.26;
+    }
+    for (const p of floatPeaks) {
+      p.peak.position.y = p.baseY + Math.sin(time * 0.35 + p.phase) * 0.38;
+    }
+    const pos = moteGeo.attributes.position;
+    for (let i = 0; i < moteCount; i++) {
+      const s = moteSeeds[i];
+      const y = ((s.y + time * s.speed) % 10.2) + 0.3;
+      const x = s.x + Math.sin(time * 0.85 + s.phase) * 0.45;
+      pos.setXYZ(i, x, y, s.z);
+    }
+    pos.needsUpdate = true;
+  };
+}
+
 export function disposeHierarchy(root) {
   const geometries = new Set();
   const materials = new Set();

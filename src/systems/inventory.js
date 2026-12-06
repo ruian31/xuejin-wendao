@@ -3,7 +3,7 @@ const maxNumber = 999999;
 
 export const sectFactions = {
   snow_sword: {
-    id: 'snow_sword', name: '照雪剑宗', short: '照雪', style: '剑修流',
+    id: 'snow_sword', name: '青冥剑宗', short: '青冥', style: '剑修流',
     summary: '剑击伤害 +12%，精准弹反额外回复 8 点灵力并多削 15 点韧性。',
     bonus: { factionSwordScale: 1.12, parrySpiritBonus: 8, parryPoiseBonus: 15, alchemyExtra: 0, fireBonus: 0, thunderBonus: 0, talismanExtraBolts: 0, talismanDamageScale: 1, lootStoneScale: 1, sellPriceScale: 1 },
   },
@@ -30,16 +30,16 @@ export const sectFactions = {
 };
 
 export const sectRanks = [
-  { id: 0, name: '外门弟子', contribution: 0, stipend: 40, pavilionFloor: 1, title: '初入照雪剑宗外门，可自由出入藏宝阁一层与任务殿。' },
+  { id: 0, name: '外门弟子', contribution: 0, stipend: 40, pavilionFloor: 1, title: '初入青冥剑宗外门，可自由出入藏宝阁一层与任务殿。' },
   { id: 1, name: '内门弟子', contribution: 60, stipend: 85, pavilionFloor: 2, title: '于演武台胜过内门师兄，开启藏宝阁二层丹方与高阶剑诀。' },
   { id: 2, name: '真传弟子', contribution: 160, stipend: 150, pavilionFloor: 3, title: '剑心通明，开启藏宝阁三层绝品秘录与古宝铸炼。' },
-  { id: 3, name: '剑宗首席', contribution: 320, stipend: 240, pavilionFloor: 3, title: '照雪剑宗当代首席，剑压群峰，俸禄丰厚。' },
+  { id: 3, name: '剑宗首席', contribution: 320, stipend: 240, pavilionFloor: 3, title: '青冥剑宗当代首席，剑压群峰，俸禄丰厚。' },
 ];
 
 export const swordTiers = [
   { tier: 0, name: '凡铁 · 青霜剑', damageBonus: 0, stones: 0, iron: 0, minRank: 0, summary: '入门制式长剑，剑锋尚可引动霜火雷三气。' },
   { tier: 1, name: '灵器 · 寒渊剑', damageBonus: 0.12, stones: 160, iron: 2, minRank: 0, summary: '融入寒铁精髓重铸，全伤害 +12%，剑光愈加澄澈。' },
-  { tier: 2, name: '法宝 · 照雪剑', damageBonus: 0.25, stones: 340, iron: 5, minRank: 1, summary: '内门真火淬炼，全伤害 +25%，剑气范围扩大。' },
+  { tier: 2, name: '法宝 · 青冥剑', damageBonus: 0.25, stones: 340, iron: 5, minRank: 1, summary: '内门真火淬炼，全伤害 +25%，剑气范围扩大。' },
   { tier: 3, name: '古宝 · 问心剑', damageBonus: 0.42, stones: 620, iron: 9, minRank: 2, summary: '引天雷入锋，全伤害 +42%，三段剑击更易破势。' },
 ];
 

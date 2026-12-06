@@ -62,15 +62,22 @@ export function renderWorldMapPanel(container, model) {
       <div class="world-map-stage" aria-label="九州山海大舆图">
         <svg class="world-map-svg" viewBox="0 0 1000 620" aria-hidden="true">
           <defs>
-            <radialGradient id="wm-moon" cx="52%" cy="32%" r="60%">
-              <stop offset="0%" stop-color="#8bb8e6" stop-opacity=".22"/>
-              <stop offset="100%" stop-color="#0d1729" stop-opacity="0"/>
+            <radialGradient id="wm-moon" cx="28%" cy="68%" r="65%">
+              <stop offset="0%" stop-color="#6ee4c4" stop-opacity=".28"/>
+              <stop offset="55%" stop-color="#2c7a7c" stop-opacity=".14"/>
+              <stop offset="100%" stop-color="#0d1e29" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="wm-danxia" cx="26%" cy="90%" r="36%">
+              <stop offset="0%" stop-color="#d96c4c" stop-opacity=".26"/>
+              <stop offset="100%" stop-color="#1a1824" stop-opacity="0"/>
             </radialGradient>
           </defs>
           <rect width="1000" height="620" fill="url(#wm-moon)" />
-          <path d="M0 460 Q220 390 420 430 T1000 370 L1000 620 L0 620 Z" fill="#101c2f" opacity=".68"/>
-          <path d="M0 240 Q280 180 560 220 T1000 140 L1000 340 L0 360 Z" fill="#162740" opacity=".42"/>
-          <path d="M620 0 Q720 140 820 260 T1000 450 L1000 0 Z" fill="#153543" opacity=".48"/>
+          <rect width="1000" height="620" fill="url(#wm-danxia)" />
+          <path d="M0 450 Q210 375 430 425 T1000 365 L1000 620 L0 620 Z" fill="#133336" opacity=".76"/>
+          <path d="M0 245 Q275 180 560 225 T1000 145 L1000 350 L0 365 Z" fill="#18424a" opacity=".52"/>
+          <path d="M620 0 Q720 140 820 260 T1000 450 L1000 0 Z" fill="#123a4c" opacity=".56"/>
+          <path d="M290 0 Q430 95 575 145 L620 0 Z" fill="#3a526e" opacity=".32"/>
           ${lines}
         </svg>
         ${nodes}
