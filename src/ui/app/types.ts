@@ -1,3 +1,5 @@
+import type { CultivationView } from '../../systems/cultivation-v2.ts';
+
 export type SectPathKind = 'sect' | 'rogue' | 'custom';
 
 export interface SectOrderAction {
@@ -7,7 +9,7 @@ export interface SectOrderAction {
 
 export interface SectOverlayProps {
   open: boolean;
-  tab: 'identity' | 'treasures' | 'own-sect';
+  tab: 'cultivation' | 'identity' | 'treasures' | 'own-sect';
   notice: string;
   realmName: string;
   realmRank: number;
@@ -19,6 +21,8 @@ export interface SectOverlayProps {
   factionSummary: string;
   rankName: string;
   items: Record<string, number>;
+  cultivationView: CultivationView | null;
+  inVeinZone: boolean;
   treasuresView: TreasuresPanelView | null;
   ownSectView: OwnSectPanelView | null;
   onAction: (action: string) => void;

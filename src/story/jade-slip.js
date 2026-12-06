@@ -10,6 +10,8 @@ const stores = {
   mistSea: 'xuejin-mist-sea',
   treasures: 'xuejin-treasures',
   ownSect: 'xuejin-own-sect',
+  cultivationV2: 'xuejin-cultivation-v2',
+  equipment: 'xuejin-equipment',
 };
 
 function fnv1aHex(text) {

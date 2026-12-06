@@ -408,7 +408,7 @@ export function createHud(root, onAction) {
       </button>
     </div>
     <div class="survival" aria-label="人物状态">
-      <button type="button" class="spirit-seal" data-action="expeditions" data-ref="realmSeal" aria-label="当前境界：炼气（打开山行录查看渡劫）" title="当前境界（按 B 查看渡劫与修行）">
+      <button type="button" class="spirit-seal" data-action="open-cultivation" data-ref="realmSeal" aria-label="当前境界（点击打开境界修炼）" title="当前境界（点击修炼破层 / 渡劫）">
         <span class="spirit-seal-inner"><span data-ref="realmFirst">炼</span><span data-ref="realmSecond">气</span></span>
       </button>
       <div class="vitals">
@@ -908,9 +908,15 @@ export function createHud(root, onAction) {
         const chipHtml = `灵石 ${econ.stones} <span>· ${roleLabel}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
         if (lobby) {
-          const realmTag = state.realm?.available ? ` · 可渡${state.realm.nextName}劫` : '';
-          setText(refs.lobbyEconomy, `灵石 ${econ.stones} · ${roleLabel}${realmTag}`);
-          refs.lobbyStatus.classList.toggle('is-breakthrough', Boolean(state.realm?.available));
+          const cv = state.cultV2;
+          const realmLabel = cv ? cv.fullLabel : (state.realmName || '炼气');
+          const readyTag = cv?.canBreakthroughMajor
+            ? ` · 可渡${cv.nextMajorName}劫`
+            : cv?.soulForm
+              ? ' · 元婴态'
+              : '';
+          setText(refs.lobbyEconomy, `${realmLabel}${readyTag} · 灵石 ${econ.stones} · ${roleLabel}`);
+          refs.lobbyStatus.classList.toggle('is-breakthrough', Boolean(cv?.canBreakthroughMajor || state.realm?.available));
         }
         const q = econ.quickBar;
         setText(refs.quickHealCount, q.heal_pill);
@@ -1032,14 +1038,15 @@ export function createHud(root, onAction) {
       cooldown('relic', bellMode === 'execution' || bellMode === 'parry' ? 0 : state.relicCooldown || 0);
       meter('health', state.health ?? 100, state.maxHealth ?? 100);
       meter('spirit', state.spirit ?? 100, state.maxSpirit ?? 100);
-      const [realmFirst, realmSecond] = state.realmName || '炼气';
-      const realmRank = state.realm?.rank ?? 0;
-      const realmReady = Boolean(state.realm?.available && !expeditionActive);
+      const cv = state.cultV2;
+      const [realmFirst, realmSecond] = cv?.name || state.realmName || '凡人';
+      const realmRank = Math.min(4, Math.max(0, (cv?.rank ?? 1) - 1));
+      const realmReady = Boolean((cv?.canBreakthroughMajor || state.realm?.available) && !expeditionActive);
       setAttribute(root, 'data-realm', realmRank);
       refs.realmSeal.classList.toggle('is-ready', realmReady);
       setAttribute(refs.realmSeal, 'aria-label', realmReady
-        ? `当前境界：${state.realmName || '炼气'}，可渡劫至${state.realm.nextName}（按 B 打开山行录）`
-        : `当前境界：${state.realmName || '炼气'}（按 B 查看山行录）`);
+        ? `当前境界：${cv?.fullLabel || state.realmName}，可破境至${cv?.nextMajorName || state.realm?.nextName}（点击突破）`
+        : `当前境界：${cv?.fullLabel || state.realmName}（点击打开境界修炼）`);
       setText(refs.realmFirst, realmFirst);
       setText(refs.realmSecond, realmSecond);
 

@@ -31,6 +31,7 @@ import { worldSky } from './systems/world-clock.js';
 import { createQuestBoard } from './systems/sect-quests.js';
 import { createTreasureVault } from './systems/treasures.ts';
 import { createOwnSect } from './systems/own-sect.ts';
+import { createCultivationV2 } from './systems/cultivation-v2.ts';
 import { mountSectApp } from './ui/app/mount.tsx';
 import { SectOverlayApp } from './ui/app/SectOverlayApp.tsx';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
@@ -175,8 +176,9 @@ let economy = createSectEconomy();
 let questBoard = createQuestBoard();
 let treasures = createTreasureVault();
 let ownSect = createOwnSect();
+let cultV2 = createCultivationV2();
 let sectOrderOpen = false;
-let sectOrderTab = 'identity';
+let sectOrderTab = 'cultivation';
 let sectOrderNotice = '';
 let furyUntil = 0;
 let fortuneUntil = 0;
@@ -267,16 +269,20 @@ const techniques = createElementTechniques({
 
 function characterStats() {
   const stats = cultivation.stats();
+  const cv = cultV2 ? cultV2.view() : null;
   const econBonuses = economy?.bonuses();
   const swordBonus = econBonuses?.damageBonus ?? 0;
   const treasureBonus = treasures ? treasures.bonuses(ownSect?.totalLevel() ?? 0, soulBannerStacks) : null;
   const ownActive = economy?.view().faction.id === 'custom' && ownSect?.isFounded();
   const doc = ownActive ? ownSect.doctrineBonuses() : null;
   const furyScale = clock < furyUntil ? 1.3 : 1;
+  const baseHp = cv ? cv.stats.maxHealth + Math.max(0, stats.maxHealth - 100) : stats.maxHealth + realm.rank * 7;
+  const baseSp = cv ? cv.stats.maxSpirit + Math.max(0, stats.maxSpirit - 100) : stats.maxSpirit + realm.rank * 6;
+  const realmScale = cv ? cv.stats.damageScale : (1 + realm.rank * .045);
   return {
-    maxHealth: stats.maxHealth + realm.rank * 7 + (econBonuses?.temperHpBonus ?? 0) + (treasureBonus?.maxHealthBonus ?? 0) + (doc?.maxHpBonus ?? 0),
-    maxSpirit: stats.maxSpirit + realm.rank * 6 + (econBonuses?.temperSpiritBonus ?? 0),
-    damageScale: stats.damageScale * (1 + realm.rank * .045) * (1 + swordBonus) * (treasureBonus?.allDamageScale ?? 1) * (doc?.swordScale ?? 1) * furyScale,
+    maxHealth: baseHp + (econBonuses?.temperHpBonus ?? 0) + (treasureBonus?.maxHealthBonus ?? 0) + (doc?.maxHpBonus ?? 0),
+    maxSpirit: baseSp + (econBonuses?.temperSpiritBonus ?? 0),
+    damageScale: stats.damageScale * realmScale * (1 + swordBonus) * (treasureBonus?.allDamageScale ?? 1) * (doc?.swordScale ?? 1) * furyScale,
   };
 }
 
@@ -309,6 +315,7 @@ function syncMusicMode() {
 function grantMerit(amount, uniqueKey, announce = true) {
   const wasReady = realm.available;
   const granted = realms.merit(amount, uniqueKey);
+  cultV2.gainQi(amount, uniqueKey);
   realm = realms.view();
   if (announce && granted > 0 && !wasReady && realm.available) {
     notify(`道行齐备 · 可在山行录渡劫至${realm.nextName}境`, 3.8);
@@ -591,7 +598,12 @@ function handleCaveAction(action) {
   refreshHud();
 }
 
+function inVeinZone() {
+  return Boolean(customRegion && ['sect', 'cave', 'own-sect', 'alchemy-sect', 'thunder-sect'].includes(customRegion.id));
+}
+
 function flightAllowed() {
+  if (!cultV2.capabilities().canFlight && customRegion?.id !== 'mist-sea') return false;
   return !expedition && (!customRegion || customRegion.id === 'mist-reef' || customRegion.id === 'mist-sea');
 }
 
@@ -2229,6 +2241,11 @@ function startAttack(preferred) {
 
 function startSkill() {
   if (state.lobby) return;
+  const puzzlePass = customRegion?.id === 'mist-sea' || expedition?.run.id === 'mirror';
+  if (!cultV2.capabilities().canSpells && !puzzlePass) {
+    notify(`金丹境方可催动三系元素灵诀（当前：${cultV2.view().fullLabel} · 请以剑击与闪避破敌）`, 2.4);
+    return;
+  }
   if (state.skillCooldown > 0 || dash > 0 || skill || (relicPulse > 0 && !relicEffect)) return;
   if (state.spirit < 23) {
     notify('灵力不足', 1.35);
@@ -2257,7 +2274,7 @@ function startDash() {
   queuedCounter = false;
   dashOrigin.copy(player);
   invulnerable = 0.34;
-  state.dashCooldown = 0.85;
+  state.dashCooldown = 0.85 * cultV2.view().stats.dashCooldownScale * treasures.bonuses(ownSect.totalLevel(), soulBannerStacks).dashCooldownScale;
   rotateActor(hero.object, heading, 1);
   fx.dash(player, heading, realmVisuals.tint(elementData[state.element].color, realm.rank));
   sound.play('dash');
@@ -2548,7 +2565,8 @@ function damageHero(amount, source) {
   }
   const ownTakenScale = economy.view().faction.id === 'custom' && ownSect.isFounded() ? ownSect.doctrineBonuses().damageTakenScale : 1;
   const furyTakenScale = clock < furyUntil ? 1.15 : 1;
-  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1) * ownTakenScale * furyTakenScale);
+  const realmTakenScale = cultV2.view().stats.damageTakenScale;
+  amount = Math.ceil(amount * (1 - towerPerk('iron') * .08) * (towerBoon('ward') ? .8 : 1) * ownTakenScale * furyTakenScale * realmTakenScale);
   if (expedition?.run.id === 'tower') towerDamageTaken += amount;
   else if (!expedition) storyDamageTaken += amount;
   state.health = Math.max(0, state.health - amount);
@@ -2561,6 +2579,23 @@ function damageHero(amount, source) {
     notify('九转还魂丹自动护主 · 绝处逢生！', 3.4);
     refreshHud();
     return;
+  }
+  if (state.health <= 0 && !expedition) {
+    const fatal = cultV2.handleFatalBlow();
+    if (fatal.outcome === 'nascent-escape') {
+      state.health = Math.max(1, Math.round(state.maxHealth * 0.45));
+      invulnerable = 2.6;
+      fx.relic(player, 0x8ef5ff);
+      fx.label(player.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, 2.0), '元婴出窍！', 0x99f2ff, true);
+      sound.play('breakthrough');
+      notify('✦ 元婴出窍（第二条命）！元婴护主脱险，战后请回宗重塑肉身！', 4.4);
+      refreshHud();
+      return;
+    }
+    if (fatal.outcome === 'realm-drop') {
+      applyCharacterStats();
+      notify(`⚡ 兵解重修 · 境界自${fatal.droppedFrom}跌落至「${fatal.newLabel}」（装备、法宝与已学神通均已保留）`, 5.0);
+    }
   }
   invulnerable = 0.51;
   flash = 0.37;
@@ -2953,6 +2988,8 @@ function syncSectOverlay() {
       factionSummary: '',
       rankName: '',
       items: {},
+      cultivationView: null,
+      inVeinZone: false,
       treasuresView: null,
       ownSectView: null,
       onAction: handleSectOverlayAction,
@@ -2961,14 +2998,16 @@ function syncSectOverlay() {
     return;
   }
   const econ = economy.view();
-  const ownView = ownSect.view({ stones: econ.stones, realmRank: realm.rank });
+  const vein = inVeinZone();
+  const cultView = cultV2.view(vein ? 0.75 : 1);
+  const ownView = ownSect.view({ stones: econ.stones, realmRank: cultView.rank });
   const isCustom = econ.faction.id === 'custom' && ownView.founded;
   sectUi.update({
     open: true,
     tab: sectOrderTab,
     notice: sectOrderNotice,
-    realmName: realm.name,
-    realmRank: realm.rank,
+    realmName: cultView.fullLabel,
+    realmRank: cultView.rank,
     stones: econ.stones,
     contribution: econ.contribution,
     factionId: econ.faction.id,
@@ -2977,6 +3016,8 @@ function syncSectOverlay() {
     factionSummary: isCustom ? `${ownView.doctrineName}：${ownView.doctrineSummary}` : econ.faction.summary,
     rankName: isCustom ? '开山宗主' : econ.faction.id === 'rogue' ? '自在散修' : econ.rank.name,
     items: econ.items,
+    cultivationView: cultView,
+    inVeinZone: vein,
     treasuresView: buildTreasuresPanelView(),
     ownSectView: ownView,
     onAction: handleSectOverlayAction,
@@ -3025,6 +3066,61 @@ function collectOwnSectProduction() {
 }
 
 function handleSectOverlayAction(action) {
+  if (action === 'cultivate-stone' || action.startsWith('cultivate-item:')) {
+    const herbId = action.startsWith('cultivate-item:') ? action.slice('cultivate-item:'.length) : undefined;
+    const res = cultV2.cultivate({
+      stones: economy.stones,
+      spendStones: (n) => economy.spendStones(n),
+      veinDiscount: inVeinZone() ? 0.75 : 1,
+      herbId,
+      consumeItem: (id) => economy.consumeItem(id),
+    });
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    applyCharacterStats();
+    if (res.leveledUp) {
+      fx.relic(player, 0xffe49e);
+      sound.play('breakthrough');
+      sectOrderNotice = `经脉贯通！境界晋升至「${res.label}」${res.majorReady ? '（已达十层圆满，可突破下一大境！）' : ''}。`;
+    } else {
+      fx.charge(player, 0x99e8ff);
+      sound.play('pass');
+      sectOrderNotice = `吐纳精进 +${res.qiGained} 灵气${res.majorReady ? ' · 灵气已满，可点击破境渡劫！' : ''}。`;
+    }
+    refreshHud();
+    return;
+  }
+  if (action === 'cultivate-major') {
+    const res = cultV2.completeMajorBreakthrough();
+    if (!res.ok) {
+      sectOrderNotice = res.error;
+      syncSectOverlay();
+      return;
+    }
+    if (res.newRank >= 2) state.relicUnlocked = true;
+    applyCharacterStats();
+    restorePlayer();
+    fx.relic(player, 0xffe494);
+    sound.play('victory');
+    sectOrderNotice = `⚡ 大道破境！跃升至「${res.name}一层」——解锁【${res.unlockTitle}】：${res.unlockSummary}`;
+    notify(`破境成功 · 跃入${res.name}境（解锁${res.unlockTitle}）！`, 4.5);
+    refreshHud();
+    return;
+  }
+  if (action === 'cultivate-repair-body') {
+    const res = cultV2.repairNascentBody({ stones: economy.stones, spendStones: (n) => economy.spendStones(n) });
+    sectOrderNotice = res.ok ? `消耗 ${res.cost} 灵石重塑道体肉身成功！元婴双命已恢复。` : res.error;
+    if (res.ok) {
+      restorePlayer();
+      fx.relic(player, 0x9ef5d0);
+      sound.play('pass');
+    }
+    refreshHud();
+    return;
+  }
   if (action.startsWith('sect-tab:')) {
     sectOrderTab = action.slice('sect-tab:'.length);
     sectOrderNotice = '';
@@ -3236,7 +3332,8 @@ function refreshHud() {
   }
   state.sky = skyState;
   state.realm = realm;
-  state.realmName = realm.name;
+  state.cultV2 = cultV2.view(inVeinZone() ? 0.75 : 1);
+  state.realmName = state.cultV2.name;
   state.economy = economy.view();
   state.ownSectName = ownSect.isFounded() ? ownSect.name() : '';
   state.companion = economy.activeCompanion();
@@ -3652,6 +3749,9 @@ function handleAction(action) {
     if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
   switch (action) {
+    case 'open-cultivation':
+      if (!expedition && ['play', 'pause'].includes(state.screen)) openSectOrder('cultivation');
+      return;
     case 'sect-order':
       if (sectOrderOpen) closeSectOrder();
       else if (['play', 'pause'].includes(state.screen) && !expedition) openSectOrder();

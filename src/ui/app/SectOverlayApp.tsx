@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { majorRealms } from '../../systems/cultivation-v2.ts';
 import type { SectOverlayProps } from './types.ts';
 import './sect-hub-app.css';
 
@@ -85,6 +86,13 @@ export function SectOverlayApp(props: SectOverlayProps) {
           <div class="sect-modal-tabs">
             <button
               type="button"
+              class={`sect-tab-btn ${props.tab === 'cultivation' ? 'is-active' : ''}`}
+              onClick={() => props.onAction('sect-tab:cultivation')}
+            >
+              境界修炼 (凡人→大乘)
+            </button>
+            <button
+              type="button"
               class={`sect-tab-btn ${props.tab === 'identity' ? 'is-active' : ''}`}
               onClick={() => props.onAction('sect-tab:identity')}
             >
@@ -113,6 +121,121 @@ export function SectOverlayApp(props: SectOverlayProps) {
         {props.notice && <div class="sect-modal-notice">{props.notice}</div>}
 
         <div class="sect-modal-body">
+          {props.tab === 'cultivation' && props.cultivationView && (() => {
+            const cv = props.cultivationView;
+            const qiPct = Math.min(100, Math.round((cv.qi / Math.max(1, cv.qiRequired)) * 100));
+            const herbCount = props.items.frost_herb ?? 0;
+            const spiritPillCount = props.items.spirit_pill ?? 0;
+            const meritPillCount = props.items.merit_pill ?? 0;
+            return (
+              <>
+                <div class="sect-own-header">
+                  <div style="flex:1;min-width:260px;">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                      <strong style="font-size:20px;color:#fff2d6;">{cv.fullLabel}</strong>
+                      <span class="sect-pill gold">{cv.unlockTitle}</span>
+                      {cv.soulForm && <span class="sect-pill" style="background:rgba(255,110,120,0.25);color:#ffc2c8;">元婴出窍 · 肉身待重塑</span>}
+                      {cv.capabilities.hasNascentSoul && !cv.soulForm && <span class="sect-pill jade">元婴双命就绪</span>}
+                      {props.inVeinZone && <span class="sect-pill jade">宗门/洞府灵脉 · 修炼耗石 -25%</span>}
+                    </div>
+                    <p style="margin:6px 0 0;font-size:12.5px;color:#c7d6ec;">{cv.unlockSummary}</p>
+                    <div style="margin-top:10px;display:flex;align-items:center;gap:10px;">
+                      <div style="flex:1;height:8px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;">
+                        <div style={`width:${qiPct}%;height:100%;background:linear-gradient(90deg,#7ee7d0,#f3cb78);`} />
+                      </div>
+                      <span style="font-size:12px;color:#ffe4a6;">灵气 {cv.qi} / {cv.qiRequired}</span>
+                    </div>
+                    <p style="margin:6px 0 0;font-size:12px;color:#a9bdd8;">
+                      属性：气血 {cv.stats.maxHealth} · 灵力 {cv.stats.maxSpirit} · 伤害倍率 {cv.stats.damageScale}×
+                      {cv.nextMajorName ? ` · 下一大境【${cv.nextMajorName}】：${cv.nextMajorUnlock}` : ' · 已至大乘圆满'}
+                    </p>
+                  </div>
+                  <div class="sect-card-actions" style="padding:0;flex-direction:column;align-items:stretch;min-width:210px;">
+                    {cv.canBreakthroughMajor ? (
+                      <button
+                        type="button"
+                        class="sect-btn primary"
+                        onClick={() => props.onAction('cultivate-major')}
+                      >
+                        ⚡ 破境渡劫 · 晋升【{cv.nextMajorName}一层】
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        class="sect-btn primary"
+                        disabled={props.stones < cv.stoneCost}
+                        onClick={() => props.onAction('cultivate-stone')}
+                      >
+                        {cv.rank === 0 ? `引气入体 · ${cv.stoneCost} 灵石` : `消耗 ${cv.stoneCost} 灵石 · 引灵破层`}
+                      </button>
+                    )}
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <button
+                        type="button"
+                        class="sect-btn jade"
+                        disabled={herbCount <= 0 || cv.canBreakthroughMajor}
+                        onClick={() => props.onAction('cultivate-item:frost_herb')}
+                      >
+                        寒霜草炼气 (×{herbCount})
+                      </button>
+                      <button
+                        type="button"
+                        class="sect-btn"
+                        disabled={spiritPillCount <= 0 || cv.canBreakthroughMajor}
+                        onClick={() => props.onAction('cultivate-item:spirit_pill')}
+                      >
+                        聚灵丹 (×{spiritPillCount})
+                      </button>
+                      {meritPillCount > 0 && (
+                        <button
+                          type="button"
+                          class="sect-btn"
+                          disabled={cv.canBreakthroughMajor}
+                          onClick={() => props.onAction('cultivate-item:merit_pill')}
+                        >
+                          洗髓丹 (×{meritPillCount})
+                        </button>
+                      )}
+                    </div>
+                    {cv.soulForm && (
+                      <button
+                        type="button"
+                        class="sect-btn primary"
+                        onClick={() => props.onAction('cultivate-repair-body')}
+                      >
+                        重塑道体肉身（恢复元婴第二条命）
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 class="sect-section-title">
+                    <span>九大修仙境界阶梯（凡人 → 大乘十层 · 分境解锁能力）</span>
+                    <span style="font-size:12px;color:#9eb5d4;font-weight:400;">历史最高：{majorRealms[cv.peakRank]?.name}境{cv.fallsCount > 0 ? ` · 曾兵解 ${cv.fallsCount} 次` : ''}</span>
+                  </h3>
+                  <div class="sect-card-grid">
+                    {majorRealms.map((r) => {
+                      const reached = cv.rank >= r.rank;
+                      const current = cv.rank === r.rank;
+                      return (
+                        <article class={`sect-card ${current ? 'is-highlight' : ''}`} key={r.rank} style={!reached ? 'opacity:0.72;' : ''}>
+                          <div class="sect-card-top">
+                            <strong>{r.rank === 0 ? '凡人' : `${r.name}境（1~10层）`}</strong>
+                            <span class={`sect-pill ${current ? 'gold' : reached ? 'jade' : ''}`}>
+                              {current ? cv.fullLabel : reached ? '已跨越 ✓' : '待突破'}
+                            </span>
+                          </div>
+                          <p><b style="color:#ffdf9c;">{r.unlockTitle}：</b>{r.unlockSummary}</p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
           {props.tab === 'identity' && (
             <>
               <div class="sect-own-header">
