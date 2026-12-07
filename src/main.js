@@ -2463,7 +2463,10 @@ function inputDirection() {
   }
   if ((state.lobby || state.peacefulSectRoom) && lobbyWalkTarget) {
     work.set(lobbyWalkTarget.x - player.x, 0, lobbyWalkTarget.z - player.z);
-    const stopDistSq = lobbyWalkInteractId ? 2.6 : 0.16;
+    const station = state.peacefulSectRoom && lobbyWalkInteractId
+      ? customRegion?.getInteractables().find(({ id }) => id === lobbyWalkInteractId)
+      : null;
+    const stopDistSq = station ? (station.radius - .12) ** 2 : lobbyWalkInteractId ? 2.6 : 0.16;
     if (work.lengthSq() < stopDistSq) {
       const pendingId = lobbyWalkInteractId;
       lobbyWalkTarget = null;
