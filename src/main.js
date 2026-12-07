@@ -38,6 +38,7 @@ import { mountSectApp } from './ui/app/mount.tsx';
 import { SectOverlayApp } from './ui/app/SectOverlayApp.tsx';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions } from './regions/registry.js';
 import { createRegionLoader } from './regions/loader.js';
+import { nearestSectInteraction, sectLandmarkLanding } from './regions/sect-navigation.js';
 
 const game = document.querySelector('#game');
 const elementData = {
@@ -546,14 +547,43 @@ function walkToLobbyLandmark(id) {
   if (dist <= arriveDist) {
     lobbyWalkTarget = null;
     lobbyWalkInteractId = null;
-    interactCustomRegion(target.id);
+    interactOnLobbyArrival(target);
     return;
   }
   lobbyWalkTarget = new THREE.Vector3(target.x, 0, target.z);
   lobbyWalkInteractId = target.id;
   fx.charge(lobbyWalkTarget, 0x9ef7dc);
   sound.play('interact');
-  notify(`自动寻路前往：${target.label.split('（')[0]}（按 WASD 可随时取消）`, 2.2);
+  const destination = customRegion.mapLandmarks?.find((entry) => entry.id === id)?.name ?? target.label.split('（')[0];
+  notify(`自动寻路前往：${destination}（按 WASD 可随时取消）`, 2.2);
+}
+
+function interactOnLobbyArrival(target) {
+  if (target && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
+}
+
+function travelToSectLandmark(id) {
+  if (state.screen !== 'sect-map' || !state.lobby || customRegion?.id !== 'sect' || enemiesAlive() > 0) return;
+  const landmark = customRegion.mapLandmarks.find((entry) => entry.id === id);
+  if (!landmark) return;
+  const points = customInteractions();
+  const target = points.find((entry) => entry.id === id);
+  const landing = target && sectLandmarkLanding(target, points, customRegion);
+  if (!landing) {
+    notify('此处暂时无法落脚。');
+    setScreen('play');
+    return;
+  }
+  lobbyWalkTarget = null;
+  lobbyWalkInteractId = null;
+  state.dialogue = null;
+  dialogueQueue = [];
+  dash = 0;
+  positionHero(landing.x, landing.z);
+  fx.charge(player, 0x9ef7dc);
+  sound.play('dash');
+  notify(`已抵达 · ${landmark.name}`);
+  setScreen('play');
 }
 
 function customInteractions() {
@@ -1620,8 +1650,10 @@ function promptAtPlayer() {
   }
   if (customRegion) {
     const list = customInteractions();
-    const found = list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
-    return found ? { id: found.id, text: found.label, x: found.x, z: found.z, height: found.height } : null;
+    const found = state.lobby && customRegion.id === 'sect'
+      ? nearestSectInteraction(list, player.x, player.z)
+      : list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
+    return found ? { ...found, text: found.label } : null;
   }
   const encounter = wildVisit?.nodes().find((item) => Math.hypot(item.x - player.x, item.z - player.z) < item.radius);
   if (encounter) return { id: encounter.id, text: encounter.label };
@@ -1650,6 +1682,10 @@ function promptAtPlayer() {
 
 function interactCustomRegion(nearby) {
   const id = nearby.id;
+  if (nearby.linkRegion) {
+    teleportToRegion(nearby.linkRegion);
+    return;
+  }
   if (id === 'sect-guide') {
     if (state.sectGuide === 'arrival') {
       state.sectGuide = 'outbound';
@@ -1714,10 +1750,8 @@ function interactCustomRegion(nearby) {
     collectOwnSectProduction();
     return;
   }
-  if (id === 'sect-cave') { teleportToRegion('cave'); return; }
   if (id.startsWith('cave-plot:')) { enterCavePanel(id.split(':')[1]); return; }
   if (id === 'cave-meditate') { enterCavePanel('vein'); return; }
-  if (id === 'cave-portal') { teleportToRegion('sect'); return; }
   if (id === 'cave-inspect') {
     speak('法宝陈列', `剑架安放着${economy.view().sword.name}，主线所获的镇魂铃、故灯与澄潮镜会陆续归位。`, 7);
     return;
@@ -2316,7 +2350,7 @@ function inputDirection() {
       const pendingId = lobbyWalkInteractId;
       lobbyWalkTarget = null;
       lobbyWalkInteractId = null;
-      if (pendingId) interactCustomRegion(pendingId);
+      if (pendingId) interactOnLobbyArrival(customInteractions().find((point) => point.id === pendingId));
       return work.set(0, 0, 0);
     }
     return work.normalize();
@@ -3868,6 +3902,10 @@ function handleAction(action) {
     return;
   }
   unlockAudio();
+  if (state.screen === 'sect-map' && typeof action === 'string' && action.startsWith('sect-travel:')) {
+    travelToSectLandmark(action.slice('sect-travel:'.length));
+    return;
+  }
   if (state.screen === 'cave-panel' && typeof action === 'string') {
     handleCaveAction(action);
     return;

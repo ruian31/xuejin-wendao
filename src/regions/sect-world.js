@@ -20,6 +20,22 @@ const fishingSpot = { id: 'sect-fishing', x: 11.6, z: -7.1, radius: 3.1, height:
 const sectOrderSpot = { id: 'sect-order-pillar', x: -5.2, z: 5.4, radius: 2.6, height: 2.3 };
 const dummySpot = { id: 'sect-dummy', x: 3.45, z: -10.85, radius: 2.45, height: 2.0 };
 const portal = { id: 'sect-portal', x: 0, z: 9.35, radius: 3.1, height: 1.2 };
+const caveEntrance = { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, linkRegion: 'cave' };
+
+const mapLandmarks = [
+  ['sect-quests', '任务殿', 'journal'],
+  ['sect-cultivate', '问心坛', 'lotus'],
+  ['sect-duel', '演武台', 'sword'],
+  [caveEntrance.id, '青崖洞', 'cave'],
+  ['sect-pavilion', '藏宝阁', 'chest'],
+  [portal.id, '山门传送阵', 'gate'],
+  [guide.id, '接引弟子', 'interact'],
+  [sectOrderSpot.id, '宗门谱', 'map'],
+  [alchemySpot.id, '炼丹炉', 'fire'],
+  [forgeSpot.id, '淬剑砧', 'anvil'],
+  [fortuneSpot.id, '灵签筒', 'star'],
+  [fishingSpot.id, '碧玉潭', 'flow'],
+].map(([id, name, glyph]) => ({ id, name, glyph }));
 
 function createMeditationDais(root, x, z) {
   const g = new THREE.Group();
@@ -398,7 +414,7 @@ export function createRegion(scene) {
   obstacles.push({ x: portal.x - 2.85, z: portal.z, r: .55 }, { x: portal.x + 2.85, z: portal.z, r: .55 });
 
   // Back-mountain sect cave entrance (in-sect herb garden & spirit vein)
-  animations.push(createTeleportArray(root, 8.4, -11.6, 0x6cecc0));
+  animations.push(createTeleportArray(root, caveEntrance.x, caveEntrance.z, 0x6cecc0));
 
   // North elevated Arena (演武台)
   architecture.arena(0, -13.2);
@@ -473,7 +489,7 @@ export function createRegion(scene) {
     [0, 3.55, -14.8, '演武台', '同门切磋 · 赚宗门贡献', '#ff9e9e'],
     [questSpot.x, 3.05, questSpot.z, '任务殿', '宗门悬赏 · 领灵石', '#ffe094'],
     [pavilionSpot.x, 3.05, pavilionSpot.z, '藏宝阁', '功法秘录 · 丹符铸剑', '#ffe094'],
-    [8.4, 2.15, -11.6, '青崖洞府', '后山药园 · 离线聚灵', '#7cf2c8'],
+    [caveEntrance.x, 2.15, caveEntrance.z, '青崖洞府', '后山药园 · 离线聚灵', '#7cf2c8'],
     [portal.x, 3.25, portal.z, '山门传送阵', '出宗门 · 闯关 / 坊市 / 爬塔', '#8fe8fe'],
   ];
   for (const [sx, sy, sz, title, sub, accent] of signposts) {
@@ -494,7 +510,7 @@ export function createRegion(scene) {
     { ...alchemySpot, label: '真火炼丹炉 · 控火炼丹小游戏' },
     { ...forgeSpot, label: '淬剑铁砧 · 装备穿戴与灵石淬炼' },
     { ...fishingSpot, label: '碧玉灵潭 · 后山垂钓（钓灵鱼 / 古匣装备）' },
-    { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, label: '进入后山青崖洞府（药园 / 聚灵）' },
+    { ...caveEntrance, label: '前往' },
     { ...notice, label: '查看宗门告示（异象 / 天象）' },
   ];
 
@@ -506,6 +522,7 @@ export function createRegion(scene) {
     spawn: { x: 0, z: 6.15 },
     bounds: { minX: -14.5, maxX: 14.5, minZ: -17.5, maxZ: 12.2 },
     obstacles,
+    mapLandmarks,
     groundHeight(x, z) {
       if (Math.abs(x) < 5.57 && z < -9.39 && z > -17.01) return .57;
       if (Math.abs(x) > 2.13 || z > -8.28 || z < -9.4) return 0;

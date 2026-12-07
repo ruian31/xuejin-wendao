@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createTeleportArray, disposeHierarchy, makeCanvasTexture, makePlaqueTexture, makeRuneRingTexture } from './region-kit.js';
 
-const portal = { id: 'cave-portal', x: 0, z: 8.15, radius: 1.96, label: '开启山海大舆图 · 离开雪崖洞府' };
+const portal = { id: 'cave-portal', x: 0, z: 8.15, radius: 1.96, label: '返回宗门大厅', linkRegion: 'sect' };
 const plots = [
   { id: 'plot-1', x: -6.35, z: 3.05, name: '一畦' },
   { id: 'plot-2', x: -6.9, z: -.85, name: '二畦' },
