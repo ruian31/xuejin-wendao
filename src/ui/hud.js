@@ -415,10 +415,6 @@ export function createHud(root, onAction) {
       <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden>
         <kbd>F</kbd><span data-ref="lobbyPromptText"></span><span class="lobby-link-action" data-ref="lobbyLinkAction" hidden>前往 →</span>
       </button>
-      <div class="lobby-preview" data-ref="lobbyPreview" hidden>
-        <div><strong data-ref="lobbyPreviewName"></strong><span>预览</span></div>
-        <p data-ref="lobbyPreviewDescription"></p>
-      </div>
     </div>
     <div class="story-prompts">
       <button type="button" class="interact-prompt" data-ref="prompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
@@ -1106,15 +1102,10 @@ export function createHud(root, onAction) {
       refs.prompt.hidden = !state.prompt || !isPlaying || lobby;
       if (state.prompt) setText(refs.prompt.lastElementChild, state.prompt);
       refs.lobbyCue.hidden = !state.lobbyCue || !isPlaying || Boolean(state.dialogue);
-      refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby || Boolean(state.lobbyPreview);
+      refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby;
       refs.lobbyPrompt.classList.toggle('is-link', Boolean(state.lobbyLink));
       refs.lobbyLinkAction.hidden = !state.lobbyLink;
       if (lobby && state.prompt) setText(refs.lobbyPromptText, state.lobbyLink ? '入口' : state.prompt);
-      refs.lobbyPreview.hidden = !isPlaying || !state.lobbyPreview;
-      if (!refs.lobbyPreview.hidden) {
-        setText(refs.lobbyPreviewName, state.lobbyPreview.label);
-        setText(refs.lobbyPreviewDescription, state.lobbyPreview.description);
-      }
       refs.dialogue.hidden = !state.dialogue || !isPlaying;
       if (state.dialogue) {
         setText(refs.speaker, state.dialogue.speaker);

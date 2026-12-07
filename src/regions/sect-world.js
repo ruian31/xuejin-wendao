@@ -9,8 +9,8 @@ import {
   makeRuneRingTexture,
 } from './region-kit.js';
 import { createSectArchitecture, createSectTerrace } from './sect-architecture.js';
-import { constrainSectPoint, sectBounds, sectGroundHeight, sectOutline } from './sect-layout.js';
-import { buildSectCourtyards, sectCourtyardSites } from './sect-courtyards.js';
+import { constrainSectPoint, sectBounds, sectCourtyardSites, sectGroundHeight, sectOutline } from './sect-layout.js';
+import { buildSectCourtyards } from './sect-courtyards.js';
 import { sectRoomByEntrance } from './sect-room-plans.js';
 
 const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
@@ -27,8 +27,8 @@ const portal = { id: 'sect-portal', x: 0, z: 13.85, radius: 3.1, height: 1.2 };
 const caveEntrance = { id: 'sect-cave', x: 13.55, z: -15.3, radius: 2.8, height: 1.05, linkRegion: 'cave' };
 
 const courtyardPlaces = Object.values(sectCourtyardSites);
-const previewPoints = courtyardPlaces.map(({ id, name, approach: [x, z], description }) => ({
-  id, x, z, radius: 2.15, height: 1.45, label: name, preview: true, description,
+const courtyardEntrances = courtyardPlaces.map(({ id, name, approach: [x, z] }) => ({
+  id, name, x, z, radius: 2.15, height: 1.45, label: '前往', linkRegion: sectRoomByEntrance.get(id).id,
 }));
 const mapLandmarks = [
   ...[
@@ -501,8 +501,8 @@ export function createRegion(scene) {
   }
 
   buildSectCourtyards(root, architecture, obstacles, animations);
-  for (const { x, z, label, radius } of previewPoints) {
-    animations.push(createLandmarkSign(root, x, sectGroundHeight(x, z) + 2.25, z, label, '场景预览', '#c8ddaa', {
+  for (const { x, z, name, radius } of courtyardEntrances) {
+    animations.push(createLandmarkSign(root, x, sectGroundHeight(x, z) + 2.25, z, name, '入口 · 靠近前往', '#c8ddaa', {
       range: 10.5, scale: .76, hideInside: radius,
     }));
   }
@@ -555,7 +555,7 @@ export function createRegion(scene) {
       if (enemies > 0) return locations;
       const points = [
         ...locations,
-        ...previewPoints,
+        ...courtyardEntrances,
         {
           ...portal,
           label: storyGuide === 'outbound' ? '山门传送阵 · 御剑出宗往寒灯山'

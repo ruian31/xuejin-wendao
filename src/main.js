@@ -561,7 +561,7 @@ function walkToLobbyLandmark(id) {
 }
 
 function interactOnLobbyArrival(target) {
-  if (target && !target.preview && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
+  if (target && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
 }
 
 function openSectMap() {
@@ -1773,6 +1773,22 @@ function interactSectRoom(station) {
     return true;
   }
   if (station.description) {
+    const point = new THREE.Vector3(station.x, groundHeight(station.x, station.z), station.z);
+    switch (station.effect) {
+      case 'chime':
+        sound.play('tide-bell');
+        fx.relic(point, 0xffd58a);
+        break;
+      case 'water':
+        fx.charge(point, 0x95edf3);
+        break;
+      case 'stars':
+        fx.relic(point, 0xc6e7ff);
+        break;
+      case 'animal':
+        fx.burst(point.setY(.5), 0xffe3a0, 10, 1.1);
+        break;
+    }
     speak(station.name, station.description, 5.4);
     return true;
   }
@@ -2081,7 +2097,6 @@ function interact() {
     return;
   }
   const nearby = promptAtPlayer();
-  if (nearby?.preview) return;
   if (!nearby) {
     if (state.dialogue) {
       advanceDialogue();
@@ -3821,7 +3836,6 @@ function refreshHud() {
   state.closure = closureData;
   state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
   state.lobbyLink = state.lobby && Boolean(currentPrompt?.linkRegion);
-  state.lobbyPreview = state.lobby && currentPrompt?.preview ? currentPrompt : null;
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));

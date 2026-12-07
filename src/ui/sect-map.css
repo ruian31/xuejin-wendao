@@ -190,17 +190,6 @@
 .sect-map-hint span { display: none; }
 #hud .lobby-cue .interact-prompt.is-link { min-height: 44px; gap: 9px; background: #111d2bed; border-color: #e4c991; }
 .lobby-link-action { padding-inline-start: 9px; border-inline-start: 1px solid #e4c99150; color: var(--gold-bright); white-space: nowrap; }
-.lobby-preview {
-  width: min(192px, 52vw);
-  padding: 7px 9px;
-  border: 1px solid #d1c49184;
-  background: #0f2029ed;
-  color: var(--cream);
-}
-.lobby-preview > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.lobby-preview strong { font: 700 14px/1.3 var(--serif); }
-.lobby-preview span { color: #bcd3be; font-size: 10px; white-space: nowrap; }
-.lobby-preview p { margin: 4px 0 0; color: #c2d4d6; font: 400 11px/1.45 var(--sans); }
 @media (max-width: 660px) {
   .overlay-sheet.is-sect-map { --sect-map-rail-width: 122px; min-width: 0; padding-inline: 11px; }
   .sect-map-layout { gap: 6px; }

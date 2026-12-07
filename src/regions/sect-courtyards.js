@@ -1,23 +1,6 @@
 import * as THREE from 'three';
 import { createNpcFigure, makePlaqueTexture } from './region-kit.js';
-import { observatory, sectGroundHeight } from './sect-layout.js';
-
-export const sectCourtyardSites = {
-  guest: { id: 'sect-guest-hall', name: '知客堂', glyph: 'journal', area: '山门', x: -9.7, z: 10.7, approach: [-9.55, 13.7], description: '案上摊着访客名册，木架挂满了门牌。' },
-  bell: { id: 'sect-bell-tower', name: '钟楼', glyph: 'bell', area: '山门', x: 9.9, z: 11.4, approach: [8.25, 12.85], description: '青铜大钟挂在梁下，旁边悬着撞木。' },
-  stele: { id: 'sect-founder-stele', name: '祖师碑亭', glyph: 'stele', area: '主殿与侧院', x: -10.0, z: -13.8, approach: [-9.3, -11.7], description: '供灯照着旧碑，案上压着半张拓片。' },
-  library: { id: 'sect-library', name: '藏经阁', glyph: 'book', area: '主殿与侧院', x: -13.35, z: -20.85, approach: [-13.15, -17.5], description: '檐下摆着书案，阁内一排排经架叠到梁下。' },
-  lecture: { id: 'sect-lecture-court', name: '讲经坪', glyph: 'scroll', area: '主殿与侧院', x: -7.6, z: -22.5, approach: [-7.65, -20.7], description: '弟子坐在蒲团上，等讲席上的卷册翻到下一页。' },
-  dining: { id: 'sect-dining-hall', name: '斋堂', glyph: 'bowl', area: '生活院', x: -20.15, z: 3.15, approach: [-20.05, 6.45], description: '檐下摆着长桌和碗碟，灶上叠着蒸笼。' },
-  quarters: { id: 'sect-quarters', name: '弟子寮', glyph: 'gate', area: '生活院', x: -20.25, z: -5.65, approach: [-20.2, -2.85], description: '两间寮房围着一方小院，门边挂着弟子名牌。' },
-  well: { id: 'sect-spirit-well', name: '灵泉井', glyph: 'flow', area: '生活院', x: -17.55, z: -9.15, approach: [-16.25, -7.95], description: '井边搁着木桶，泉水沿石槽流向小院。' },
-  herbs: { id: 'sect-herb-yard', name: '晒药小院', glyph: 'herb', area: '后山', x: 18.8, z: -12.45, approach: [18.1, -10.8], description: '竹筛里晒着几色灵草，横杆上倒挂着新采的药束。' },
-  charms: { id: 'sect-talisman-workshop', name: '符箓坊', glyph: 'scroll', area: '丹器坊', x: 21.15, z: 4.75, approach: [21.2, 7.45], description: '朱砂砚和笔架摆在案头，黄符只画了一半。' },
-  ginkgo: { id: 'sect-ginkgo-stone', name: '古银杏与试剑石', glyph: 'herb', area: '后山', x: 5.45, z: -19.2, approach: [6.3, -17.65], description: '古银杏下卧着一块灰岩，旧剑痕交错在岩面上。' },
-  waterside: { id: 'sect-water-pavilion', name: '水榭', glyph: 'gate', area: '后山', x: 21.25, z: -8.45, approach: [21.4, -5.95], description: '木栈道伸向潭边，亭里留着靠水的长凳。' },
-  beasts: { id: 'sect-spirit-beast-yard', name: '灵兽苑', glyph: 'paw', area: '后山', x: 15.5, z: -23.05, approach: [12.6, -22.85], description: '两只幼年灵兽伏在围栏里，食槽边散着草料。' },
-  stars: { id: 'sect-observatory', name: '观星台', glyph: 'star', area: '后山', x: observatory.x, z: observatory.z, approach: [observatory.x, observatory.z + 1.34], description: '石阶通向铜制星盘，栏外能俯瞰整座山门。' },
-};
+import { sectCourtyardSites, sectGroundHeight } from './sect-layout.js';
 
 export function buildSectCourtyards(root, architecture, obstacles, animations) {
   const { guest, bell, stele, library, lecture, dining, quarters, well, herbs, charms, ginkgo, waterside, beasts, stars } = sectCourtyardSites;

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activeWorldAnomaly, getRegion, isRegionUnlocked, worldRegions, worldRoutes } from '../src/regions/registry.js';
 import { createRegionLoader } from '../src/regions/loader.js';
+import { sectCourtyardSites } from '../src/regions/sect-layout.js';
+import { sectRoomByEntrance, sectRoomPlans } from '../src/regions/sect-room-plans.js';
 
 test('world registry exposes connected regions with valid unlock rules and anomaly rotation', () => {
   assert.ok(worldRegions.length >= 7);
@@ -19,6 +21,25 @@ test('world registry exposes connected regions with valid unlock rules and anoma
   const a2 = activeWorldAnomaly(30 * 60 * 1000, { maxChapter: 1 });
   assert.ok(['mist-reef', 'cold-mountain'].includes(a1.regionId));
   assert.notEqual(a1.regionId, a2.regionId);
+});
+
+test('the sect map entrances resolve to distinct walkable rooms outside the world atlas', () => {
+  assert.equal(sectRoomPlans.length, 23);
+  assert.equal(sectRoomByEntrance.size, sectRoomPlans.length);
+  assert.equal(new Set(sectRoomPlans.map(({ id }) => id)).size, sectRoomPlans.length);
+  for (const { id, name } of Object.values(sectCourtyardSites)) {
+    assert.equal(sectRoomByEntrance.get(id)?.name, name);
+  }
+  for (const room of sectRoomPlans) {
+    assert.equal(getRegion(room.id)?.room, room);
+    assert.equal(worldRegions.some(({ id }) => id === room.id), false);
+    assert.ok(room.stations.length);
+    assert.equal(new Set(room.stations.map(({ id }) => id)).size, room.stations.length);
+    const [width, depth] = room.size;
+    for (const { id, x, z } of room.stations) {
+      assert.ok(Math.abs(x) < width / 2 && Math.abs(z) < depth / 2, `${room.id} has an out-of-bounds station: ${id}`);
+    }
+  }
 });
 
 test('region loader loads lazily on demand and disposes previous region on switch', async () => {

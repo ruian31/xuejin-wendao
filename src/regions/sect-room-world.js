@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createLandmarkSign, createLanternStand, createNpcFigure, createTeleportArray, disposeHierarchy, makePlaqueTexture,
   makeRuneRingTexture, makeStoneFloorTexture } from './region-kit.js';
+import { furnishRoomLandmark, observatorySteps } from './sect-room-landmarks.js';
 
 const palettes = {
   amber: { fog: 0x29262d, floor: '#665750', seam: '#3c3536', paving: '#ab8f6e', wall: 0x6c5651, trim: 0xb99a71, fabric: 0x893d3c, accent: 0xffd998 },
@@ -9,6 +10,9 @@ const palettes = {
   slate: { fog: 0x303a4c, floor: '#5b6877', seam: '#364452', paving: '#9aafbb', wall: 0x5a687c, trim: 0xacbac2, fabric: 0x384857, accent: 0xd2e9ff },
   ember: { fog: 0x3b2a2b, floor: '#70584e', seam: '#4a3b3b', paving: '#a78165', wall: 0x76554b, trim: 0xd2a37d, fabric: 0x9b573e, accent: 0xffaf73 },
   water: { fog: 0x294653, floor: '#536b70', seam: '#324950', paving: '#97a9ac', wall: 0x526f77, trim: 0xb3cece, fabric: 0x456b70, accent: 0x8ef2fc },
+  moss: { fog: 0x344d47, floor: '#617369', seam: '#384b41', paving: '#a4a683', wall: 0x687969, trim: 0xb6bb91, fabric: 0x536d50, accent: 0xe0edb5 },
+  autumn: { fog: 0x574746, floor: '#7d6d58', seam: '#514834', paving: '#bc9d67', wall: 0x746354, trim: 0xd3ad74, fabric: 0x926746, accent: 0xffdfa1 },
+  night: { fog: 0x232b46, floor: '#535e77', seam: '#323951', paving: '#8d9dad', wall: 0x59657e, trim: 0x9da9bf, fabric: 0x3a4d73, accent: 0xbae5ff },
 };
 
 export function createRegion(scene, { room }) {
@@ -101,8 +105,10 @@ export function createRegion(scene, { room }) {
   plaque('回大厅', 0, exit.z + .22, 2.20, .63);
 
   function furnish(model, x, z, scale = 1, station) {
-    const b = (material, px, y, pz, sx, sy, sz, yaw) => box(material, x + px * scale, y * scale, z + pz * scale, sx * scale, sy * scale, sz * scale, yaw);
-    const disk = (material, y, radius, height) => round(material, x, y * scale, z, radius * scale, height * scale, radius * scale);
+    const prop = (geometry, material, px, y, pz, sx, sy, sz, yaw, tilt) =>
+      part(geometry, material, x + px * scale, y * scale, z + pz * scale, sx * scale, sy * scale, sz * scale, yaw, tilt);
+    const b = (...args) => prop(cube, ...args);
+    const disk = (material, y, radius, height) => prop(prism, material, 0, y, 0, radius, height, radius);
     switch (model) {
       case 'board':
         for (const side of [-1, 1]) b(mat.wood, side * 1.14, .93, 0, .18, 1.86, .22);
@@ -250,9 +256,15 @@ export function createRegion(scene, { room }) {
         b(mat.cloth, 0, 1.04, 0, .48, .51, .36);
         obstacles.push({ x, z, r: .3 * scale });
         break;
+      default:
+        if (!furnishRoomLandmark(model, {
+          box: b, disc: disk, round: (...args) => prop(prism, ...args), facet: (...args) => prop(faceted, ...args),
+          obstacle: (r, dx = 0, dz = 0) => obstacles.push({ x: x + dx * scale, z: z + dz * scale, r: r * scale }),
+          materials: mat,
+        })) throw new Error(`Unknown sect room prop: ${model}`);
     }
     if (station) {
-      const height = model === 'board' ? 2.52 : 1.56;
+      const height = model === 'board' || model === 'stars' ? 2.52 : 1.56;
       animations.push(createLandmarkSign(root, x, height, z + .36, station.name, station.caption ?? '近前交互', '#e2d3a7', { range: 14, scale: .82 }));
     }
   }
@@ -273,12 +285,22 @@ export function createRegion(scene, { room }) {
     }
   }
   const points = room.stations.map((station) => ({ radius: 1.78, height: 1.1, label: station.name, ...station }));
-  const dais = room.stations.find(({ model }) => model === 'meditation');
+  const dais = room.stations.find(({ model }) => model === 'meditation' || model === 'stars');
+  const steps = dais?.model === 'stars' ? observatorySteps : [[2.42, .22]];
   scene.add(root);
   return {
     id: room.id, name: room.name, room, root, spawn, obstacles, fogColor: palette.fog,
     bounds: { minX: -halfX + .36, maxX: halfX - .36, minZ: -halfZ + .47, maxZ: halfZ - .39 },
-    groundHeight: (x, z) => dais && (x - dais.x) ** 2 + (z - dais.z) ** 2 < 2.42 ** 2 ? .22 : 0,
+    groundHeight(x, z) {
+      if (!dais) return 0;
+      const scale = dais.scale ?? 1;
+      const distance = Math.hypot(x - dais.x, z - dais.z);
+      for (let index = steps.length - 1; index >= 0; index--) {
+        const [radius, height] = steps[index];
+        if (distance < radius * scale) return height * scale;
+      }
+      return 0;
+    },
     zoneAt: () => zone,
     getInteractables: () => [exit, ...points],
     update(_dt, time, player) { for (const animate of animations) animate(time, player); },
