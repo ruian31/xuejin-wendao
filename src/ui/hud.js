@@ -890,8 +890,10 @@ export function createHud(root, onAction) {
       const customRegion = state.customRegion;
       const tower = state.tower;
       const lobby = Boolean(state.lobby);
-      root.toggleAttribute('data-sect-lobby', lobby);
-      refs.lobbyLocation.hidden = !lobby;
+      const room = Boolean(state.peacefulSectRoom);
+      root.toggleAttribute('data-sect-lobby', lobby || room);
+      root.toggleAttribute('data-sect-room', room);
+      refs.lobbyLocation.hidden = !lobby && !room;
       refs.lobbyTravel.hidden = !lobby;
       const hasSectMap = customRegion?.id === 'sect';
       refs.sectMinimap.hidden = !lobby || !hasSectMap;
@@ -909,8 +911,8 @@ export function createHud(root, onAction) {
       setAttribute(refs.lobbyTravel, 'aria-label', lobbyMapLabel);
       setAttribute(refs.lobbyTravel, 'aria-expanded', screen === 'sect-map' || screen === 'world-map');
       refs.lobbyTravel.classList.toggle('is-sect-map-entry', hasSectMap);
-      refs.lobbyStatus.hidden = !lobby;
-      refs.returnSectBtn.hidden = lobby || expeditionActive || !isPlaying;
+      refs.lobbyStatus.hidden = !lobby && !room;
+      refs.returnSectBtn.hidden = lobby || room || expeditionActive || !isPlaying;
       refs.returnSectBtn.disabled = Boolean(state.enemiesLeft > 0);
       const showClosure = Boolean(state.closure) && isPlaying && !lobby && !expeditionActive;
       refs.closureCard.hidden = !showClosure;
@@ -921,10 +923,10 @@ export function createHud(root, onAction) {
         refs.closureRealm.classList.toggle('is-ready', Boolean(state.closure.realmReady));
         setText(refs.closureNext, state.closure.nextLine || '');
       }
-      if (lobby) {
+      if (lobby || room) {
         setText(refs.lobbyLocation.firstElementChild, customRegion?.name || '青冥剑宗');
-        setText(refs.lobbyZone, state.zone?.split(' · ').at(-1) || '青云广场');
-        setText(refs.objectiveCaption, '当前指引 · 点击自动寻路');
+        setText(refs.lobbyZone, room ? '青冥剑宗' : state.zone?.split(' · ').at(-1) || '青云广场');
+        setText(refs.objectiveCaption, room ? '场所指引' : '当前指引 · 点击自动寻路');
       } else {
         setText(refs.objectiveCaption, '当前指引');
       }
@@ -949,7 +951,7 @@ export function createHud(root, onAction) {
             : `${econ.faction?.short || '青冥'}·${econ.rank.name}`;
         const chipHtml = `灵石 ${econ.stones} <span>· ${roleLabel}</span>`;
         if (refs.currencyChip.innerHTML !== chipHtml) refs.currencyChip.innerHTML = chipHtml;
-        if (lobby) {
+        if (lobby || room) {
           const cv = state.cultV2;
           const realmLabel = cv ? cv.fullLabel : (state.realmName || '炼气');
           const readyTag = cv?.canBreakthroughMajor
@@ -974,7 +976,7 @@ export function createHud(root, onAction) {
         const skyText = state.sky.marketNight ? `${state.sky.label} · 掉落×2 · ${mins}:${secs}` : `${state.sky.label} · ${mins}:${secs}`;
         setText(refs.skyChip, skyText);
         refs.skyChip.classList.toggle('is-blood-moon', Boolean(state.sky.marketNight));
-        if (lobby) {
+        if (lobby || room) {
           setText(refs.lobbySky, state.sky.marketNight ? `${state.sky.label} · 仙楼夜拍 · ${mins}:${secs}` : skyText);
           refs.lobbySky.classList.toggle('is-blood-moon', Boolean(state.sky.marketNight));
         }

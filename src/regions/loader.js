@@ -21,22 +21,25 @@ export function createRegionLoader(scene, { resolveRegion } = {}) {
     get loadedCount() {
       return loadedModules.size;
     },
-    unload: unloadCurrent,
+    unload() {
+      loadingToken++;
+      unloadCurrent();
+    },
     async enter(regionId, context = {}) {
+      const token = ++loadingToken;
       const region = resolveRegion ? resolveRegion(regionId) : null;
       if (!region || !region.load) {
         unloadCurrent();
         return null;
       }
-      const token = ++loadingToken;
       let mod = loadedModules.get(region.id);
       if (!mod) {
         mod = await region.load();
         loadedModules.set(region.id, mod);
       }
       if (token !== loadingToken) return null;
-      unloadCurrent();
       const instance = mod.createRegion(scene, context);
+      unloadCurrent();
       active = { id: region.id, region, instance };
       return active;
     },

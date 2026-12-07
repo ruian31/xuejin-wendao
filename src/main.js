@@ -202,6 +202,7 @@ let sectMapReturn = 'play';
 let pillShieldUntil = 0;
 let pillShieldRatio = 1;
 let storyRegionReturn = null;
+let sectEntranceReturn = null;
 let customDuelActive = false;
 let towerMode = 'standard';
 let towerDailyDate = null;
@@ -594,10 +595,12 @@ function travelToSectLandmark(id) {
   dialogueQueue = [];
   dash = 0;
   positionHero(landing.x, landing.z);
+  updateCamera(0);
   fx.charge(player, 0x9ef7dc);
   sound.play('dash');
   notify(`已抵达 · ${landmark.name}`);
   setScreen('play');
+  if (currentPrompt?.id === target.id) positionLobbyCue(currentPrompt);
 }
 
 function customInteractions() {
@@ -708,7 +711,7 @@ function handleCaveAction(action) {
 }
 
 function inVeinZone() {
-  return Boolean(customRegion && ['sect', 'cave', 'own-sect', 'alchemy-sect', 'thunder-sect'].includes(customRegion.id));
+  return Boolean(customRegion?.room || customRegion && ['sect', 'cave', 'own-sect', 'alchemy-sect', 'thunder-sect'].includes(customRegion.id));
 }
 
 function flightAllowed() {
@@ -864,7 +867,7 @@ function startSectDuel() {
   updateGoal();
 }
 
-async function teleportToRegion(regionId, { quiet = false } = {}) {
+async function teleportToRegion(regionId, { quiet = false, viaSectEntrance } = {}) {
   if (state.teleporting) return;
   if (regionId === 'cold-mountain' && state.sectGuide === 'arrival') {
     notify('先到青冥剑宗的青云广场，向接引弟子打听寒灯山。', 3.4);
@@ -891,6 +894,8 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     return;
   }
 
+  const entrance = customRegion?.id === 'sect' && viaSectEntrance ? { id: viaSectEntrance, destination: region.id } : null;
+  const returning = region.id === 'sect' && sectEntranceReturn?.destination === customRegion?.id ? sectEntranceReturn : null;
   state.teleporting = region.name;
   refreshHud();
   sound.play('dash');
@@ -902,7 +907,7 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
       storyRegionReturn = { x: player.x, z: player.z, chapter: state.chapter, relicUnlocked: state.relicUnlocked };
     }
     let loaded;
-    try { loaded = await regionLoader.enter(region.id); }
+    try { loaded = await regionLoader.enter(region.id, { room: region.room }); }
     catch {
       state.teleporting = '';
       panelNotice = '遁光未能落地，请重试。';
@@ -921,8 +926,20 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     if (!state.sectGuide || state.chapter >= 2) state.relicUnlocked = true;
     scene.background.setHex(customRegion.fogColor);
     sound.setCoast(false);
-    restorePlayer();
-    positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    if (!entrance && !returning) restorePlayer();
+    let landing = customRegion.spawn;
+    if (returning) {
+      const points = customInteractions();
+      const entry = points.find(({ id }) => id === returning.id);
+      if (entry) landing = sectLandmarkLanding(entry, points, customRegion) || landing;
+    }
+    if (entrance || returning) {
+      state.dialogue = null;
+      dialogueQueue = [];
+    }
+    lobbyWalkTarget = null;
+    lobbyWalkInteractId = null;
+    positionHero(landing.x, landing.z);
     if (customRegion.id === 'sect') {
       state.sectMapBackdrop ||= captureSectMap(renderer, scene, camera, customRegion.root);
     }
@@ -943,6 +960,10 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
       notify(economy.roadAmbush() === 'marked' ? '遁光被斩断 · 雪道有人截杀！' : '回到截杀处 · 储物袋还在雪道上', 4.2);
     } else if (customRegion.id === 'cave' && economy.caveWelcomeKit()) {
       notify('进洞府 · 领取三种灵草种子各一枚', 3.8);
+    } else if (returning) {
+      notify('已回到宗门大厅', 2.1);
+    } else if (entrance) {
+      notify(`已进入 · ${customRegion.name}`, 2.1);
     } else if (!quiet) {
       if (anomaly.regionId === customRegion.id) notify(`已御剑抵达${customRegion.name} · ${anomaly.title}`, 3.8);
       else notify(`已御剑抵达 · ${customRegion.name}`, 2.6);
@@ -978,6 +999,7 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     if (!northDeparture) notify(`已御剑抵达 · ${region.name}`, 2.5);
   }
 
+  sectEntranceReturn = entrance;
   state.teleporting = '';
   updateGoal();
   syncMusicMode();
@@ -1189,6 +1211,7 @@ function reset(saved = null) {
   storyDamageTaken = 0;
   dialogueQueue = [];
   storyRegionReturn = null;
+  sectEntranceReturn = null;
   Object.assign(state, {
     maxHealth: cultivationStats.maxHealth, maxSpirit: cultivationStats.maxSpirit,
     health: cultivationStats.maxHealth, spirit: cultivationStats.maxSpirit,
@@ -1563,6 +1586,8 @@ function updateGoal() {
       [state.objective, state.objectiveDetail] = remaining > 0
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
         : computeSectLobbyGoal();
+    } else if (customRegion.room) {
+      [state.objective, state.objectiveDetail] = [customRegion.name, customRegion.room.guide];
     } else if (customRegion.id === 'own-sect') {
       [state.objective, state.objectiveDetail] = [
         `${ownSect.name()} · 自建山门`,
@@ -1629,6 +1654,7 @@ function activeLandmark() {
   }
   if (customRegion) {
     const list = customInteractions();
+    if (customRegion.room) return null;
     if (customRegion.id === 'sect' && !enemiesAlive()) {
       const targetId = computeSectLobbyGoal()[2];
       const objective = list.find((item) => item.id === targetId);
@@ -1667,10 +1693,10 @@ function promptAtPlayer() {
   }
   if (customRegion) {
     const list = customInteractions();
-    const found = state.lobby && customRegion.id === 'sect'
+    const found = (state.lobby && customRegion.id === 'sect') || customRegion.room
       ? nearestSectInteraction(list, player.x, player.z)
       : list.find((item) => Math.hypot(player.x - item.x, player.z - item.z) < item.radius);
-    return found ? { ...found, text: found.label } : null;
+    return found ? { ...found, text: customRegion.room ? sectRoomPrompt(found) : found.label } : null;
   }
   const encounter = wildVisit?.nodes().find((item) => Math.hypot(item.x - player.x, item.z - player.z) < item.radius);
   if (encounter) return { id: encounter.id, text: encounter.label };
@@ -1697,12 +1723,67 @@ function promptAtPlayer() {
   return null;
 }
 
+function claimSectQuest(id) {
+  const res = questBoard.claim(id);
+  if (!res.ok) return { ok: false, message: res.error };
+  const { stones = 0, contribution = 0, insight = 0, item } = res.reward;
+  if (stones) economy.addStones(stones);
+  if (contribution) economy.addContribution(contribution);
+  if (insight) grantMerit(insight);
+  if (item) economy.addItem(item.id, item.count);
+  sound.play('victory');
+  return { ok: true, message: `悬赏结案！获得 ${stones} 灵石、${contribution} 贡献${insight ? `、${insight} 道行` : ''}。` };
+}
+
+function sectRoomPrompt(station) {
+  if (station.questId) {
+    const quest = questBoard.view().find(({ id }) => id === station.questId);
+    const verb = { available: '接取', active: '查看', ready: '交付', done: '查看' }[quest?.status] ?? '查看';
+    return `${verb} · ${station.name}`;
+  }
+  if (station.action === 'cultivate-stone') return `吐纳 · ${cultV2.view(.75).stoneCost} 灵石`;
+  return station.label;
+}
+
+function interactSectRoom(station) {
+  if (station.id === 'sect-room-exit') {
+    teleportToRegion('sect');
+    return true;
+  }
+  if (station.questId) {
+    const quest = questBoard.view().find(({ id }) => id === station.questId);
+    if (!quest) return true;
+    if (quest.status === 'available') {
+      const res = questBoard.accept(quest.id);
+      if (res.ok) speak(station.name, `已接取悬赏。${quest.summary}`, 6);
+      else notify(res.error, 2.8);
+    } else if (quest.status === 'ready') {
+      notify(claimSectQuest(quest.id).message, 3.7);
+    } else {
+      speak(station.name, quest.status === 'done' ? '这份委托已经结案。' : `${quest.summary} 当前进度 ${quest.progress}/${quest.target}。`, 6);
+    }
+    return true;
+  }
+  if (station.action) {
+    sectOrderNotice = '';
+    handleSectOverlayAction(station.action);
+    if (sectOrderNotice) notify(sectOrderNotice, 3.2);
+    return true;
+  }
+  if (station.description) {
+    speak(station.name, station.description, 5.4);
+    return true;
+  }
+  return false;
+}
+
 function interactCustomRegion(nearby) {
-  const id = nearby.id;
+  const id = nearby.use ?? nearby.id;
   if (nearby.linkRegion) {
-    teleportToRegion(nearby.linkRegion);
+    teleportToRegion(nearby.linkRegion, { viaSectEntrance: nearby.id });
     return;
   }
+  if (customRegion.room && interactSectRoom(nearby)) return;
   if (id === 'sect-guide') {
     if (state.sectGuide === 'arrival') {
       state.sectGuide = 'outbound';
@@ -2362,14 +2443,14 @@ function inputDirection() {
     lobbyWalkInteractId = null;
     return work.copy(right).multiplyScalar(x).addScaledVector(back, z).clampLength(0, 1);
   }
-  if (state.lobby && lobbyWalkTarget) {
+  if ((state.lobby || state.peacefulSectRoom) && lobbyWalkTarget) {
     work.set(lobbyWalkTarget.x - player.x, 0, lobbyWalkTarget.z - player.z);
     const stopDistSq = lobbyWalkInteractId ? 2.6 : 0.16;
     if (work.lengthSq() < stopDistSq) {
       const pendingId = lobbyWalkInteractId;
       lobbyWalkTarget = null;
       lobbyWalkInteractId = null;
-      if (pendingId) interactOnLobbyArrival(customInteractions().find((point) => point.id === pendingId));
+      if (pendingId && state.lobby) interactOnLobbyArrival(customInteractions().find((point) => point.id === pendingId));
       return work.set(0, 0, 0);
     }
     return work.normalize();
@@ -3727,7 +3808,8 @@ function refreshHud() {
   }
   const activeEnemies = enemiesAlive() > 0;
   state.lobby = (customRegion?.id === 'sect' || customRegion?.id === 'own-sect') && !expedition && !activeEnemies;
-  if (!state.lobby) {
+  state.peacefulSectRoom = Boolean(customRegion?.room && !expedition && !activeEnemies);
+  if (!state.lobby && !state.peacefulSectRoom) {
     lobbyWalkTarget = null;
     lobbyWalkInteractId = null;
   }
@@ -4095,19 +4177,7 @@ function handleAction(action) {
       return;
     }
     if (action.startsWith('quest-claim:')) {
-      const res = questBoard.claim(action.slice('quest-claim:'.length));
-      if (!res.ok) {
-        panelNotice = res.error;
-        refreshHud();
-        return;
-      }
-      const { stones = 0, contribution = 0, insight = 0, item } = res.reward;
-      if (stones) economy.addStones(stones);
-      if (contribution) economy.addContribution(contribution);
-      if (insight) grantMerit(insight);
-      if (item) economy.addItem(item.id, item.count);
-      panelNotice = `悬赏结案！获得 ${stones} 灵石、${contribution} 贡献${insight ? `、${insight} 道行` : ''}。`;
-      sound.play('victory');
+      panelNotice = claimSectQuest(action.slice('quest-claim:'.length)).message;
       refreshHud();
       return;
     }
@@ -4370,7 +4440,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
-  if (state.lobby) {
+  if (state.lobby || state.peacefulSectRoom) {
     if (hit && customRegion) {
       const b = customRegion.bounds;
       hit.x = clamp(hit.x, b.minX + .6, b.maxX - .6);
@@ -4387,11 +4457,11 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
           clickedLandmark = item;
         }
       }
-      if (clickedLandmark) {
+      if (clickedLandmark && state.lobby) {
         walkToLobbyLandmark(clickedLandmark.id);
       } else {
-        lobbyWalkInteractId = null;
-        lobbyWalkTarget = new THREE.Vector3(cx, 0, cz);
+        lobbyWalkInteractId = clickedLandmark?.id ?? null;
+        lobbyWalkTarget = new THREE.Vector3(clickedLandmark?.x ?? cx, 0, clickedLandmark?.z ?? cz);
         fx.charge(lobbyWalkTarget, 0x9ef7dc);
       }
     }
@@ -4422,7 +4492,7 @@ addEventListener('resize', resize);
 function updateCamera(dt) {
   const terminal = state.phase === 'win' || state.phase === 'complete';
   const sect = !expedition && (customRegion?.id === 'sect' || customRegion?.id === 'own-sect');
-  const lead = sect ? 6.4 : terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
+  const lead = sect ? 6.4 : customRegion?.room ? 1.65 : terminal ? 1.8 : state.phase === 'approach' ? 3.5 : 3.15;
   cameraTarget.copy(player).addScaledVector(forward, lead);
   if (impactBeat?.kind === 'execution' && !reducedMotion.matches) cameraTarget.lerp(impactBeat.point, .36);
   if (!customRegion && !expedition && state.phase === 'approach' && player.distanceTo(shrine) < 14) {
@@ -4447,7 +4517,7 @@ function updateCamera(dt) {
   const secondForm = boss && secondForms[boss.kind];
   bossMood = THREE.MathUtils.lerp(bossMood, secondForm && boss.phase === 2 && boss.hp > 0 ? 1 : 0, 1 - Math.exp(-dt * 4));
   moon.color.copy(moonlight);
-  const outdoors = !expedition && customRegion?.id !== 'cave';
+  const outdoors = !expedition && customRegion?.id !== 'cave' && (customRegion?.room?.outdoor ?? true);
   if (sect) {
     scene.background.copy(scene.fog.color);
     hemiLight.color.setHex(0xd6fff6);
@@ -4474,10 +4544,16 @@ function updateCamera(dt) {
     scene.fog.color.lerp(secondForm.fog, bossMood * .74);
     moon.color.lerp(secondForm.light, bossMood * .58);
   }
-  const desired = sect ? (state.lobby ? 4.0 : 1.3) : impactBeat?.kind === 'execution' && !reducedMotion.matches ? -1.8
+  const desired = sect ? (state.lobby ? 4.0 : 1.3) : customRegion?.room ? -1.4 : impactBeat?.kind === 'execution' && !reducedMotion.matches ? -1.8
     : state.phase === 'tide-warden' ? 1.85 : state.phase === 'warden' ? 1.62 : state.phase === 'boss' ? 1.26 : dash > 0 ? 0.44 : 0;
   zoom = THREE.MathUtils.lerp(zoom, desired, 1 - Math.exp(-dt * 6));
   setProjection();
+}
+
+function positionLobbyCue(target) {
+  const height = target.height ?? (target.z > 5.5 ? 1.0 : 2.35);
+  lobbyCuePoint.set(target.x, groundHeight(target.x, target.z) + height, target.z).project(camera);
+  hud.positionLobbyCue((lobbyCuePoint.x + 1) * innerWidth * .5, (1 - lobbyCuePoint.y) * innerHeight * .5);
 }
 
 syncCompanion();
@@ -4580,10 +4656,7 @@ function frame(now) {
     fx.update(animating ? dt : 0, worldClock);
     updateCamera(dt);
     if (state.lobbyCue && state.screen === 'play' && !state.dialogue && (currentPrompt || landmark)) {
-      const target = currentPrompt || landmark;
-      const height = currentPrompt?.height ?? (target.z > 5.5 ? 1.0 : 2.35);
-      lobbyCuePoint.set(target.x, groundHeight(target.x, target.z) + height, target.z).project(camera);
-      hud.positionLobbyCue((lobbyCuePoint.x + 1) * innerWidth * 0.5, (1 - lobbyCuePoint.y) * innerHeight * 0.5);
+      positionLobbyCue(currentPrompt || landmark);
     }
   }
   renderer.render(scene, camera);

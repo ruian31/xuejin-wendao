@@ -11,6 +11,7 @@ import {
 import { createSectArchitecture, createSectTerrace } from './sect-architecture.js';
 import { constrainSectPoint, sectBounds, sectGroundHeight, sectOutline } from './sect-layout.js';
 import { buildSectCourtyards, sectCourtyardSites } from './sect-courtyards.js';
+import { sectRoomByEntrance } from './sect-room-plans.js';
 
 const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
 const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.15, height: 1.85 };
@@ -522,7 +523,10 @@ export function createRegion(scene) {
     { ...fishingSpot, label: '碧玉灵潭 · 后山垂钓（钓灵鱼 / 古匣装备）' },
     { ...caveEntrance, label: '前往' },
     { ...notice, label: '查看宗门告示（异象 / 天象）' },
-  ];
+  ].map((point) => {
+    const room = sectRoomByEntrance.get(point.id);
+    return room ? { ...point, linkRegion: room.id, label: '前往' } : point;
+  });
 
   return {
     id: 'sect',

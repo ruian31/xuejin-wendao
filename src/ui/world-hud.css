@@ -178,6 +178,7 @@
   border-color: #ffe39e;
   transform: translateY(-1px);
 }
+#hud[data-sect-room] .objective-panel { pointer-events: none; }
 #hud[data-sect-lobby] .objective-panel h2 { font-size: 13px; margin-top: 2px; }
 #hud[data-sect-lobby] .objective-panel p { margin-top: 3px; text-wrap: pretty; }
 #hud[data-sect-lobby] .survival { width: auto; align-items: center; gap: 10px; }

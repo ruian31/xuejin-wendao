@@ -1,3 +1,5 @@
+import { sectRoomPlans } from './sect-room-plans.js';
+
 export const worldRegions = [
   {
     id: 'sect',
@@ -171,7 +173,9 @@ export const worldRoutes = [
 ];
 
 const ambushRoad = { id: 'black-road', name: '断雪古道', kind: 'wilds', lazy: true, load: () => import('./ambush-world.js') };
-const regionIndex = new Map([...worldRegions, ambushRoad].map((item) => [item.id, item]));
+const loadSectRoom = () => import('./sect-room-world.js');
+const sectRegions = sectRoomPlans.map((room) => ({ id: room.id, name: room.name, kind: 'sect-room', lazy: true, load: loadSectRoom, room }));
+const regionIndex = new Map([...worldRegions, ambushRoad, ...sectRegions].map((item) => [item.id, item]));
 
 export function getRegion(id) {
   return regionIndex.get(id) ?? null;

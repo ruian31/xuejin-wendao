@@ -75,3 +75,26 @@ test('region loader loads lazily on demand and disposes previous region on switc
   assert.equal(loader.current, null);
   assert.equal(disposedA, 2);
 });
+
+test('a failed room build leaves the current region in place and unloading cancels an outstanding load', async () => {
+  let finishLoad;
+  let disposed = 0;
+  const good = { createRegion: () => ({ dispose() { disposed++; } }) };
+  const regions = {
+    a: { id: 'a', load: async () => good },
+    broken: { id: 'broken', load: async () => ({ createRegion() { throw new Error('room build failed'); } }) },
+    pending: { id: 'pending', load: () => new Promise((resolve) => { finishLoad = resolve; }) },
+  };
+  const loader = createRegionLoader({}, { resolveRegion: (id) => regions[id] });
+  await loader.enter('a');
+  await assert.rejects(loader.enter('broken'), /room build failed/);
+  assert.equal(loader.current.id, 'a');
+  assert.equal(disposed, 0);
+
+  const pending = loader.enter('pending');
+  loader.unload();
+  finishLoad(good);
+  assert.equal(await pending, null);
+  assert.equal(loader.current, null);
+  assert.equal(disposed, 1);
+});
