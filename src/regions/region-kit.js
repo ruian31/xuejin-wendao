@@ -464,7 +464,7 @@ export function createCloudSeaBackdrop(root) {
   };
 }
 
-export function createLandmarkSign(root, x, y, z, title, subtitle, accent = '#8ef5d4') {
+export function createLandmarkSign(root, x, y, z, title, subtitle, accent = '#8ef5d4', { scale = 1, range = Infinity, hideInside = 0 } = {}) {
   const tex = makeCanvasTexture(320, 116, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
     // Pill card backdrop
@@ -506,11 +506,15 @@ export function createLandmarkSign(root, x, y, z, title, subtitle, accent = '#8e
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
   const sprite = new THREE.Sprite(mat);
   sprite.position.set(x, y, z);
-  sprite.scale.set(2.85, 1.04, 1);
+  sprite.scale.set(2.85 * scale, 1.04 * scale, 1);
   sprite.renderOrder = 10;
   root.add(sprite);
   const phase = (x * 0.37 + z * 0.51);
-  return (time) => {
+  return (time, player) => {
+    if (player) {
+      const distance = (player.x - x) ** 2 + (player.z - z) ** 2;
+      sprite.visible = distance >= hideInside ** 2 && distance < range ** 2;
+    }
     sprite.position.y = y + Math.sin(time * 2.0 + phase) * 0.08;
   };
 }

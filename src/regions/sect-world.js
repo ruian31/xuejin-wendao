@@ -10,7 +10,7 @@ import {
 } from './region-kit.js';
 import { createSectArchitecture, createSectTerrace } from './sect-architecture.js';
 import { constrainSectPoint, sectBounds, sectGroundHeight, sectOutline } from './sect-layout.js';
-import { buildSectCourtyards } from './sect-courtyards.js';
+import { buildSectCourtyards, sectCourtyardSites } from './sect-courtyards.js';
 
 const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
 const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.15, height: 1.85 };
@@ -25,20 +25,27 @@ const dummySpot = { id: 'sect-dummy', x: 3.45, z: -10.85, radius: 2.45, height: 
 const portal = { id: 'sect-portal', x: 0, z: 13.85, radius: 3.1, height: 1.2 };
 const caveEntrance = { id: 'sect-cave', x: 13.55, z: -15.3, radius: 2.8, height: 1.05, linkRegion: 'cave' };
 
+const courtyardPlaces = Object.values(sectCourtyardSites);
+const previewPoints = courtyardPlaces.map(({ id, name, approach: [x, z], description }) => ({
+  id, x, z, radius: 2.15, height: 1.45, label: name, preview: true, description,
+}));
 const mapLandmarks = [
-  ['sect-quests', '任务殿', 'journal'],
-  ['sect-cultivate', '问心坛', 'lotus'],
-  ['sect-duel', '演武台', 'sword'],
-  [caveEntrance.id, '青崖洞', 'cave'],
-  ['sect-pavilion', '藏宝阁', 'chest'],
-  [portal.id, '山门传送阵', 'gate'],
-  [guide.id, '接引弟子', 'interact'],
-  [sectOrderSpot.id, '宗门谱', 'map'],
-  [alchemySpot.id, '炼丹炉', 'fire'],
-  [forgeSpot.id, '淬剑砧', 'anvil'],
-  [fortuneSpot.id, '灵签筒', 'star'],
-  [fishingSpot.id, '碧玉潭', 'flow'],
-].map(([id, name, glyph]) => ({ id, name, glyph }));
+  ...[
+    [portal.id, '山门传送阵', 'gate', '山门', true],
+    ['sect-quests', '任务殿', 'journal', '主殿与侧院', true],
+    ['sect-cultivate', '问心坛', 'lotus', '主殿与侧院', true],
+    ['sect-duel', '演武台', 'sword', '主殿与侧院', true],
+    [guide.id, '接引弟子', 'interact', '主殿与侧院'],
+    [sectOrderSpot.id, '宗门谱', 'map', '主殿与侧院'],
+    [fortuneSpot.id, '灵签筒', 'star', '主殿与侧院'],
+    ['sect-pavilion', '藏宝阁', 'chest', '丹器坊', true],
+    [alchemySpot.id, '炼丹炉', 'fire', '丹器坊'],
+    [forgeSpot.id, '淬剑砧', 'anvil', '丹器坊'],
+    [caveEntrance.id, '青崖洞', 'cave', '后山', true],
+    [fishingSpot.id, '碧玉潭', 'flow', '后山'],
+  ].map(([id, name, glyph, area, prominent]) => ({ id, name, glyph, area, prominent })),
+  ...courtyardPlaces.map(({ id, name, glyph, area }) => ({ id, name, glyph, area })),
+];
 
 function createMeditationDais(root, x, z) {
   const g = new THREE.Group();
@@ -461,7 +468,7 @@ export function createRegion(scene) {
   for (const [x, z, scale, yaw] of [[-14.1, 6.2, 1.31, .3], [14.2, 8.4, 1.29, -.2], [-13.1, -10.3, 1.12, -.45],
     [-22, -8.8, 1.3, .92], [-18.7, -13.8, 1.2, .83], [-22.85, .25, 1.2, .71], [-17.25, 10.1, 1.2, .32],
     [-13.1, -25.0, 1.26, .27], [-4.3, -26.25, 1.16, -.15], [20.1, -16.15, 1.30, -.75],
-    [23.2, -5.4, 1.4, .52], [19.4, 10.25, 1.18, -.49], [21.2, .2, .89, .42], [7.4, -17.5, .87, -.37]]) {
+    [23.4, -2.8, 1.26, .52], [19.4, 10.25, 1.18, -.49], [21.2, .2, .89, .42]]) {
     architecture.snowDrift(x, z + .56, 2.8 * scale, 1.6 * scale, yaw);
     architecture.snowDrift(x - 1.08, z - .76, 1.15 * scale, 1.1 * scale, x);
     architecture.stone(x + .42, -.14, z - .36, 1.48 * scale, .72 * scale, 1.20 * scale, yaw);
@@ -490,10 +497,15 @@ export function createRegion(scene) {
     [portal.x, 3.25, portal.z, '山门传送阵', '出宗门 · 闯关 / 坊市 / 爬塔', '#8fe8fe'],
   ];
   for (const [sx, sy, sz, title, sub, accent] of signposts) {
-    animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent));
+    animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent, { range: 17 }));
   }
 
   buildSectCourtyards(root, architecture, obstacles, animations);
+  for (const { x, z, label, radius } of previewPoints) {
+    animations.push(createLandmarkSign(root, x, sectGroundHeight(x, z) + 2.25, z, label, '场景预览', '#c8ddaa', {
+      range: 10.5, scale: .76, hideInside: radius,
+    }));
+  }
   architecture.finish();
   scene.add(root);
 
@@ -541,6 +553,7 @@ export function createRegion(scene) {
       if (enemies > 0) return locations;
       const points = [
         ...locations,
+        ...previewPoints,
         {
           ...portal,
           label: storyGuide === 'outbound' ? '山门传送阵 · 御剑出宗往寒灯山'
@@ -561,8 +574,8 @@ export function createRegion(scene) {
       });
       return points;
     },
-    update(_dt, time) {
-      for (const animate of animations) animate(time);
+    update(_dt, time, player) {
+      for (const animate of animations) animate(time, player);
     },
     dispose() {
       disposeHierarchy(root);

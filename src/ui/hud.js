@@ -33,6 +33,13 @@ const icons = {
   chest: '<path d="M3 10 6 5h12l3 5v9H3v-9Zm0 0h18m-11 0v3h4v-3"/>',
   gate: '<path d="m2 8 10-4 10 4H2Zm2 3h16M6 11v9m12-9v9M3 20h5m8 0h5m-11-9v6m4-6v6"/>',
   anvil: '<path d="M3 7h18l-4 5h-3v4l3 2H7l3-2v-4H7L3 7Z"/>',
+  bell: '<path d="M12 3v2c-3 0-5 2-5 6v3l-2 3h14l-2-3v-3c0-4-2-6-5-6m-2 14a2 2 0 0 0 4 0"/>',
+  stele: '<path d="M4 20h16M7 18V6l2-2h6l2 2v12M10 8h4m-4 3h4m-4 3h3"/>',
+  book: '<path d="M12 6v13m0-13C8 4 5 4 3 5v12c3-1 6-1 9 2 3-3 6-3 9-2V5c-2-1-5-1-9 1Z"/>',
+  scroll: '<path d="M8 4h11a2 2 0 0 1 2 2v2h-4m0-2v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h4V6a2 2 0 0 1 2-2m1 5h4m-4 4h4"/>',
+  bowl: '<path d="M4 12h16c-.7 4-3 6-7.5 6S5 16 4 12Zm5 8h6M8 9c-1-2 1-3 1-5m3 5c-1-2 1-3 1-5m3 5c-1-2 1-3 1-5"/>',
+  herb: '<path d="M6 20c3-5 7-8 12-13M10 15C4 15 4 10 5 7c4 0 7 2 6 7m1-2c-1-6 3-8 8-8 1 5-2 9-8 8Z"/>',
+  paw: '<path d="M8 17c0-2 2-4 4-4s4 2 4 4c0 2-2 2-4 1-2 1-4 1-4-1Z"/><ellipse cx="5.6" cy="10" rx="1.4" ry="2"/><ellipse cx="9.8" cy="7.6" rx="1.3" ry="2"/><ellipse cx="14.2" cy="7.6" rx="1.3" ry="2"/><ellipse cx="18.4" cy="10" rx="1.4" ry="2"/>',
 };
 
 function icon(name, modifier = '') {
@@ -408,6 +415,10 @@ export function createHud(root, onAction) {
       <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden>
         <kbd>F</kbd><span data-ref="lobbyPromptText"></span><span class="lobby-link-action" data-ref="lobbyLinkAction" hidden>前往 →</span>
       </button>
+      <div class="lobby-preview" data-ref="lobbyPreview" hidden>
+        <div><strong data-ref="lobbyPreviewName"></strong><span>预览</span></div>
+        <p data-ref="lobbyPreviewDescription"></p>
+      </div>
     </div>
     <div class="story-prompts">
       <button type="button" class="interact-prompt" data-ref="prompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
@@ -1093,10 +1104,15 @@ export function createHud(root, onAction) {
       refs.prompt.hidden = !state.prompt || !isPlaying || lobby;
       if (state.prompt) setText(refs.prompt.lastElementChild, state.prompt);
       refs.lobbyCue.hidden = !state.lobbyCue || !isPlaying || Boolean(state.dialogue);
-      refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby;
+      refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby || Boolean(state.lobbyPreview);
       refs.lobbyPrompt.classList.toggle('is-link', Boolean(state.lobbyLink));
       refs.lobbyLinkAction.hidden = !state.lobbyLink;
       if (lobby && state.prompt) setText(refs.lobbyPromptText, state.lobbyLink ? '入口' : state.prompt);
+      refs.lobbyPreview.hidden = !isPlaying || !state.lobbyPreview;
+      if (!refs.lobbyPreview.hidden) {
+        setText(refs.lobbyPreviewName, state.lobbyPreview.label);
+        setText(refs.lobbyPreviewDescription, state.lobbyPreview.description);
+      }
       refs.dialogue.hidden = !state.dialogue || !isPlaying;
       if (state.dialogue) {
         setText(refs.speaker, state.dialogue.speaker);

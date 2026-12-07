@@ -81,13 +81,25 @@
   overscroll-behavior: contain;
   scrollbar-color: #a8956f #142433;
   scrollbar-width: thin;
+  scroll-padding-top: 27px;
+}
+.sect-map-district h3 {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0;
+  padding: 6px 11px 5px;
+  border-bottom: 1px solid #d3c19538;
+  background: #1d2d37;
+  color: #d8c692;
+  font: 650 11px/1.25 var(--serif);
 }
 #hud .sect-map-row {
   position: relative;
-  flex: 1 0 auto;
   display: flex;
   align-items: center;
   gap: 11px;
+  width: 100%;
   min-height: 44px;
   padding: 4px 12px;
   border: 0;
@@ -96,7 +108,6 @@
   color: var(--cream);
   font: 650 clamp(13px, 1.2vw, 17px)/1.3 var(--serif);
   text-align: left;
-  white-space: nowrap;
 }
 #hud .sect-map-row .hud-icon { color: #a6d9bd; }
 #hud .sect-map-row.is-highlighted {
@@ -117,7 +128,7 @@
 }
 .sect-map-stage {
   position: relative;
-  min-width: 350px;
+  min-width: 490px;
   isolation: isolate;
   background: radial-gradient(ellipse at center, #446963 0%, #294d50 62%, #163239 100%);
 }
@@ -179,15 +190,24 @@
 .sect-map-hint span { display: none; }
 #hud .lobby-cue .interact-prompt.is-link { min-height: 44px; gap: 9px; background: #111d2bed; border-color: #e4c991; }
 .lobby-link-action { padding-inline-start: 9px; border-inline-start: 1px solid #e4c99150; color: var(--gold-bright); white-space: nowrap; }
+.lobby-preview {
+  width: min(192px, 52vw);
+  padding: 7px 9px;
+  border: 1px solid #d1c49184;
+  background: #0f2029ed;
+  color: var(--cream);
+}
+.lobby-preview > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.lobby-preview strong { font: 700 14px/1.3 var(--serif); }
+.lobby-preview span { color: #bcd3be; font-size: 10px; white-space: nowrap; }
+.lobby-preview p { margin: 4px 0 0; color: #c2d4d6; font: 400 11px/1.45 var(--sans); }
 @media (max-width: 660px) {
-  .overlay-sheet.is-sect-map { --sect-map-rail-width: 111px; min-width: 0; padding-inline: 11px; }
+  .overlay-sheet.is-sect-map { --sect-map-rail-width: 122px; min-width: 0; padding-inline: 11px; }
   .sect-map-layout { gap: 6px; }
   #hud .sect-map-row { gap: 6px; padding-inline: 7px; }
   #hud .sect-map-row .hud-icon { width: 16px; height: 16px; }
   #hud .sect-map-marker { width: 36px; height: 36px; }
   #hud .sect-map-marker .hud-icon { width: 26px; height: 26px; }
   .sect-map-marker:not(.is-highlighted) span { display: none; }
-}
-@media (max-width: 515px) {
   .sect-map-hint span { display: inline; }
 }

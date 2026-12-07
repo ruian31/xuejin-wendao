@@ -560,7 +560,7 @@ function walkToLobbyLandmark(id) {
 }
 
 function interactOnLobbyArrival(target) {
-  if (target && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
+  if (target && !target.preview && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
 }
 
 function openSectMap() {
@@ -1997,6 +1997,7 @@ function interact() {
     return;
   }
   const nearby = promptAtPlayer();
+  if (nearby?.preview) return;
   if (!nearby) {
     if (state.dialogue) {
       advanceDialogue();
@@ -3734,6 +3735,7 @@ function refreshHud() {
   state.closure = closureData;
   state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
   state.lobbyLink = state.lobby && Boolean(currentPrompt?.linkRegion);
+  state.lobbyPreview = state.lobby && currentPrompt?.preview ? currentPrompt : null;
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));
