@@ -4,8 +4,9 @@ import { tideLandmarks as tidePoints } from '../story/tide-story.js';
 import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
 import { renderAuction, renderCompanions } from './market-hud.js';
 import { renderCavePanel } from './cave-hud.js';
+import { renderSectMap } from './sect-map.js';
 
-const worldPanels = ['world-map', 'quests', 'pavilion', 'auction', 'companions', 'cave-panel'];
+const worldPanels = ['sect-map', 'world-map', 'quests', 'pavilion', 'auction', 'companions', 'cave-panel'];
 
 const icons = {
   sword: '<path d="M6 19 17 8l3-5-5 2L4 16m1-3 6 6m-2-1-4 4-3-3 4-4"/><path d="m9 15 8-8"/>',
@@ -27,6 +28,11 @@ const icons = {
   interact: '<path d="m12 2 3.5 6.5L22 12l-6.5 3.5L12 22l-3.5-6.5L2 12l6.5-3.5L12 2Z"/><path d="M12 8v8m-4-4h8"/>',
   flow: '<path d="M3 13c4-5 7-5 10-3s5 2 8 0m-15 6c4-3 9-.4 12-1.5M6 7c2-1.6 4.5-2.2 7.1-.4"/><path d="m17.2 6.5 3.8 3.5-4.9 2.1"/>',
   guard: '<path d="M3 17 8.4 8l2.5 3.6L15 4l6 13H3Z"/><path d="M3 20h18m-11-6 1-2m4-3 2 4"/>',
+  lotus: '<path d="M12 19c-5.4 0-8.4-3.3-9-8.1 2.4 0 4.6.7 6.1 2.4M12 19c5.4 0 8.4-3.3 9-8.1-2.4 0-4.6.7-6.1 2.4M12 19c-5.3-4.5-4.8-9 0-14 4.8 5 5.3 9.5 0 14Z"/>',
+  cave: '<path d="m2.8 19 3.7-9.7 3.8-4.4 5.3 1.3 5.6 8.2V19h-5.6l-.2-4.4-3.2-3-2.8 2.5L8.3 19H2.8Z"/>',
+  chest: '<path d="M3 10 6 5h12l3 5v9H3v-9Zm0 0h18m-11 0v3h4v-3"/>',
+  gate: '<path d="m2 8 10-4 10 4H2Zm2 3h16M6 11v9m12-9v9M3 20h5m8 0h5m-11-9v6m4-6v6"/>',
+  anvil: '<path d="M3 7h18l-4 5h-3v4l3 2H7l3-2v-4H7L3 7Z"/>',
 };
 
 function icon(name, modifier = '') {
@@ -170,6 +176,7 @@ const screens = {
   training: { glyph: 'interact', title: '修行印', text: '选定一枚印，调整接下来的战斗方式。', actions: [['resume', '返回山道']] },
   expeditions: { glyph: 'journal', title: '山行录', text: '', actions: [['close', '合上山行录']] },
   'world-map': { glyph: 'map', title: '山海大舆图', text: '选定九州节点，御剑遁光传送（场景按需加载）。', actions: [['close', '收起大舆图']] },
+  'sect-map': { glyph: 'map', title: '宗门地图', text: '', actions: [['close', '收起地图']] },
   quests: { glyph: 'journal', title: '宗门任务殿', text: '承接除妖悬赏与灵材委托，赚取灵石与宗门贡献。', actions: [['close', '离开任务殿']] },
   pavilion: { glyph: 'star', title: '藏宝阁与储物袋', text: '以灵石与宗门贡献换取丹药、符箓、功法玉简并铸炼本命飞剑。', actions: [['close', '收起藏宝阁']] },
   auction: { glyph: 'star', title: '云津仙楼拍卖', text: '', actions: [['close', '离席']] },
@@ -226,7 +233,7 @@ const guide = [
   ['Shift / 长按御剑', '野外踏剑低飞 · 消耗灵力'],
   ['Q', '摇镇魂铃 · 命中前可弹反，破势后可处决'],
   ['R', '选择修行印 · 获得镇魂铃后'],
-  ['B / G / V / C', '山行录 / 山海舆图 / 任务殿 / 藏宝阁与储物袋'],
+  ['B / G / V / C', '山行录 / 地图 / 任务殿 / 藏宝阁与储物袋'],
   ['4 / 5 / 6', '回春丹 / 聚灵丹 / 九霄引雷符'],
   ['F', '交互 / 继续对话'],
   ['1 / 2 / 3', '切换寒霜 / 玄火 / 惊雷'],
@@ -362,7 +369,7 @@ export function createHud(root, onAction) {
       <div class="map-label"><span data-ref="mapZone">寒灯山道</span><kbd>Tab</kbd></div>
       <div class="utilities">
         <button type="button" class="utility-button" data-ref="lobbyOrder" data-action="sect-order" title="仙途宗门谱：加入宗门 / 散修 / 开宗立派 / 法宝灵丹（O）" aria-label="仙途宗门谱（O）">${icon('star')}</button>
-        <button type="button" class="utility-button" data-ref="lobbyTravel" data-action="world-map" title="山海舆图（G）" aria-label="山海舆图（G）" hidden>${icon('map')}</button>
+        <button type="button" class="utility-button" data-ref="lobbyTravel" data-action="world-map" aria-haspopup="dialog" aria-expanded="false" hidden>${icon('map')}</button>
         ${utility('mute', 'sound', '切换声音（M）')}
         ${utility('help', 'help', '操作说明（H）')}
         ${utility('pause', 'pause', '暂停（Esc）')}
@@ -395,41 +402,11 @@ export function createHud(root, onAction) {
         <button type="button" class="closure-btn-secondary" data-action="closure-close">继续探索</button>
       </div>
     </aside>
-    <aside class="lobby-guide-dock" data-ref="lobbyGuideDock" aria-label="宗门大厅导览" hidden>
-      <div class="lobby-guide-head">
-        <strong>宗门大厅导览</strong>
-        <button type="button" class="lobby-guide-toggle" data-ref="lobbyGuideToggle" data-action="lobby-guide-toggle">收起</button>
-      </div>
-      <div class="lobby-guide-body" data-ref="lobbyGuideBody">
-        <button type="button" class="lobby-guide-next" data-action="lobby-go-goal">
-          <span class="lobby-guide-kicker">✦ 推荐下一步（点我自动寻路）</span>
-          <strong data-ref="lobbyGuideNextTitle">问心修炼坛 · 引气入体</strong>
-          <small data-ref="lobbyGuideNextDesc">前往广场中央修炼破境</small>
-        </button>
-        <div class="lobby-guide-section">宗门之内（殿宇与后山 · 点击自动走过去）</div>
-        <div class="lobby-guide-grid">
-          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-cultivate"><b>问心坛</b><span>修炼破境</span></button>
-          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-order-pillar"><b>宗门谱</b><span>建宗 / 散修</span></button>
-          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-quests"><b>任务殿</b><span>宗门悬赏</span></button>
-          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-pavilion"><b>藏宝阁</b><span>功法丹符</span></button>
-          <button type="button" class="lobby-guide-chip is-amber" data-action="lobby-go:sect-alchemy-mini"><b>炼丹炉</b><span>控火炼丹</span></button>
-          <button type="button" class="lobby-guide-chip is-sky" data-action="lobby-go:sect-forge"><b>淬剑砧</b><span>装备法宝</span></button>
-          <button type="button" class="lobby-guide-chip is-gold" data-action="lobby-go:sect-fortune"><b>灵签筒</b><span>求签机缘</span></button>
-          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-fishing"><b>碧玉潭</b><span>后山垂钓</span></button>
-          <button type="button" class="lobby-guide-chip is-violet" data-action="lobby-go:sect-duel"><b>演武台</b><span>切磋试招</span></button>
-          <button type="button" class="lobby-guide-chip is-jade" data-action="lobby-go:sect-cave"><b>青崖洞</b><span>后山药园</span></button>
-        </div>
-        <div class="lobby-guide-section">宗门之外（经南侧山门传送阵出山）</div>
-        <button type="button" class="lobby-guide-portal" data-action="lobby-go:sect-portal">
-          <b>✦ 前往山门传送阵 · 出宗远行</b>
-          <span>剧情闯关 · 云津坊市 · 幽翠灵林 · 问道爬塔 · 他派仙宗</span>
-        </button>
-        <div class="lobby-guide-foot">左键点地行走 · 按 O 开宗门谱 · 走到地标按 F 交互</div>
-      </div>
-    </aside>
     <div class="lobby-cue" data-ref="lobbyCue" hidden>
       <i aria-hidden="true"></i>
-      <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
+      <button type="button" class="interact-prompt" data-ref="lobbyPrompt" data-action="interact" hidden>
+        <kbd>F</kbd><span data-ref="lobbyPromptText"></span><span class="lobby-link-action" data-ref="lobbyLinkAction" hidden>前往 →</span>
+      </button>
     </div>
     <div class="story-prompts">
       <button type="button" class="interact-prompt" data-ref="prompt" data-action="interact" hidden><kbd>F</kbd><span></span></button>
@@ -886,6 +863,7 @@ export function createHud(root, onAction) {
   let counterVisible = false;
   let previousTraining;
   let previousWorldPanelSig = '';
+  let previousSectMap;
   return {
     positionLobbyCue(x, y) {
       refs.lobbyCue.style.setProperty('--cue-x', `${Math.round(x)}px`);
@@ -902,6 +880,12 @@ export function createHud(root, onAction) {
       root.toggleAttribute('data-sect-lobby', lobby);
       refs.lobbyLocation.hidden = !lobby;
       refs.lobbyTravel.hidden = !lobby;
+      const hasSectMap = customRegion?.id === 'sect';
+      const lobbyMapLabel = hasSectMap ? '宗门地图（G）' : '山海舆图（G）';
+      setAttribute(refs.lobbyTravel, 'title', lobbyMapLabel);
+      setAttribute(refs.lobbyTravel, 'aria-label', lobbyMapLabel);
+      setAttribute(refs.lobbyTravel, 'aria-expanded', screen === 'sect-map' || screen === 'world-map');
+      refs.lobbyTravel.classList.toggle('is-sect-map-entry', hasSectMap);
       refs.lobbyStatus.hidden = !lobby;
       refs.returnSectBtn.hidden = lobby || expeditionActive || !isPlaying;
       refs.returnSectBtn.disabled = Boolean(state.enemiesLeft > 0);
@@ -920,16 +904,6 @@ export function createHud(root, onAction) {
         setText(refs.objectiveCaption, '当前指引 · 点击自动寻路');
       } else {
         setText(refs.objectiveCaption, '当前指引');
-      }
-      const showGuideDock = lobby && isPlaying && customRegion?.id === 'sect';
-      refs.lobbyGuideDock.hidden = !showGuideDock;
-      if (showGuideDock) {
-        const collapsed = Boolean(state.lobbyGuideCollapsed);
-        refs.lobbyGuideBody.hidden = collapsed;
-        refs.lobbyGuideDock.classList.toggle('is-collapsed', collapsed);
-        setText(refs.lobbyGuideToggle, collapsed ? '展开导览' : '收起');
-        setText(refs.lobbyGuideNextTitle, state.objective || '前往问心修炼坛');
-        setText(refs.lobbyGuideNextDesc, state.objectiveDetail || '点击自动寻路前往');
       }
       root.dataset.screen = screen;
       setAttribute(root, 'data-phase', state.phase || 'approach');
@@ -986,7 +960,13 @@ export function createHud(root, onAction) {
       refs.flightControl.hidden = !state.flightAllowed || !isPlaying;
       refs.flightControl.classList.toggle('is-flying', Boolean(state.flying));
       if (state.teleporting) setText(refs.teleportTitle, `御剑前往 · ${state.teleporting}`);
-      if (screen === 'world-map' && state.worldMap) {
+      if (screen === 'sect-map' && state.sectMap) {
+        if (previousSectMap !== state.sectMap) {
+          previousSectMap = state.sectMap;
+          previousWorldPanelSig = 'sect-map';
+          renderSectMap(refs.worldPanel, state.sectMap, icon);
+        }
+      } else if (screen === 'world-map' && state.worldMap) {
         const sig = 'wm:' + JSON.stringify(state.worldMap);
         if (sig !== previousWorldPanelSig) {
           previousWorldPanelSig = sig;
@@ -1102,7 +1082,9 @@ export function createHud(root, onAction) {
       if (state.prompt) setText(refs.prompt.lastElementChild, state.prompt);
       refs.lobbyCue.hidden = !state.lobbyCue || !isPlaying || Boolean(state.dialogue);
       refs.lobbyPrompt.hidden = !state.prompt || !isPlaying || !lobby;
-      if (lobby && state.prompt) setText(refs.lobbyPrompt.lastElementChild, state.prompt);
+      refs.lobbyPrompt.classList.toggle('is-link', Boolean(state.lobbyLink));
+      refs.lobbyLinkAction.hidden = !state.lobbyLink;
+      if (lobby && state.prompt) setText(refs.lobbyPromptText, state.lobbyLink ? '入口' : state.prompt);
       refs.dialogue.hidden = !state.dialogue || !isPlaying;
       if (state.dialogue) {
         setText(refs.speaker, state.dialogue.speaker);
@@ -1169,6 +1151,7 @@ export function createHud(root, onAction) {
       }
       if (previousScreen !== screen) {
         if (previousScreen === 'play' && !isPlaying) previousFocus = document.activeElement;
+        const wasSectMap = previousScreen === 'sect-map';
         previousScreen = screen;
         refs.overlay.hidden = isPlaying;
         const isWorldPanel = worldPanels.includes(screen);
@@ -1176,9 +1159,11 @@ export function createHud(root, onAction) {
         refs.sheet.classList.toggle('is-expeditions', screen === 'expeditions');
         refs.sheet.classList.toggle('is-tower-draft', screen === 'tower-draft');
         refs.sheet.classList.toggle('is-report', screen === 'report');
-        refs.sheet.classList.toggle('is-world-panel', isWorldPanel);
+        refs.sheet.classList.toggle('is-sect-map', screen === 'sect-map');
+        refs.sheet.classList.toggle('is-world-panel', isWorldPanel && screen !== 'sect-map');
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
+          else if (wasSectMap && lobby) refs.lobbyTravel.focus({ preventScroll: true });
           previousFocus = undefined;
         } else {
           release();
@@ -1226,7 +1211,7 @@ export function createHud(root, onAction) {
           if (screen === 'training') firstAction = refs.training.querySelector('[aria-pressed="true"]') || refs.training.firstElementChild;
           if (screen === 'expeditions') firstAction = refs.expeditionCatalog;
           if (screen === 'tower-draft') firstAction = refs.towerChoices.firstElementChild || firstAction;
-          if (isWorldPanel) firstAction = refs.worldPanel.querySelector('button:not(:disabled)') ?? firstAction;
+          if (isWorldPanel && screen !== 'sect-map') firstAction = refs.worldPanel.querySelector('button:not(:disabled)') ?? firstAction;
           firstAction?.focus({ preventScroll: true });
         }
       }

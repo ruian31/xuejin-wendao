@@ -1,0 +1,108 @@
+import { Color, OrthographicCamera, Vector2, Vector4 } from 'three';
+import './sect-map.css';
+
+const mapBounds = { minX: -23, maxX: 23, minZ: -22.5, maxZ: 15.5 };
+const mapWidth = mapBounds.maxX - mapBounds.minX;
+const mapHeight = mapBounds.maxZ - mapBounds.minZ;
+const markerOffsets = {
+  'sect-quests': [-2.4, -1.1],
+  'sect-cultivate': [0, -.8],
+  'sect-cave': [1.2, -.6],
+  'sect-pavilion': [2, .6],
+  'sect-order-pillar': [-.9, .8],
+  'sect-alchemy-mini': [.15, 1.75],
+  'sect-forge': [1.05, -1.85],
+  'sect-fortune': [-2.25, -1.8],
+  'sect-fishing': [3.05, -.45],
+};
+
+export function captureSectMap(renderer, scene, gameplayCamera, regionRoot) {
+  const size = renderer.getSize(new Vector2());
+  const viewport = renderer.getViewport(new Vector4());
+  const pixelRatio = renderer.getPixelRatio();
+  const { background, fog } = scene;
+  const camera = new OrthographicCamera(-mapWidth / 2, mapWidth / 2, mapHeight / 2, -mapHeight / 2, .1, 110);
+  const centerZ = (mapBounds.minZ + mapBounds.maxZ) / 2;
+  camera.up.set(0, 0, -1);
+  camera.position.set(0, 42, centerZ);
+  camera.lookAt(0, 0, centerZ);
+
+  const hidden = scene.children.filter((node) => node.visible && node !== regionRoot && !node.isLight);
+  regionRoot.traverse((node) => {
+    if (node.visible && node.isSprite) hidden.push(node);
+  });
+  for (const node of hidden) node.visible = false;
+  try {
+    scene.background = new Color('#24484f');
+    scene.fog = null;
+    renderer.setDrawingBufferSize(mapWidth * 20, mapHeight * 20, 1);
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/jpeg', .9);
+  } finally {
+    for (const node of hidden) node.visible = true;
+    scene.background = background;
+    scene.fog = fog;
+    renderer.setDrawingBufferSize(size.x, size.y, pixelRatio);
+    renderer.setViewport(viewport);
+    renderer.render(scene, gameplayCamera);
+  }
+}
+
+function mapPosition(x, z) {
+  return {
+    x: Math.max(0, Math.min(100, 100 * (x - mapBounds.minX) / mapWidth)),
+    y: Math.max(0, Math.min(100, 100 * (z - mapBounds.minZ) / mapHeight)),
+  };
+}
+
+export function renderSectMap(container, { landings, position, backdrop }, icon) {
+  const markers = landings.map((point) => {
+    const [dx, dz] = markerOffsets[point.id] ?? [0, 0];
+    return { ...point, anchor: mapPosition(point.x, point.z), marker: mapPosition(point.x + dx, point.z + dz) };
+  });
+  const player = mapPosition(position.x, position.z);
+  container.innerHTML = `
+    <div class="sect-map-layout">
+      <aside class="sect-map-rail" aria-label="宗门地标">
+        <div class="sect-map-directory">
+          ${markers.map(({ id, name, glyph }) => `
+            <button type="button" class="sect-map-row" data-sect-location="${id}" data-action="sect-travel:${id}" aria-label="传送到${name}">
+              ${icon(glyph)}<span>${name}</span>
+            </button>`).join('')}
+        </div>
+      </aside>
+      <div class="sect-map-viewport" aria-label="宗门地标分布图">
+        <div class="sect-map-stage" style="aspect-ratio:${mapWidth}/${mapHeight}">
+          ${backdrop ? `<img src="${backdrop}" alt="" draggable="false">` : ''}
+          <svg class="sect-map-leaders" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            ${markers.filter(({ id }) => markerOffsets[id]).map(({ anchor, marker }) => `
+              <path d="M ${anchor.x} ${anchor.y} L ${marker.x} ${marker.y}"/>
+              <circle cx="${anchor.x}" cy="${anchor.y}" r=".41"/>`).join('')}
+          </svg>
+          <span class="sect-map-player" style="left:${player.x}%;top:${player.y}%"><span>当前位置</span></span>
+          ${markers.map(({ id, name, glyph, marker }, index) => `
+            <button type="button" class="sect-map-marker${index < 6 ? ' is-major' : ''}"
+                tabindex="-1" data-sect-location="${id}" data-action="sect-travel:${id}" aria-label="传送到${name}"
+                style="left:${marker.x}%;top:${marker.y}%">
+              ${icon(glyph)}<span>${name}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>
+    <p class="sect-map-hint"><span>左右滑动看地图 · </span>点击地标，传送到入口</p>`;
+
+  const layout = container.firstElementChild;
+  const buttons = layout.querySelectorAll('[data-sect-location]');
+  const viewport = layout.querySelector('.sect-map-viewport');
+  function highlight(element) {
+    const id = element?.closest('[data-sect-location]')?.dataset.sectLocation;
+    for (const button of buttons) button.classList.toggle('is-highlighted', button.dataset.sectLocation === id);
+  }
+  layout.addEventListener('pointerover', (event) => highlight(event.target));
+  layout.addEventListener('pointerleave', () => highlight(layout.contains(document.activeElement) ? document.activeElement : null));
+  layout.addEventListener('focusin', (event) => highlight(event.target));
+  layout.addEventListener('focusout', (event) => highlight(event.relatedTarget));
+  requestAnimationFrame(() => {
+    viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) * player.x / 100;
+  });
+}

@@ -12,6 +12,7 @@ import { createFlightVisual } from './combat/flight-visuals.js';
 import { createAudio } from './audio/sound.js';
 import { createMusic } from './audio/music.js';
 import { createHud } from './ui/hud.js';
+import { captureSectMap } from './ui/sect-map.js';
 import { createCampaign } from './story/campaign.js';
 import { constrainTideChannel, createTideStory, secondEndingLine, thirdEndingLine, tideChannelFar, tideChannelNear, tideGustAt, tideLandmarks, zoneAtCoast } from './story/tide-story.js';
 import { station, trailNote, northArena, echoSites, finalLamps, clues, northernObjective } from './story/story.js';
@@ -197,6 +198,8 @@ let pavilionTab = 'shop';
 let pavilionInMarket = false;
 let panelNotice = '';
 let worldPanelReturn = 'play';
+let sectMapReturn = 'play';
+let sectMapBackdrop = '';
 let pillShieldUntil = 0;
 let pillShieldRatio = 1;
 let storyRegionReturn = null;
@@ -219,7 +222,6 @@ const lobbyCuePoint = new THREE.Vector3();
 const lobbyGuideVec = new THREE.Vector3();
 let lobbyWalkTarget = null;
 let lobbyWalkInteractId = null;
-let lobbyGuideCollapsed = false;
 let closureData = null;
 
 // Glowing ground spirit-step guidance trail in the peaceful Sect Hub
@@ -560,6 +562,20 @@ function walkToLobbyLandmark(id) {
 
 function interactOnLobbyArrival(target) {
   if (target && !target.linkRegion && target.id !== 'sect-portal') interactCustomRegion(target);
+}
+
+function openSectMap() {
+  const points = new Map(customInteractions().map((point) => [point.id, point]));
+  const landings = customRegion.mapLandmarks
+    .filter(({ id }) => points.has(id))
+    .map((landmark) => {
+      const { x, z } = points.get(landmark.id);
+      return { ...landmark, x, z };
+    });
+  sectMapBackdrop ||= captureSectMap(renderer, scene, camera, customRegion.root);
+  state.sectMap = { landings, position: { x: player.x, z: player.z }, backdrop: sectMapBackdrop };
+  sectMapReturn = state.screen === 'pause' ? 'pause' : 'play';
+  setScreen('sect-map');
 }
 
 function travelToSectLandmark(id) {
@@ -3712,10 +3728,10 @@ function refreshHud() {
     lobbyWalkTarget = null;
     lobbyWalkInteractId = null;
   }
-  state.lobbyGuideCollapsed = lobbyGuideCollapsed;
   if (state.lobby || expedition) closureData = null;
   state.closure = closureData;
   state.lobbyCue = state.lobby && Boolean(state.prompt || computeSectLobbyGoal());
+  state.lobbyLink = state.lobby && Boolean(currentPrompt?.linkRegion);
   const inCombat = activeEnemies || Boolean(spell || attack || skill || dash || relicPulse);
   state.trainingAvailable = !expedition && state.relicUnlocked && !activeEnemies;
   state.executionReady = Boolean(state.relicUnlocked && canExecute(boss));
@@ -3902,8 +3918,9 @@ function handleAction(action) {
     return;
   }
   unlockAudio();
-  if (state.screen === 'sect-map' && typeof action === 'string' && action.startsWith('sect-travel:')) {
-    travelToSectLandmark(action.slice('sect-travel:'.length));
+  if (state.screen === 'sect-map' && typeof action === 'string') {
+    if (['close', 'pause', 'world-map'].includes(action)) setScreen(sectMapReturn);
+    else if (action.startsWith('sect-travel:')) travelToSectLandmark(action.slice('sect-travel:'.length));
     return;
   }
   if (state.screen === 'cave-panel' && typeof action === 'string') {
@@ -4157,15 +4174,7 @@ function handleAction(action) {
     }
     if (!['world-map', 'quests', 'pavilion', 'companions'].includes(action)) return;
   }
-  if (typeof action === 'string' && action.startsWith('lobby-go:')) {
-    walkToLobbyLandmark(action.slice('lobby-go:'.length));
-    return;
-  }
   switch (action) {
-    case 'lobby-guide-toggle':
-      lobbyGuideCollapsed = !lobbyGuideCollapsed;
-      refreshHud();
-      return;
     case 'lobby-go-goal': {
       if (!state.lobby) return;
       const goalId = computeSectLobbyGoal()[2];
@@ -4202,6 +4211,11 @@ function handleAction(action) {
     case 'world-map':
     case 'quests':
     case 'pavilion':
+      if (action === 'world-map' && state.lobby && customRegion?.id === 'sect'
+        && ['play', 'pause', 'quests', 'pavilion'].includes(state.screen)) {
+        if (!sectOrderOpen) openSectMap();
+        return;
+      }
       if (['play', 'pause', 'chapter-end', 'win', 'world-map', 'quests', 'pavilion'].includes(state.screen) && !expedition) {
         if (state.screen === action) {
           setScreen(worldPanelReturn);
@@ -4357,7 +4371,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
       const b = customRegion.bounds;
       const cx = THREE.MathUtils.clamp(hit.x, b.minX + 0.6, b.maxX - 0.6);
       const cz = THREE.MathUtils.clamp(hit.z, b.minZ + 0.6, b.maxZ - 0.6);
-      // If user clicked directly on or near a landmark, auto-walk & interact upon arrival!
+      // Clicking a landmark can auto-walk. Region entrances still require interaction.
       let clickedLandmark = null;
       let bestDist = 2.0;
       for (const item of customInteractions()) {
