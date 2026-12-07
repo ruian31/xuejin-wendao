@@ -1,4 +1,5 @@
 import { questTemplates } from '../systems/sect-quests.js';
+import { sectFacilityRooms } from './sect-room-facilities.js';
 
 export const sectRoomPlans = [
   {
@@ -32,6 +33,7 @@ export const sectRoomPlans = [
       ['stone', -6.95, -1.6, 1.1], ['stone', 6.95, -1.6, 1.1],
     ],
   },
+  ...sectFacilityRooms,
 ];
 
 export const sectRoomByEntrance = new Map(sectRoomPlans.map((plan) => [plan.entrance, plan]));

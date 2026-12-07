@@ -849,8 +849,8 @@ function spawnWildsPatrol() {
   addEnemy('sentinel', -1.8, -8.5, 0.65, scale('sentinel', '灵脉戍卫'));
 }
 
-function startSectDuel() {
-  if (customRegion?.id !== 'sect' || enemiesAlive() > 0) return;
+function startSectDuel([x, z] = [0, -14.2]) {
+  if (!['sect', 'sect-room-duel'].includes(customRegion?.id) || enemiesAlive() > 0) return;
   customDuelActive = true;
   const info = economy.view();
   const names = ['内门师兄·陆沉', '真传师姐·苏岚', '剑阁长老·谢凛', '护法剑尊·白川'];
@@ -859,7 +859,7 @@ function startSectDuel() {
   const dmg = 18 + info.sectRank * 4;
   state.relicUnlocked = true;
   restorePlayer();
-  boss = addEnemy('warden', 0, -14.2, 0.7, { name, hp, damage: dmg, sectDuel: true });
+  boss = addEnemy('warden', x, z, 0.7, { name, hp, damage: dmg, sectDuel: true });
   speak(name, '请赐教。接下我三招不退，方算青冥剑宗栋梁！', 6);
   fx.relic(boss.actor.object.position, 0x99dfff);
   sound.play('pass');
@@ -1101,7 +1101,7 @@ function useConsumable(id) {
 }
 
 function openClosure(title, gains = []) {
-  if (customRegion?.id === 'sect' || expedition) return;
+  if (customRegion?.id === 'sect' || customRegion?.room || expedition) return;
   const [nextTitle] = computeSectLobbyGoal();
   const realmReady = Boolean(realm.available && realm.nextName);
   const realmLine = !realm.nextName
@@ -1587,7 +1587,9 @@ function updateGoal() {
         ? ['宗门演武大比', '击败演武台上的同门剑修，赢取灵石与宗门贡献。']
         : computeSectLobbyGoal();
     } else if (customRegion.room) {
-      [state.objective, state.objectiveDetail] = [customRegion.name, customRegion.room.guide];
+      [state.objective, state.objectiveDetail] = customRegion.id === 'sect-room-duel' && remaining > 0 && !enemies.some((enemy) => enemy.dummy && enemy.hp > 0)
+        ? ['宗门演武大比', '在演武场击败同门剑修，赢取灵石与宗门贡献。']
+        : [customRegion.name, customRegion.room.guide];
     } else if (customRegion.id === 'own-sect') {
       [state.objective, state.objectiveDetail] = [
         `${ownSect.name()} · 自建山门`,
@@ -1965,26 +1967,27 @@ function interactCustomRegion(nearby) {
   if (['sect-pavilion', 'market-merchant', 'market-alchemy', 'cave-forge', 'alchemy-furnace', 'thunder-pavilion'].includes(id)) {
     panelNotice = '';
     pavilionInMarket = id.startsWith('market-');
-    pavilionTab = ['market-alchemy', 'cave-forge', 'alchemy-furnace'].includes(id) ? 'forge' : 'shop';
+    pavilionTab = nearby.tab ?? (['market-alchemy', 'cave-forge', 'alchemy-furnace'].includes(id) ? 'forge' : 'shop');
     worldPanelReturn = 'play';
     setScreen('pavilion');
     return;
   }
   if (id === 'sect-duel') {
-    startSectDuel();
+    startSectDuel(nearby.foeSpawn);
     return;
   }
   if (id === 'sect-dummy') {
     const existing = enemies.find((e) => e.dummy && e.hp > 0);
     if (existing) {
-      clearEnemies();
+      clearCombat(false);
       notify('已收起演武台试招木桩，广场重归宁静。', 2.4);
       refreshHud();
       return;
     }
     if (enemiesAlive() > 0) return;
     restorePlayer();
-    const dummy = addEnemy('sentinel', 1.9, -12.6, 0, {
+    const [x, z] = nearby.foeSpawn ?? [1.9, -12.6];
+    const dummy = addEnemy('sentinel', x, z, 0, {
       name: '机关试招木桩',
       hp: 999,
       damage: 0,
@@ -2015,7 +2018,7 @@ function interactCustomRegion(nearby) {
   }
   if (id === 'sect-order-pillar') {
     sound.play('interact');
-    openSectOrder(ownSect.isFounded() ? 'own-sect' : 'identity');
+    openSectOrder(nearby.orderTab ?? (ownSect.isFounded() ? 'own-sect' : 'identity'));
     return;
   }
   if (id === 'sect-fortune' || id === 'sect-alchemy-mini' || id === 'sect-fishing' || id === 'sect-trader' || id === 'market-trader') {
@@ -3150,9 +3153,10 @@ function updateEnemy(enemy, dt) {
       enemy.hp = enemy.maxHealth;
     }
     actor.update(dt, clock, { moving: 0, attack: 0, skill: 0, dash: 0, hit: enemy.hit / 0.27, dead: false, combo: 0, element: state.element });
-    enemy.lifeBar.update(position, enemy.hp / enemy.maxHealth, 1.65, enemy.poise / Math.max(1, enemy.maxPoise), false, enemy.mark?.element, enemy.mark?.stacks || 0);
-    if (player.z > -6.5) {
-      clearEnemies();
+    enemy.lifeBar.visible = dist < 7;
+    if (enemy.lifeBar.visible) fx.positionHealth(enemy.lifeBar, position, enemy.hp / enemy.maxHealth, 0x8bcee8);
+    if (player.z > (customRegion?.id === 'sect-room-duel' ? 6.35 : -6.5)) {
+      clearCombat(false);
       notify('已离开演武台，机关木桩自动收起。', 2.2);
       refreshHud();
     }

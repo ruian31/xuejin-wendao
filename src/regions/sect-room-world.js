@@ -5,6 +5,10 @@ import { createLandmarkSign, createLanternStand, createNpcFigure, createTeleport
 const palettes = {
   amber: { fog: 0x29262d, floor: '#665750', seam: '#3c3536', paving: '#ab8f6e', wall: 0x6c5651, trim: 0xb99a71, fabric: 0x893d3c, accent: 0xffd998 },
   jade: { fog: 0x345455, floor: '#576c64', seam: '#354b49', paving: '#9aa899', wall: 0x617a6d, trim: 0xa8b8a4, fabric: 0x435d54, accent: 0x99f5d4 },
+  plum: { fog: 0x2c2840, floor: '#524a61', seam: '#302e43', paving: '#a2889d', wall: 0x5f536a, trim: 0xb7a28f, fabric: 0x6e385c, accent: 0xffb9d8 },
+  slate: { fog: 0x303a4c, floor: '#5b6877', seam: '#364452', paving: '#9aafbb', wall: 0x5a687c, trim: 0xacbac2, fabric: 0x384857, accent: 0xd2e9ff },
+  ember: { fog: 0x3b2a2b, floor: '#70584e', seam: '#4a3b3b', paving: '#a78165', wall: 0x76554b, trim: 0xd2a37d, fabric: 0x9b573e, accent: 0xffaf73 },
+  water: { fog: 0x294653, floor: '#536b70', seam: '#324950', paving: '#97a9ac', wall: 0x526f77, trim: 0xb3cece, fabric: 0x456b70, accent: 0x8ef2fc },
 };
 
 export function createRegion(scene, { room }) {
@@ -26,7 +30,7 @@ export function createRegion(scene, { room }) {
   const mat = {
     wall: surface(palette.wall), trim: surface(palette.trim), wood: surface(0x654338), dark: surface(0x372b2b),
     paper: surface(0xf0dfb2), cloth: surface(palette.fabric), stone: surface(0x7c8584), moss: surface(0x47846c), pale: surface(0x7bab80),
-    gold: surface(0xb49557), glow: new THREE.MeshBasicMaterial({ color: palette.accent }),
+    gold: surface(0xb49557), glaze: surface(0x47888f), glow: new THREE.MeshBasicMaterial({ color: palette.accent }),
   };
   const instances = new Map();
   const transform = new THREE.Object3D();
@@ -98,6 +102,7 @@ export function createRegion(scene, { room }) {
 
   function furnish(model, x, z, scale = 1, station) {
     const b = (material, px, y, pz, sx, sy, sz, yaw) => box(material, x + px * scale, y * scale, z + pz * scale, sx * scale, sy * scale, sz * scale, yaw);
+    const disk = (material, y, radius, height) => round(material, x, y * scale, z, radius * scale, height * scale, radius * scale);
     switch (model) {
       case 'board':
         for (const side of [-1, 1]) b(mat.wood, side * 1.14, .93, 0, .18, 1.86, .22);
@@ -159,6 +164,91 @@ export function createRegion(scene, { room }) {
         b(mat.wood, 0, .35, 0, .88, .7, .72, -.16);
         b(mat.trim, 0, .72, 0, .98, .10, .80, -.16);
         obstacles.push({ x, z, r: .38 * scale });
+        break;
+      case 'monolith':
+        b(mat.stone, 0, .17, 0, 2.04, .34, 1.23);
+        b(mat.wall, 0, 1.27, 0, 1.47, 2.14, .34);
+        b(mat.trim, 0, 2.33, 0, 1.58, .28, .51);
+        for (let line = 0; line < 5; line++) b(mat.gold, 0, 1.78 - line * .22, .18, line % 2 ? .69 : .82, .035, .022);
+        obstacles.push({ x, z, r: .69 * scale });
+        break;
+      case 'swords':
+        b(mat.dark, 0, .18, 0, 2.52, .36, .88);
+        b(mat.wood, 0, .94, -.22, 2.27, 1.28, .15);
+        for (const index of [-1, 0, 1]) {
+          b(mat.glow, index * .57, 1.01, -.1, .10, 1.08, .056, index * .15);
+          b(mat.gold, index * .57, 1.46, -.075, .31, .085, .094);
+          b(mat.dark, index * .57, 1.62, -.063, .13, .29, .12);
+        }
+        obstacles.push({ x, z, r: .68 * scale });
+        break;
+      case 'furnace':
+        disk(mat.stone, .12, .99, .23);
+        for (const side of [-1, 1]) b(mat.dark, side * .42, .44, 0, .15, .62, .16);
+        disk(mat.gold, .91, .72, .66);
+        disk(mat.dark, 1.2, .77, .14);
+        disk(mat.glow, 1.29, .55, .08);
+        part(faceted, mat.glow, x, 1.41 * scale, z, .27 * scale, .26 * scale, .25 * scale);
+        obstacles.push({ x, z, r: .70 * scale });
+        break;
+      case 'anvil':
+        b(mat.wood, 0, .34, 0, .99, .67, .68);
+        b(mat.dark, 0, .72, 0, .62, .19, .49);
+        b(mat.stone, 0, .91, 0, 1.29, .19, .62, .14);
+        b(mat.gold, -.42, 1.03, .15, .42, .068, .095, -.17);
+        obstacles.push({ x, z, r: .50 * scale });
+        break;
+      case 'charms':
+        b(mat.wood, 0, .42, 0, 1.7, .76, .8);
+        b(mat.trim, 0, .81, 0, 1.84, .14, .94);
+        round(mat.wood, x - .46 * scale, 1.07 * scale, z, .28 * scale, .44 * scale, .28 * scale);
+        for (const index of [-2, -1, 0, 1, 2]) {
+          const at = x - .46 * scale + index * .073 * scale;
+          part(cube, mat.gold, at, (1.30 + Math.abs(index) * .055) * scale, z, .045 * scale, .33 * scale, .044 * scale, .08, index * .13);
+          b(mat.paper, .14 + (index + 2) * .095, .902, .05, .10, .02, .31, index * .08);
+        }
+        obstacles.push({ x, z, r: .48 * scale });
+        break;
+      case 'pool':
+        disk(mat.stone, .05, 1.0, .10);
+        disk(mat.glaze, .055, .91, .095);
+        {
+          const ripple = new THREE.Mesh(new THREE.RingGeometry(.39 * scale, .44 * scale, 24), new THREE.MeshBasicMaterial({
+            color: palette.accent, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false,
+          }));
+          ripple.rotation.x = -Math.PI / 2;
+          ripple.position.set(x, .095 * scale, z);
+          root.add(ripple);
+          animations.push((time) => {
+            const ripplePhase = (time * .4) % 1;
+            ripple.scale.setScalar(.47 + ripplePhase * 1.44);
+            ripple.material.opacity = .36 * (1 - ripplePhase);
+          });
+        }
+        obstacles.push({ x, z, r: .88 * scale });
+        break;
+      case 'pier':
+        for (let step = -4; step <= 4; step++) b(mat.wood, 0, .07, step * .23, 1.73, .13, .21);
+        b(mat.trim, -.84, .16, -.08, .13, .30, 2.04);
+        b(mat.trim, .84, .16, -.08, .13, .30, 2.04);
+        b(mat.gold, .42, .19, -.72, .09, .10, .95, -.37);
+        break;
+      case 'bench':
+        b(mat.wood, 0, .49, 0, 1.82, .12, .42);
+        for (const side of [-1, 1]) b(mat.stone, side * .65, .25, 0, .19, .46, .35);
+        obstacles.push({ x, z, r: .45 * scale });
+        break;
+      case 'ring':
+        disk(mat.wall, .017, 1, .033);
+        disk(mat.cloth, .035, .87, .018);
+        for (let peg = 0; peg < 8; peg++) b(mat.trim, Math.cos(peg * Math.PI / 4) * .95, .065, Math.sin(peg * Math.PI / 4) * .95, .064, .041, .064);
+        break;
+      case 'dummy':
+        b(mat.stone, 0, .12, 0, .67, .24, .63);
+        b(mat.wood, 0, .83, 0, .2, 1.56, .23);
+        b(mat.trim, 0, 1.33, 0, .94, .13, .23);
+        b(mat.cloth, 0, 1.04, 0, .48, .51, .36);
+        obstacles.push({ x, z, r: .3 * scale });
         break;
     }
     if (station) {
