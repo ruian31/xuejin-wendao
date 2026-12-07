@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeCanvasTexture, makePlaqueTexture } from './region-kit.js';
+import { observatory, sectOutline } from './sect-layout.js';
 
 export function makeCourtyardStone() {
   const texture = makeCanvasTexture(512, 512, (ctx, size) => {
@@ -33,6 +34,77 @@ export function makeCourtyardStone() {
   texture.repeat.set(3.3, 3.6);
   texture.anisotropy = 4;
   return texture;
+}
+
+export function createSectTerrace(root) {
+  function laySurface(points, material, height = 0) {
+    const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const geometry = new THREE.ShapeGeometry(shape);
+    const uv = geometry.attributes.uv;
+    const position = geometry.attributes.position;
+    for (let index = 0; index < uv.count; index++) uv.setXY(index, position.getX(index) / 26, position.getY(index) / 26);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = height;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+
+  laySurface(sectOutline, new THREE.MeshStandardMaterial({ color: 0x68867b, roughness: .93 }));
+  const stone = makeCourtyardStone();
+  const main = new THREE.MeshStandardMaterial({ map: stone, color: 0xd1ddd2, roughness: .86 });
+  const west = new THREE.MeshStandardMaterial({ map: stone, color: 0xb8c5a6, roughness: .92 });
+  const east = new THREE.MeshStandardMaterial({ map: stone, color: 0x9ebfbb, roughness: .91 });
+  const north = new THREE.MeshStandardMaterial({ map: stone, color: 0xb4c4ad, roughness: .9 });
+  // A continuous stone spine with a broad forecourt and room to pass either side of the arena.
+  laySurface([[-6.8, 17.8], [6.8, 17.8], [10.4, 13.9], [8, 8.8], [12.8, 5], [13.8, 0],
+    [10.2, -7.1], [6.6, -8.7], [6.6, -17.8], [5.25, -25.7], [-6.2, -25.7], [-6.85, -17.8],
+    [-6.6, -8.7], [-10.4, -7.1], [-13.3, -2.2], [-13, 4.4], [-8.2, 8.7], [-10.6, 13.4]], main, .015);
+  laySurface([[-12.9, 10.7], [-8.1, 9.8], [-8, 7.6], [-15.1, 7], [-17, 2.4], [-15.7, -4.2],
+    [-12, -5.5], [-12.8, -7.9], [-17, -7.2], [-20.8, -9.2], [-23.2, -5.7], [-23.7, 4], [-21, 8.4]], west, .019);
+  laySurface([[8.7, 11.5], [16.6, 10.6], [22.8, 7.2], [23.8, 1.2], [23.2, -10.4], [20.1, -13.7],
+    [17.3, -12.6], [20.5, -6.2], [20.4, -2.3], [18.2, -1.7], [16.1, -4], [11, -4.4], [12.1, 1.8], [9, 8.5]], east, .02);
+  laySurface([[-19.4, -8.2], [-15.5, -6.8], [-14.4, -12.5], [-16.9, -16.7], [-15.7, -20.8],
+    [-12.8, -22.9], [-7.2, -24.1], [-4.9, -20.1], [-6.9, -18.6], [-11.8, -19.7], [-13.4, -16.45], [-12.1, -12.6], [-13.6, -8.8], [-15.2, -7]], north, .022);
+  laySurface([[5.4, -8.9], [11.6, -10], [15.1, -8.7], [18.2, -12.8], [19.9, -17.8], [16.4, -23.8],
+    [11.1, -26.8], [6.4, -26.7], [5.1, -20.8], [8.3, -19.1], [11.4, -20.2], [14.9, -18.9], [13.45, -14.6],
+    [9.7, -13.2], [6.0, -12.5]], north, .024);
+
+  const walls = [];
+  const colors = [];
+  const shades = [0x35595c, 0x3b6265, 0x446c6a, 0x527776].map((hex) => new THREE.Color(hex));
+  for (const [index, [x, z]] of sectOutline.entries()) {
+    const [nextX, nextZ] = sectOutline[(index + 1) % sectOutline.length];
+    const y = -2.8 - .9 * Math.sin(index * 1.88);
+    const lowerA = [x * .9, y, (z + 4) * .89 - 4];
+    const lowerB = [nextX * .9, -2.8 - .9 * Math.sin((index + 1) % sectOutline.length * 1.88), (nextZ + 4) * .89 - 4];
+    for (const [triangle, shade] of [
+      [[[x, 0, z], [nextX, 0, nextZ], lowerB], shades[index % shades.length]],
+      [[[x, 0, z], lowerB, lowerA], shades[(index + 2) % shades.length]],
+      [[lowerA, lowerB, [0, -9.6, -4]], shades[(index + 1) % shades.length]],
+    ]) {
+      for (const vertex of triangle) {
+        walls.push(...vertex);
+        colors.push(shade.r, shade.g, shade.b);
+      }
+    }
+  }
+  const cliffs = new THREE.BufferGeometry();
+  cliffs.setAttribute('position', new THREE.Float32BufferAttribute(walls, 3));
+  cliffs.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  cliffs.computeVertexNormals();
+  const cliffMesh = new THREE.Mesh(cliffs, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .93 }));
+  cliffMesh.receiveShadow = true;
+  root.add(cliffMesh);
+
+  const stepStone = new THREE.MeshStandardMaterial({ color: 0x91aaa1, roughness: .82 });
+  for (const [index, [radius, height]] of observatory.steps.entries()) {
+    const base = observatory.steps[index - 1]?.[1] ?? 0;
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + .13, height - base, 24), stepStone);
+    step.position.set(observatory.x, (height + base) / 2, observatory.z);
+    step.receiveShadow = true;
+    root.add(step);
+  }
 }
 
 export function createSectArchitecture(root) {

@@ -1,7 +1,7 @@
 import { Color, OrthographicCamera, Vector2, Vector4 } from 'three';
+import { sectMapBounds as mapBounds } from '../regions/sect-layout.js';
 import './sect-map.css';
 
-const mapBounds = { minX: -23, maxX: 23, minZ: -22.5, maxZ: 15.5 };
 const mapWidth = mapBounds.maxX - mapBounds.minX;
 const mapHeight = mapBounds.maxZ - mapBounds.minZ;
 const markerOffsets = {
@@ -22,10 +22,11 @@ export function captureSectMap(renderer, scene, gameplayCamera, regionRoot) {
   const pixelRatio = renderer.getPixelRatio();
   const { background, fog } = scene;
   const camera = new OrthographicCamera(-mapWidth / 2, mapWidth / 2, mapHeight / 2, -mapHeight / 2, .1, 110);
+  const centerX = (mapBounds.minX + mapBounds.maxX) / 2;
   const centerZ = (mapBounds.minZ + mapBounds.maxZ) / 2;
   camera.up.set(0, 0, -1);
-  camera.position.set(0, 42, centerZ);
-  camera.lookAt(0, 0, centerZ);
+  camera.position.set(centerX, 42, centerZ);
+  camera.lookAt(centerX, 0, centerZ);
 
   const hidden = scene.children.filter((node) => node.visible && node !== regionRoot && !node.isLight);
   regionRoot.traverse((node) => {
@@ -35,7 +36,7 @@ export function captureSectMap(renderer, scene, gameplayCamera, regionRoot) {
   try {
     scene.background = new Color('#24484f');
     scene.fog = null;
-    renderer.setDrawingBufferSize(mapWidth * 20, mapHeight * 20, 1);
+    renderer.setDrawingBufferSize(1120, Math.round(1120 * mapHeight / mapWidth), 1);
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/jpeg', .9);
   } catch {
@@ -76,6 +77,7 @@ export function updateSectMinimapPlayer(marker, position) {
 }
 
 export function renderSectMap(container, { landings, position, backdrop }, icon) {
+  container.parentElement.style.setProperty('--sect-map-aspect', mapWidth / mapHeight);
   const markers = landings.map((point) => {
     const [dx, dz] = markerOffsets[point.id] ?? [0, 0];
     return { ...point, anchor: mapPosition(point.x, point.z), marker: mapPosition(point.x + dx, point.z + dz) };

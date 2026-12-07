@@ -2310,6 +2310,7 @@ function moveActor(position, x, z, radius) {
     }
     position.x = clamp(position.x, customRegion.bounds.minX + radius, customRegion.bounds.maxX - radius);
     position.z = clamp(position.z, customRegion.bounds.minZ + radius, customRegion.bounds.maxZ - radius);
+    customRegion.constrainPoint?.(position, radius);
     if (customRegion.id === 'mist-sea') {
       constrainMistSeaGap(position, fromZ, radius, { iceBridge: mistSea.view().iceBridge, flying });
     }
@@ -4370,8 +4371,10 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   if (state.lobby) {
     if (hit && customRegion) {
       const b = customRegion.bounds;
-      const cx = THREE.MathUtils.clamp(hit.x, b.minX + 0.6, b.maxX - 0.6);
-      const cz = THREE.MathUtils.clamp(hit.z, b.minZ + 0.6, b.maxZ - 0.6);
+      hit.x = clamp(hit.x, b.minX + .6, b.maxX - .6);
+      hit.z = clamp(hit.z, b.minZ + .6, b.maxZ - .6);
+      customRegion.constrainPoint?.(hit, .6);
+      const { x: cx, z: cz } = hit;
       // Clicking a landmark can auto-walk. Region entrances still require interaction.
       let clickedLandmark = null;
       let bestDist = 2.0;

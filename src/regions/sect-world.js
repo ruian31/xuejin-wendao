@@ -8,19 +8,21 @@ import {
   disposeHierarchy,
   makeRuneRingTexture,
 } from './region-kit.js';
-import { createSectArchitecture, makeCourtyardStone } from './sect-architecture.js';
+import { createSectArchitecture, createSectTerrace } from './sect-architecture.js';
+import { constrainSectPoint, sectBounds, sectGroundHeight, sectOutline } from './sect-layout.js';
 
 const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
 const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.15, height: 1.85 };
 const fortuneSpot = { id: 'sect-fortune', x: -2.35, z: .45, radius: 2.25, height: 1.85 };
 const cultivateSpot = { id: 'sect-cultivate', x: 0, z: -3.65, radius: 2.9, height: 1.4 };
-const alchemySpot = { id: 'sect-alchemy-mini', x: 6.7, z: -1.65, radius: 2.45, height: 1.75 };
-const forgeSpot = { id: 'sect-forge', x: 7.6, z: -3.75, radius: 2.25, height: 1.55 };
-const fishingSpot = { id: 'sect-fishing', x: 11.6, z: -7.1, radius: 3.1, height: 1.3 };
+const alchemySpot = { id: 'sect-alchemy-mini', x: 17.5, z: 2.85, radius: 2.45, height: 1.75 };
+const forgeSpot = { id: 'sect-forge', x: 18.8, z: -1.55, radius: 2.25, height: 1.55 };
+const pool = { x: 17.1, z: -7.55 };
+const fishingSpot = { id: 'sect-fishing', x: 14.35, z: pool.z, radius: 2.65, height: 1.3 };
 const sectOrderSpot = { id: 'sect-order-pillar', x: -5.2, z: 5.4, radius: 2.6, height: 2.3 };
 const dummySpot = { id: 'sect-dummy', x: 3.45, z: -10.85, radius: 2.45, height: 2.0 };
-const portal = { id: 'sect-portal', x: 0, z: 9.35, radius: 3.1, height: 1.2 };
-const caveEntrance = { id: 'sect-cave', x: 8.4, z: -11.6, radius: 2.8, height: 1.05, linkRegion: 'cave' };
+const portal = { id: 'sect-portal', x: 0, z: 13.85, radius: 3.1, height: 1.2 };
+const caveEntrance = { id: 'sect-cave', x: 13.55, z: -15.3, radius: 2.8, height: 1.05, linkRegion: 'cave' };
 
 const mapLandmarks = [
   ['sect-quests', '任务殿', 'journal'],
@@ -345,24 +347,14 @@ export function createRegion(scene) {
   // Floating emerald-cloud backdrop: distant《千里江山图》peaks, drifting clouds, rising spirit motes
   animations.push(createCloudSeaBackdrop(root));
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 34.6),
-    new THREE.MeshStandardMaterial({ map: makeCourtyardStone(), roughness: .84 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.z = -3.8;
-  floor.receiveShadow = true;
-  root.add(floor);
-
-  const terrace = new THREE.Mesh(new THREE.BoxGeometry(34, 2.4, 34.6),
-    new THREE.MeshStandardMaterial({ color: 0x4e6e72, roughness: .90 }));
-  terrace.position.set(0, -1.26, -3.8);
-  root.add(terrace);
+  createSectTerrace(root);
 
   // Shimmering cliff waterfall beside the Jade Spirit Pool (NE edge)
   const waterfall = new THREE.Mesh(
     new THREE.PlaneGeometry(2.8, 12.5),
     new THREE.MeshBasicMaterial({ color: 0xb7fff2, transparent: true, opacity: .52, side: THREE.DoubleSide }),
   );
-  waterfall.position.set(16.9, -4.6, -7.2);
+  waterfall.position.set(24.2, -5.7, -8.2);
   waterfall.rotation.y = Math.PI / 2;
   root.add(waterfall);
   animations.push((time) => {
@@ -372,8 +364,10 @@ export function createRegion(scene) {
   // West: 任务殿, East-South: 藏宝阁, NE: 青崖洞府
   architecture.pavilion(-11.8, -2.0, .70, '任务殿');
   architecture.pavilion(11.6, .8, -.44, '藏宝阁', 7.8, 5.7, true);
-  architecture.pavilion(11.9, -15.0, -Math.PI * .22, '青崖洞府', 4.9, 4.2);
-  obstacles.push({ x: -11.8, z: -2.0, r: 3.4 }, { x: 11.6, z: .8, r: 3.4 }, { x: 11.9, z: -15.0, r: 2.5 });
+  architecture.pavilion(15.15, -18.55, -Math.PI * .16, '青崖洞府', 5.2, 4.2);
+  architecture.pavilion(0, -23.25, 0, '青冥主殿', 9.15, 5.25);
+  obstacles.push({ x: -11.8, z: -2.0, r: 3.4 }, { x: 11.6, z: .8, r: 3.4 },
+    { x: 15.15, z: -18.55, r: 2.55 }, { x: -2.2, z: -23.25, r: 2.64 }, { x: 2.2, z: -23.25, r: 2.64 });
 
   // Central guide disciple, notice board, fortune stand & 问心修炼坛
   architecture.noticeBoard(1.85, .10);
@@ -390,8 +384,8 @@ export function createRegion(scene) {
   animations.push(createForgeAnvil(root, forgeSpot.x, forgeSpot.z));
   obstacles.push({ x: forgeSpot.x, z: forgeSpot.z, r: .68 });
 
-  animations.push(createSpiritPool(root, fishingSpot.x, fishingSpot.z));
-  obstacles.push({ x: fishingSpot.x + .45, z: fishingSpot.z, r: 2.25 });
+  animations.push(createSpiritPool(root, pool.x, pool.z));
+  obstacles.push({ ...pool, r: 2.32 });
 
   // In-sect 宗门总谱碑 (Manage sect identity, own sect buildings & disciples right inside the hall)
   animations.push(createSectStele(root, sectOrderSpot.x, sectOrderSpot.z));
@@ -436,30 +430,37 @@ export function createRegion(scene) {
 
   // Lantern stands including distinctive portal beacon lamps
   for (const [x, z, tint] of [
-    [-4.2, 6.0, 0xffcb87],
-    [3.2, 6.2, 0xffcb87],
-    [-6.0, -8.2, 0xcab6ff],
-    [5.9, -8.2, 0x8ef2d1],
-    [7.9, 9.8, 0xffa85c],
+    [-4.2, 7.1, 0xffcb87], [3.8, 8.7, 0xffcb87], [-6.35, -8.2, 0xcab6ff], [5.9, -8.2, 0x8ef2d1],
+    [-16.25, 6.7, 0xffbb7f], [-15.6, -12.6, 0xffd899], [4.8, -19.45, 0xffd899],
+    [-4.6, -19.5, 0xffd899], [14.8, -10.65, 0x8ef2d1], [19.4, 7.4, 0xffbb7f],
   ]) {
     animations.push(createLanternStand(root, x, z, tint));
     obstacles.push({ x, z, r: .24 });
   }
 
-  architecture.edgeRail(13.6, 12.6, 8.6, 0);
-  architecture.edgeRail(-11.9, 12.6, 11.9, 0);
-  architecture.edgeRail(16.4, -2.9, 29.4, Math.PI / 2);
-  architecture.edgeRail(-16.4, -2.9, 29.4, Math.PI / 2);
-  architecture.edgeRail(0, -19.7, 32.6, 0);
-  for (let i = 0; i < 13; i++) {
-    const offset = Math.sin(i * 2.81);
-    const x = -16.5 + i * 2.75;
-    architecture.stone(x, -3.38 + .57 * offset, 13.40 + .46 * offset, 2.9 + offset * .52, 3.4 + (i % 5) * .47, 2.16, i * 1.72, false);
-    architecture.stone(16.2, -2.25, -20 + i * 2.75, 2.1, 2.85 + (i % 3) * .61, 2.0, i * 1.83, false);
-    architecture.stone(-16.45, -2.65, -20 + i * 2.75, 2.1, 2.45 + (i % 4) * .58, 2.0, i * 2.12, false);
+  for (const [index, [x, z]] of sectOutline.entries()) {
+    const [nextX, nextZ] = sectOutline[(index + 1) % sectOutline.length];
+    const span = Math.hypot(nextX - x, nextZ - z);
+    const yaw = -Math.atan2(nextZ - z, nextX - x);
+    if (z === sectBounds.maxZ && nextZ === z) {
+      architecture.edgeRail(-6.65, z - .38, 4.8, 0);
+      architecture.edgeRail(6.65, z - .38, 4.8, 0);
+    } else {
+      architecture.edgeRail((x + nextX) * .49, (z + nextZ) * .49 - .10, span * .96, yaw);
+    }
+    for (let step = 0; step < span / 3.6; step++) {
+      const t = step * 3.6 / span;
+      const wobble = Math.sin(index * 2.18 + step * 1.47);
+      const px = THREE.MathUtils.lerp(x, nextX, t);
+      const pz = THREE.MathUtils.lerp(z, nextZ, t);
+      architecture.stone(px, -2.75 + .42 * wobble, pz, 1.92 + .48 * wobble, 2.55 + .57 * wobble,
+        1.9 + .31 * wobble, index * 1.18 + step * 2.11, false);
+    }
   }
-  for (const [x, z, scale, yaw] of [[-13.4, 6.2, 1.39, .3], [14.2, 8.4, 1.32, -.2], [-13.4, -10.0, 1.12, -.45],
-    [-8.2, -16.4, 1.24, .92], [-6.9, -17.6, 1.14, .83], [6.8, -17.9, 1.21, -.75], [15.5, -9.3, 1.55, .52]]) {
+  for (const [x, z, scale, yaw] of [[-14.1, 6.2, 1.31, .3], [14.2, 8.4, 1.29, -.2], [-13.1, -10.3, 1.12, -.45],
+    [-22, -8.8, 1.3, .92], [-18.7, -13.8, 1.2, .83], [-22.85, .25, 1.2, .71], [-17.25, 10.1, 1.2, .32],
+    [-13.1, -25.0, 1.26, .27], [-4.3, -26.25, 1.16, -.15], [20.1, -16.15, 1.30, -.75],
+    [23.2, -5.4, 1.4, .52], [19.4, 10.25, 1.18, -.49], [21.2, .2, .89, .42], [7.4, -17.5, .87, -.37]]) {
     architecture.snowDrift(x, z + .56, 2.8 * scale, 1.6 * scale, yaw);
     architecture.snowDrift(x - 1.08, z - .76, 1.15 * scale, 1.1 * scale, x);
     architecture.stone(x + .42, -.14, z - .36, 1.48 * scale, .72 * scale, 1.20 * scale, yaw);
@@ -467,14 +468,9 @@ export function createRegion(scene) {
     architecture.pine(x, z, scale, yaw);
     obstacles.push({ x, z, r: scale * .99 });
   }
-  for (let i = 0; i < 15; i++) {
-    const angle = i * 2.42;
-    const side = i % 3 === 0 ? -1 : 1;
-    architecture.stone(side * (14.1 + i % 4 * .4), -.19, -16 + i * 1.91, .62 + i % 3 * .12, .34, .75, angle);
-    architecture.snowDrift(side * 15.18, -17 + i * 2.02, 1.25 + i % 3 * .25, 1.62, angle);
-  }
-  for (const [x, z, w, d] of [[-9.5, 11.9, 3.6, .86], [9.8, 12.1, 3.1, .95], [-4.5, 12.5, 2.4, .88],
-    [-7.8, .9, 1.24, .55], [8.4, 3.3, 1.15, .71], [5.15, -8.8, 1.32, .72], [-4.95, -9.07, 1.62, .76]]) {
+  for (const [x, z, w, d] of [[-10.4, 14.65, 3.0, .86], [9.8, 15.1, 2.5, .95], [-5.25, 10.9, 2.2, .88],
+    [-8.2, .9, 1.24, .55], [8.0, 3.3, 1.15, .71], [5.95, -7.25, 1.32, .72], [-4.95, -8.4, 1.32, .72],
+    [-18.5, -10.8, 2.5, 1.1], [-16.8, -18.6, 2.4, .9], [17.4, -25.1, 1.1, 1.7], [10.3, -11.1, 2.15, .8]]) {
     architecture.snowDrift(x, z, w, d, x);
   }
   // Floating 3D jade signposts: purely in-sect facilities + the single grand South Gate Teleport Array
@@ -519,24 +515,24 @@ export function createRegion(scene) {
     name: '青冥剑宗',
     root,
     fogColor: 0x9ad3d8,
-    spawn: { x: 0, z: 6.15 },
-    bounds: { minX: -14.5, maxX: 14.5, minZ: -17.5, maxZ: 12.2 },
+    spawn: { x: 0, z: 10.55 },
+    bounds: sectBounds,
     obstacles,
     mapLandmarks,
-    groundHeight(x, z) {
-      if (Math.abs(x) < 5.57 && z < -9.39 && z > -17.01) return .57;
-      if (Math.abs(x) > 2.13 || z > -8.28 || z < -9.4) return 0;
-      return z < -8.98 ? .46 : z < -8.65 ? .32 : .17;
-    },
+    groundHeight: sectGroundHeight,
+    constrainPoint: constrainSectPoint,
     zoneAt(x, z) {
-      if (z < -9 && x > 5.8) return '青冥剑宗 · 后山青崖洞';
-      if (z < -8) return '青冥剑宗 · 演武台';
-      if (x > 8.4 && z < -4.2) return '青冥剑宗 · 碧玉灵潭';
+      if (z > 10.1) return '青冥剑宗 · 山门坪';
+      if (z < -18.8 && Math.abs(x) < 6.2) return '青冥剑宗 · 主殿';
+      if (z < -17.2 && x < -6.2) return '青冥剑宗 · 西侧院';
+      if (z < -11.1 && x > 6.2) return '青冥剑宗 · 后山';
+      if (z < -8.1 && Math.abs(x) <= 6.2) return '青冥剑宗 · 演武台';
+      if (x > 12.7 && z < -4.25) return '青冥剑宗 · 碧玉灵潭';
+      if (x < -15.25) return '青冥剑宗 · 弟子生活院';
       if (Math.hypot(x, z + 3.65) < 3.4) return '青冥剑宗 · 问心修炼坛';
       if (x < -5.8 && z < 4.5) return '青冥剑宗 · 任务殿';
       if (x < -2.6 && z >= 4.2 && z < 7.8) return '青冥剑宗 · 宗门总谱坪';
-      if (x > 5.8 && z < 7.0) return '青冥剑宗 · 藏宝丹锻坊';
-      if (z > 7.2) return '青冥剑宗 · 山门传送阵';
+      if (x > 6.9 && z < 7.0) return '青冥剑宗 · 藏宝丹锻坊';
       return '青冥剑宗 · 宗门主殿坪';
     },
     getInteractables(enemies, { factionId, storyGuide, marketNight, nextStoryLabel } = {}) {

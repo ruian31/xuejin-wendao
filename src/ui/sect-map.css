@@ -32,7 +32,7 @@
 }
 .overlay-sheet.is-sect-map {
   --sect-map-rail-width: clamp(158px, 19vw, 220px);
-  width: min(100%, 1170px, calc((100dvh - 173px) * 1.21 + var(--sect-map-rail-width) + 52px));
+  width: min(100%, 1170px, calc((100dvh - 173px) * var(--sect-map-aspect, 1.21) + var(--sect-map-rail-width) + 52px));
   min-width: min(100%, 580px);
   max-height: none;
   padding: 17px clamp(13px, 2.25vw, 26px) 12px;
