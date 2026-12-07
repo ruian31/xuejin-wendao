@@ -1,4 +1,35 @@
 #hud .utility-button.is-sect-map-entry { color: var(--gold-bright); border-color: #d9bc8399; }
+#hud .sect-minimap {
+  display: block;
+  width: min(166px, 100%);
+  margin-top: 10px;
+  padding: 3px 3px 0;
+  border: 1px solid #d4b982a6;
+  background: #10242ddd;
+  box-shadow: 0 4px 14px #0817207a;
+  color: var(--cream);
+}
+#hud .sect-minimap:hover { border-color: var(--gold-bright); background: #233d43; }
+.sect-minimap-stage { position: relative; display: block; overflow: hidden; background: #294d50; }
+.sect-minimap-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.sect-minimap-player {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #e0fffb;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #33cbd5;
+  box-shadow: 0 0 0 1px #18424a, 0 0 7px #53e9f8b3;
+  pointer-events: none;
+}
+.sect-minimap-caption { display: flex; justify-content: space-between; align-items: center; min-height: 24px; padding-inline: 4px; font: 650 11px/1.2 var(--serif); }
+@media (max-width: 600px), (max-height: 510px) {
+  #hud .sect-minimap { width: min(112px, 100%); margin-top: 7px; }
+}
+@media (pointer: coarse) {
+  #hud .sect-minimap-caption kbd { display: none; }
+}
 .overlay-sheet.is-sect-map {
   --sect-map-rail-width: clamp(158px, 19vw, 220px);
   width: min(100%, 1170px, calc((100dvh - 173px) * 1.21 + var(--sect-map-rail-width) + 52px));

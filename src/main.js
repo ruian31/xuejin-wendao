@@ -199,7 +199,6 @@ let pavilionInMarket = false;
 let panelNotice = '';
 let worldPanelReturn = 'play';
 let sectMapReturn = 'play';
-let sectMapBackdrop = '';
 let pillShieldUntil = 0;
 let pillShieldRatio = 1;
 let storyRegionReturn = null;
@@ -572,8 +571,7 @@ function openSectMap() {
       const { x, z } = points.get(landmark.id);
       return { ...landmark, x, z };
     });
-  sectMapBackdrop ||= captureSectMap(renderer, scene, camera, customRegion.root);
-  state.sectMap = { landings, position: { x: player.x, z: player.z }, backdrop: sectMapBackdrop };
+  state.sectMap = { landings, position: { x: player.x, z: player.z }, backdrop: state.sectMapBackdrop };
   sectMapReturn = state.screen === 'pause' ? 'pause' : 'play';
   setScreen('sect-map');
 }
@@ -925,6 +923,9 @@ async function teleportToRegion(regionId, { quiet = false } = {}) {
     sound.setCoast(false);
     restorePlayer();
     positionHero(customRegion.spawn.x, customRegion.spawn.z);
+    if (customRegion.id === 'sect') {
+      state.sectMapBackdrop ||= captureSectMap(renderer, scene, camera, customRegion.root);
+    }
     enterOutdoorVisit(customRegion.id);
     if (customRegion.id === 'own-sect') {
       customRegion.syncOwnSect(ownSect.view({ stones: economy.stones, realmRank: realm.rank }));

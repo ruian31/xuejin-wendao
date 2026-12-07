@@ -38,6 +38,8 @@ export function captureSectMap(renderer, scene, gameplayCamera, regionRoot) {
     renderer.setDrawingBufferSize(mapWidth * 20, mapHeight * 20, 1);
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/jpeg', .9);
+  } catch {
+    return '';
   } finally {
     for (const node of hidden) node.visible = true;
     scene.background = background;
@@ -53,6 +55,24 @@ function mapPosition(x, z) {
     x: Math.max(0, Math.min(100, 100 * (x - mapBounds.minX) / mapWidth)),
     y: Math.max(0, Math.min(100, 100 * (z - mapBounds.minZ) / mapHeight)),
   };
+}
+
+export function sectMinimap() {
+  return `
+    <button type="button" class="sect-minimap" data-ref="sectMinimap" data-action="world-map"
+        aria-label="打开宗门地图（G）" aria-haspopup="dialog" aria-expanded="false" hidden>
+      <span class="sect-minimap-stage" style="aspect-ratio:${mapWidth}/${mapHeight}" aria-hidden="true">
+        <img data-ref="sectMinimapImage" alt="" draggable="false" hidden>
+        <span class="sect-minimap-player" data-ref="sectMinimapPlayer"></span>
+      </span>
+      <span class="sect-minimap-caption">宗门地图 <kbd>G</kbd></span>
+    </button>`;
+}
+
+export function updateSectMinimapPlayer(marker, position) {
+  const { x, y } = mapPosition(position.x, position.z);
+  marker.style.left = `${x}%`;
+  marker.style.top = `${y}%`;
 }
 
 export function renderSectMap(container, { landings, position, backdrop }, icon) {

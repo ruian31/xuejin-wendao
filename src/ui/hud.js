@@ -4,7 +4,7 @@ import { tideLandmarks as tidePoints } from '../story/tide-story.js';
 import { renderPavilionPanel, renderQuestsPanel, renderWorldMapPanel } from './world-hud.js';
 import { renderAuction, renderCompanions } from './market-hud.js';
 import { renderCavePanel } from './cave-hud.js';
-import { renderSectMap } from './sect-map.js';
+import { renderSectMap, sectMinimap, updateSectMinimapPlayer } from './sect-map.js';
 
 const worldPanels = ['sect-map', 'world-map', 'quests', 'pavilion', 'auction', 'companions', 'cave-panel'];
 
@@ -337,6 +337,7 @@ export function createHud(root, onAction) {
       <header class="lobby-location" data-ref="lobbyLocation" hidden>
         <strong>青冥剑宗</strong><span data-ref="lobbyZone">青云广场</span>
       </header>
+      ${sectMinimap()}
       <header class="game-brand">
         <div class="game-wordmark"><h1>青冥问道</h1><span class="game-seal" aria-hidden="true">青<br>冥</span></div>
         <div class="wordmark-foot">AZURE CLOUD DAO</div>
@@ -864,6 +865,7 @@ export function createHud(root, onAction) {
   let previousTraining;
   let previousWorldPanelSig = '';
   let previousSectMap;
+  let previousSectMapBackdrop;
   return {
     positionLobbyCue(x, y) {
       refs.lobbyCue.style.setProperty('--cue-x', `${Math.round(x)}px`);
@@ -881,6 +883,16 @@ export function createHud(root, onAction) {
       refs.lobbyLocation.hidden = !lobby;
       refs.lobbyTravel.hidden = !lobby;
       const hasSectMap = customRegion?.id === 'sect';
+      refs.sectMinimap.hidden = !lobby || !hasSectMap;
+      if (!refs.sectMinimap.hidden) {
+        if (previousSectMapBackdrop !== state.sectMapBackdrop) {
+          previousSectMapBackdrop = state.sectMapBackdrop;
+          refs.sectMinimapImage.hidden = !state.sectMapBackdrop;
+          if (state.sectMapBackdrop) refs.sectMinimapImage.src = state.sectMapBackdrop;
+        }
+        updateSectMinimapPlayer(refs.sectMinimapPlayer, state.position);
+        setAttribute(refs.sectMinimap, 'aria-expanded', screen === 'sect-map');
+      }
       const lobbyMapLabel = hasSectMap ? '宗门地图（G）' : '山海舆图（G）';
       setAttribute(refs.lobbyTravel, 'title', lobbyMapLabel);
       setAttribute(refs.lobbyTravel, 'aria-label', lobbyMapLabel);
@@ -1163,7 +1175,7 @@ export function createHud(root, onAction) {
         refs.sheet.classList.toggle('is-world-panel', isWorldPanel && screen !== 'sect-map');
         if (isPlaying) {
           if (previousFocus instanceof HTMLElement && previousFocus !== document.body) previousFocus.focus({ preventScroll: true });
-          else if (wasSectMap && lobby) refs.lobbyTravel.focus({ preventScroll: true });
+          else if (wasSectMap && !refs.sectMinimap.hidden) refs.sectMinimap.focus({ preventScroll: true });
           previousFocus = undefined;
         } else {
           release();
