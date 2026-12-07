@@ -129,6 +129,9 @@ export function createSectArchitecture(root) {
   const paper = material(0xebd8b0);
   const enamel = material(0x3b8e8c);
   const brass = material(0xd8b163);
+  const ochre = material(0xb78a42);
+  const ink = material(0x253a42);
+  const clay = material(0xac6555);
   const glow = new THREE.MeshStandardMaterial({ color: 0xffd699, emissive: 0xffac53, emissiveIntensity: .78 });
   const groundFeather = makeCanvasTexture(64, 64, (ctx) => {
     const fade = ctx.createRadialGradient(32, 32, 5, 32, 32, 31);
@@ -396,5 +399,10 @@ export function createSectArchitecture(root) {
     root.add(staticRoot);
   }
 
-  return { pavilion, noticeBoard, stone, snowDrift, pine, edgeRail, arena, finish };
+  return {
+    pavilion, noticeBoard, stone, snowDrift, pine, edgeRail, arena, finish,
+    details: { group, box, prop, roof, lantern, materials: {
+      granite, coping, wood, trim, planks, backWall, steel, mossLawn, pines, pineBright, rocks, paper, enamel, brass, ochre, ink, clay, glow,
+    } },
+  };
 }

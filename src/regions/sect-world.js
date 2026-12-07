@@ -10,6 +10,7 @@ import {
 } from './region-kit.js';
 import { createSectArchitecture, createSectTerrace } from './sect-architecture.js';
 import { constrainSectPoint, sectBounds, sectGroundHeight, sectOutline } from './sect-layout.js';
+import { buildSectCourtyards } from './sect-courtyards.js';
 
 const guide = { id: 'sect-guide', x: .45, z: .75, radius: 2.65, height: 2.45 };
 const notice = { id: 'sect-notice', x: 2.05, z: .25, radius: 2.15, height: 1.85 };
@@ -492,6 +493,7 @@ export function createRegion(scene) {
     animations.push(createLandmarkSign(root, sx, sy, sz, title, sub, accent));
   }
 
+  buildSectCourtyards(root, architecture, obstacles, animations);
   architecture.finish();
   scene.add(root);
 
